@@ -41,6 +41,16 @@ namespace Adoracion.App
 
                 mainWindow.Initialize(playbackService.Player, filePicker);
 
+                // Open MediaWindow alongside the main window
+                var mediaWindow = new MediaWindow();
+                mediaWindow.Show();
+
+                // Close MediaWindow when MainWindow is closed
+                mainWindow.Closed += (s, e) => mediaWindow.Close();
+
+                // Ensure MediaWindow closes when the application exits
+                desktop.Exit += (s, e) => mediaWindow.Close();
+
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }

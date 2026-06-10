@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
+             x:Class="Adoracion.App.Views.VLCViewer">
+  <!-- The VideoView is the native LibVLCSharp control that renders video. -->
+  <vlc:VideoView Name="VideoPlayer"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"/>
+</UserControl>

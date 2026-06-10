@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Adoracion.Core.Tests/Adoracion.Core.Tests.csproj" />
+    <Project Path="tests/Adoracion.IntegrationTests/Adoracion.IntegrationTests.csproj" />
+    <Project Path="tests/Adoracion.UITests/Adoracion.UITests.csproj" />
+  </Folder>
+  <Project Path="src/Adoracion.App/Adoracion.App.csproj" />
+  <Project Path="src/Adoracion.Contracts/Adoracion.Contracts.csproj" />
+  <Project Path="src/Adoracion.Core/Adoracion.Core.csproj" />
+  <Project Path="src/Adoracion.Infrastructure/Adoracion.Infrastructure.csproj" />
+</Solution>

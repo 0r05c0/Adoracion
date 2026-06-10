@@ -1,0 +1,154 @@
+using LibVLCSharp.Shared; // Ensure Core is initialized
+// NOTE: LibVLCSharp is an external media playback library used exclusively in the Infrastructure layer.
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Adoracion.Core.Interfaces;
+
+namespace Adoracion.Infrastructure.Services
+{
+    /// <summary>
+    /// Concrete implementation of <see cref="IPlaybackService"/> using LibVLCSharp.
+    /// This class is registered as a singleton in the DI container.
+    /// </summary>
+    public sealed class PlaybackService : IPlaybackService
+    {
+        private LibVLC? _libVLC;
+        private MediaPlayer? _mediaPlayer;
+private readonly SemaphoreSlim _playSemaphore = new(1, 1);
+// SemaphoreSlim ensures that only one playback operation (e.g., PlayAsync) runs at a time,
+// providing thread‑safety for the underlying LibVLC media player.
+        private readonly ILoggingService _logger;
+
+        public MediaPlayer? Player => _mediaPlayer;
+        public LibVLC? LibVLC => _libVLC;
+        public bool IsPlaying => _mediaPlayer?.IsPlaying ?? false;
+
+        public event EventHandler? PlaybackStateChanged;
+
+public PlaybackService(ILoggingService logger)
+{
+    _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    try
+    {
+        // Initialize LibVLC core before creating LibVLC instance
+        LibVLCSharp.Shared.Core.Initialize();
+
+        _logger.Log("LibVLC Core initialized successfully.");
+        _libVLC = new LibVLC(
+            "--no-osd",
+            "--vout=direct3d11",
+            "--avcodec-hw=any",
+            "--avcodec-fast",
+            "--no-video-title-show",
+            "--video-title-timeout=0",
+            "--quiet"
+        );
+                _mediaPlayer = new MediaPlayer(_libVLC);
+                AttachEvents();
+            }
+            catch (Exception ex)
+            {
+                _logger.Log($"CRITICAL: LibVLC initialization failed: {ex.Message}");
+            }
+        }
+
+        private void AttachEvents()
+        {
+            if (_mediaPlayer == null) return;
+            _mediaPlayer.Playing += OnStateChanged;
+            _mediaPlayer.Paused += OnStateChanged;
+            _mediaPlayer.Stopped += OnStateChanged;
+            _mediaPlayer.EndReached += OnStateChanged;
+            _mediaPlayer.EncounteredError += OnStateChanged;
+        }
+
+        private void DetachEvents()
+        {
+            if (_mediaPlayer == null) return;
+            _mediaPlayer.Playing -= OnStateChanged;
+            _mediaPlayer.Paused -= OnStateChanged;
+            _mediaPlayer.Stopped -= OnStateChanged;
+            _mediaPlayer.EndReached -= OnStateChanged;
+            _mediaPlayer.EncounteredError -= OnStateChanged;
+        }
+
+        private void OnStateChanged(object? sender, EventArgs e)
+        {
+            _logger.Log($"LibVLC State Change Detected: {_mediaPlayer?.State}");
+            PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public async Task PlayAsync(string filePath, CancellationToken token = default)
+        {
+            if (_mediaPlayer == null || _libVLC == null) return;
+
+            await _playSemaphore.WaitAsync(token);
+            try
+            {
+                if (token.IsCancellationRequested) return;
+
+                _logger.Log($"PlaybackService.Play: Current media MRL before new play: {_mediaPlayer.Media?.Mrl}");
+
+                var oldMedia = _mediaPlayer.Media;
+                var media = await Task.Run(() => new Media(_libVLC, filePath, FromType.FromPath));
+
+                await Task.Run(() =>
+                {
+                    _mediaPlayer.Media = media;
+                    _mediaPlayer.Play();
+                });
+
+                media.Dispose();
+                if (oldMedia != null)
+                {
+                    _ = Task.Run(() => oldMedia.Dispose());
+                }
+
+                _logger.Log($"PlaybackService: Successfully started {filePath}");
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                _playSemaphore.Release();
+            }
+        }
+
+        public void TogglePlayPause()
+        {
+            if (_mediaPlayer == null) return;
+
+            if (_mediaPlayer.State == VLCState.Playing)
+                _mediaPlayer.Pause();
+            else if (_mediaPlayer.State == VLCState.Paused)
+                _mediaPlayer.Play();
+        }
+
+        public void Stop() => _mediaPlayer?.Stop();
+
+        public void SetVolume(int volume)
+        {
+            if (_mediaPlayer != null)
+                _mediaPlayer.Volume = volume;
+        }
+
+        public long GetTime() => _mediaPlayer?.Time ?? 0;
+
+        public void SetTime(long time)
+        {
+            if (_mediaPlayer != null)
+                _mediaPlayer.Time = time;
+        }
+
+        public long GetDuration() => _mediaPlayer?.Media?.Duration ?? 0;
+
+        public void Dispose()
+        {
+            DetachEvents();
+            _mediaPlayer?.Dispose();
+            _libVLC?.Dispose();
+            _mediaPlayer = null;
+            _libVLC = null;
+        }
+    }
+}

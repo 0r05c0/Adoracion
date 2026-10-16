@@ -42,21 +42,22 @@ namespace Adoracion.App
                 var playbackService = provider.GetRequiredService<Adoracion.Infrastructure.Services.PlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
-                // Initialize main window after MediaWindowInstance is set
-                // Ensure VLC is initialized before passing the player
+                // Initialize LibVLC core and create MediaPlayer before any UI uses it
                 playbackService.InitializeCore();
-                mainWindow.Initialize(playbackService.Player, filePicker);
+                playbackService.CreateMediaPlayer();
 
-                // Open MediaWindow alongside the main window
+                // Create MediaWindow first and store instance
                 var mediaWindow = new MediaWindow();
-                mediaWindow.Show();
-                mediaWindow.Show();
-
-                // Store the instance for later use
                 MediaWindowInstance = mediaWindow;
 
-                // Close MediaWindow when MainWindow is closed
+                // Now initialize main window with the ready MediaPlayer
+                mainWindow.Initialize(playbackService.Player, filePicker);
+
+                // Wire up closing logic
                 mainWindow.Closed += (s, e) => mediaWindow.Close();
+
+                // Open MediaWindow alongside the main window
+                mediaWindow.Show();
 
                 // Ensure MediaWindow closes when the application exits
                 desktop.Exit += (s, e) => mediaWindow.Close();

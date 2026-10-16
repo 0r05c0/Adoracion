@@ -61,15 +61,19 @@ private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs
         var vm = DataContext as PlayerViewModel;
         var path = vm?.MediaPath;
         Console.WriteLine($"[MainWindow] MediaPath changed to: {path}");
-        if (!string.IsNullOrWhiteSpace(path) && _mediaPlayer != null && App.MediaWindowInstance != null)
+        
+        Dispatcher.UIThread.Post(() =>
         {
-            Console.WriteLine("[MainWindow] Showing media in MediaWindow");
-            App.MediaWindowInstance.ShowMedia(path, _mediaPlayer);
-        }
-        else
-        {
-            Console.WriteLine("[MainWindow] MediaWindowInstance is null or mediaPlayer is null");
-        }
+            if (!string.IsNullOrWhiteSpace(path) && _mediaPlayer != null && App.MediaWindowInstance != null)
+            {
+                Console.WriteLine("[MainWindow] Showing media in MediaWindow");
+                App.MediaWindowInstance.ShowMedia(path, _mediaPlayer);
+            }
+            else
+            {
+                Console.WriteLine("[MainWindow] MediaWindowInstance is null or mediaPlayer is null");
+            }
+        });
     }
 }
 
@@ -79,14 +83,6 @@ private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs
 
             // Give FilePickerService the window reference it needs
             _filePickerService?.Initialize(this);
-
-            // Assign MediaPlayer only after the native HWND is fully created
-            Dispatcher.UIThread.Post(() =>
-            {
-                var videoPlayer = this.FindControl<VideoView>("VideoPlayer");
-                if (videoPlayer != null)
-                    videoPlayer.MediaPlayer = _mediaPlayer;
-            }, DispatcherPriority.Background);
         }
     }
 }

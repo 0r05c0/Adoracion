@@ -1,5 +1,4 @@
 using LibVLCSharp.Shared; // Ensure Core is initialized
-// NOTE: LibVLCSharp is an external media playback library used exclusively in the Infrastructure layer.
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,9 +14,7 @@ namespace Adoracion.Infrastructure.Services
     {
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
-private readonly SemaphoreSlim _playSemaphore = new(1, 1);
-// SemaphoreSlim ensures that only one playback operation (e.g., PlayAsync) runs at a time,
-// providing thread‑safety for the underlying LibVLC media player.
+        private readonly SemaphoreSlim _playSemaphore = new(1, 1);
         private readonly ILoggingService _logger;
 
         public MediaPlayer? Player => _mediaPlayer;
@@ -26,30 +23,59 @@ private readonly SemaphoreSlim _playSemaphore = new(1, 1);
 
         public event EventHandler? PlaybackStateChanged;
 
-public PlaybackService(ILoggingService logger)
-{
-    _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    try
-    {
-        // Initialize LibVLC core before creating LibVLC instance
-        LibVLCSharp.Shared.Core.Initialize();
+        public PlaybackService(ILoggingService logger)
+        {
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        }
 
-        _logger.Log("LibVLC Core initialized successfully.");
-        _libVLC = new LibVLC(
-            "--no-osd",
-            "--vout=direct3d11",
-            "--avcodec-hw=any",
-            "--avcodec-fast",
-            "--no-video-title-show",
-            "--video-title-timeout=0",
-            "--quiet"
-        );
+        /// <summary>
+        /// Initializes LibVLC core. Must be called before CreateMediaPlayer.
+        /// </summary>
+        public void InitializeCore()
+        {
+            if (_libVLC != null) return; // already initialized
+
+            try
+            {
+                LibVLCSharp.Shared.Core.Initialize();
+                _logger.Log("LibVLC Core initialized successfully.");
+                _libVLC = new LibVLC(
+                    "--no-osd",
+                    "--vout=direct3d11",
+                    "--avcodec-hw=any",
+                    "--avcodec-fast",
+                    "--no-video-title-show",
+                    "--video-title-timeout=0",
+                    "--quiet"
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.Log($"CRITICAL: LibVLC core initialization failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Creates the MediaPlayer instance. Must be called after the main window is loaded.
+        /// </summary>
+        public void CreateMediaPlayer()
+        {
+            if (_libVLC == null)
+            {
+                _logger.Log("LibVLC not initialized. Call InitializeCore first.");
+                return;
+            }
+
+            if (_mediaPlayer != null) return; // already created
+
+            try
+            {
                 _mediaPlayer = new MediaPlayer(_libVLC);
                 AttachEvents();
             }
             catch (Exception ex)
             {
-                _logger.Log($"CRITICAL: LibVLC initialization failed: {ex.Message}");
+                _logger.Log($"CRITICAL: MediaPlayer creation failed: {ex.Message}");
             }
         }
 
@@ -107,7 +133,11 @@ public PlaybackService(ILoggingService logger)
 
                 _logger.Log($"PlaybackService: Successfully started {filePath}");
             }
-            catch (OperationCanceledException) { }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    _logger.Log($"PlaybackService.PlayAsync error: {ex.Message}");
+                }
             finally
             {
                 _playSemaphore.Release();
@@ -132,7 +162,10 @@ public PlaybackService(ILoggingService logger)
                 _mediaPlayer.Volume = volume;
         }
 
-        public long GetTime() => _mediaPlayer?.Time ?? 0;
+        public long GetTime()
+        {
+            return _mediaPlayer?.Time ?? 0;
+        }
 
         public void SetTime(long time)
         {
@@ -140,7 +173,10 @@ public PlaybackService(ILoggingService logger)
                 _mediaPlayer.Time = time;
         }
 
-        public long GetDuration() => _mediaPlayer?.Media?.Duration ?? 0;
+        public long GetDuration()
+        {
+            return _mediaPlayer?.Media?.Duration ?? 0;
+        }
 
         public void Dispose()
         {

@@ -12,6 +12,9 @@ namespace Adoracion.App
 {
     public partial class App : Application
     {
+        // Expose the MediaWindow instance so other views can use it
+        public static MediaWindow? MediaWindowInstance { get; private set; }
+
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
@@ -39,11 +42,18 @@ namespace Adoracion.App
                 var playbackService = provider.GetRequiredService<Adoracion.Infrastructure.Services.PlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
+                // Initialize main window after MediaWindowInstance is set
+                // Ensure VLC is initialized before passing the player
+                playbackService.InitializeCore();
                 mainWindow.Initialize(playbackService.Player, filePicker);
 
                 // Open MediaWindow alongside the main window
                 var mediaWindow = new MediaWindow();
                 mediaWindow.Show();
+                mediaWindow.Show();
+
+                // Store the instance for later use
+                MediaWindowInstance = mediaWindow;
 
                 // Close MediaWindow when MainWindow is closed
                 mainWindow.Closed += (s, e) => mediaWindow.Close();

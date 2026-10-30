@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 10: in-memory playlist session. Next wraps, end of track stops, Previous wraps, and shuffle avoids the current index.
+Story 11: hotkey map. Play/pause, stop, search, save, open, volume, and seek. No window yet.
 
 ## Landed
 
@@ -53,3 +53,4 @@ Story 10: in-memory playlist session. Next wraps, end of track stops, Previous w
 - Story 7: hymn library scan. A writable legacy `Hymns` folder with files wins. Otherwise the library is `Adoracion` under Music, and the placeholder is written only when that folder is created. Hidden and system files are skipped. The scan is cached until invalidated.
 - Story 8: `IFavoriteStore` and SQLite `favorites.db` under app data. Duplicate and case-variant paths stay one row on the Windows comparer. A legacy file beside the executable is copied once.
 - Story 9: `IPlaylistStore` and SQLite `playlists.db` under app data. Saving a name replaces its items. Delete removes the playlist and its items. A name-keyed database is migrated, and a legacy file beside the executable is copied once.
+- Story 10: in-memory playlist session. Next wraps from the last item. End of track at the last item stops. Previous wraps from the first item. Shuffle skips the current index when another item exists. Remove renumbers indexes. Clear leaves the session empty.

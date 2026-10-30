@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -11,7 +12,9 @@ using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Playlists;
+using Adoracion.Core.Displays;
 using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -111,11 +114,25 @@ namespace Adoracion.App
                 // Ensure MediaWindow closes when the application exits
                 desktop.Exit += (s, e) => mediaWindow.Close();
 
+                mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
+
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        private static void PlaceOperator(MainWindow window, System.IServiceProvider provider)
+        {
+            var layout = new AvaloniaDisplayLayout(window.Screens);
+            var settings = provider.GetRequiredService<ISettingsStore>();
+            var selection = new DisplaySelection(layout, () => settings.GetSetting(SettingKeys.SelectedScreen));
+            var op = layout.Screens.FirstOrDefault(screen => screen.Id == selection.Current.OperatorId);
+            if (op is null)
+                return;
+
+            WindowPlacement.MoveTo(window, DisplayPlacement.Maximize(op));
         }
     }
 }

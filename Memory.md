@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 24: audience output. Still images fade. Videos play on `VideoSurface`. The audience view model does not reference an engine.
+Story 25: projector placement. `IDisplayLayout` selects the audience screen and the operator screen. Maximize uses the work area.
 
 ## Landed
 
@@ -67,3 +67,4 @@ Story 24: audience output. Still images fade. Videos play on `VideoSurface`. The
 - Story 21: removable drives. The USB tab hides the system volume, clears a selection that disappeared, and stays empty without throwing. Windows lists removable and non-system fixed disks. Linux lists `/media` and `/run/media` only. Snapshots stand in for a live device.
 - Story 22: playlist panel. Double-click plays a row and marks it current. A drop reorders the session. Remove deletes a row. Clear asks for confirmation when the session is not empty.
 - Story 23: save and open playlists. A new name saves without asking. An existing name asks, and cancel keeps the stored items. Open loads items in stored order. Delete removes the name. Ctrl+S and Ctrl+O run those commands.
+- Story 24: audience output. An image path shows the image state. A video path shows the video state. A missing image returns to idle. A fade starts and then completes on the next image. Stopping video returns to idle. The view model does not reference an engine.

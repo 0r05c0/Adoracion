@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 11: hotkey map. Play/pause, stop, search, save, open, volume, and seek. No window yet.
+Story 12: transport view model. Play, pause, stop, seek, volume, and end of track without Avalonia types.
 
 ## Landed
 
@@ -54,3 +54,4 @@ Story 11: hotkey map. Play/pause, stop, search, save, open, volume, and seek. No
 - Story 8: `IFavoriteStore` and SQLite `favorites.db` under app data. Duplicate and case-variant paths stay one row on the Windows comparer. A legacy file beside the executable is copied once.
 - Story 9: `IPlaylistStore` and SQLite `playlists.db` under app data. Saving a name replaces its items. Delete removes the playlist and its items. A name-keyed database is migrated, and a legacy file beside the executable is copied once.
 - Story 10: in-memory playlist session. Next wraps from the last item. End of track at the last item stops. Previous wraps from the first item. Shuffle skips the current index when another item exists. Remove renumbers indexes. Clear leaves the session empty.
+- Story 11: hotkey map from a key and modifiers to an action. Unlisted keys and a key missing its modifier return no action. The map does not use Avalonia key types. Seek shortcuts move five seconds.

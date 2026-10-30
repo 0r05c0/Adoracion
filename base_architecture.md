@@ -1,3 +1,5 @@
+> Design rules for this migration live in [AGENTS.md](AGENTS.md). That file supersedes the MediatR, factory, and strategy list below.
+
 Adoracion/
 ├── src/
 │   ├── Adoracion.App/                 # UI layer (Avalonia 12)

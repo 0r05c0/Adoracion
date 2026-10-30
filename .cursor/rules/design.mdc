@@ -1,0 +1,18 @@
+---
+description: CUPID design rules for the Avalonia port
+alwaysApply: true
+---
+
+# Design
+
+Follow CUPID. A type does one job. Tests run without booting Avalonia, SQLite, or a media engine unless the story is an adapter test.
+
+Use constructor injection. Do not add `*.Instance` services. Use CommunityToolkit.Mvvm, `async Task`, xUnit, and Microsoft dependency injection.
+
+Add an interface only when a second implementation or a test double must replace the type. Natural sort and time formatting stay concrete.
+
+Two SOLID rules remain: one reason to change per type, and a small interface at a replaceable port (database, video, file reveal, drives, displays).
+
+Do not add MediatR, a view-model factory, or a strategy type by default. [AGENTS.md](AGENTS.md) supersedes that list in `base_architecture.md`.
+
+Name types for the domain: playlist, hymn library, audience screen.

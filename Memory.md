@@ -1,0 +1,47 @@
+# Memory
+
+Durable facts for the Avalonia port. Update this file when a story merges: what landed, and the next story id.
+
+## Mission
+
+Port WPF Adoracion to this Avalonia app. One feature per pull request, with tests in that same pull request. The backlog is [docs/avalonia-migration-stories.md](docs/avalonia-migration-stories.md). Agent rules are [AGENTS.md](AGENTS.md).
+
+## Repos
+
+- Source behavior: https://github.com/0r05c0/Adoracion branch `master`.
+- Work happens in this workspace.
+
+## Decisions
+
+- CUPID is the design rule. An interface exists only when a second implementation or a test double needs it. No MediatR.
+- Repository ports. SQLite is the first database adapter. `settings.db`, `playlists.db`, and `favorites.db` live in the OS app-data directory, not the install directory and not the Music folder.
+- Native engine by default: Media Foundation on Windows (Vortice P/Invoke, not WinRT), GStreamer on Linux. LibVLC is optional. On Windows it comes from the LGPL `VideoLAN.LibVLC.Windows` package in `libvlc/`, an optional installer component. Linux uses the system libvlc. Flatpak has no LibVLC.
+- Every engine delivers a Core `VideoFrame`, painted by one `VideoSurface` control. `VideoView` and `VLCViewer` go away in story 15. Engine types stay inside their adapter. View models do not reference Avalonia.
+- The media engine selector lives on Settings: general (story 28). A missing LibVLC falls back to Native.
+- License is GPL-3.0-or-later. `LICENSE` and `THIRD-PARTY-NOTICES.md` land in story 1. A new package updates the notices in the same pull request.
+- CI runs `dotnet test` on Windows and Ubuntu from story 1.
+- OS ports for file reveal, drives, and displays. One desktop project. No separate Windows or Linux projects.
+- The default hymns library is `Adoracion` under the user's Music folder. It is a fixed, non-deletable row on the Settings folders tab. A writable legacy `Hymns` folder next to the executable is kept when it already contains files.
+- Ship Windows and Linux, including a Flatpak. macOS is a later plan. Do not start it while stories 1–36 are open.
+- .NET 10, Avalonia 12, CommunityToolkit.Mvvm, xUnit.
+- Official Avalonia and Flatpak notes live in the stories file.
+
+## Baseline
+
+Already in the repo, and not a finished story:
+
+- Solution split: App, Core, Infrastructure, Contracts.
+- Dependency injection and logging.
+- Partial playback: `IPlaybackService`, `PlaybackService`, `PlayerViewModel`, basic main window.
+- Stubs: `MediaWindow`, `VLCViewer`, `ImageViewer`.
+- `FilePickerService` uses Avalonia `StorageProvider`.
+- Playback tests still call LibVLC. `PlaybackService` still exposes LibVLC types and `--vout=direct3d11`. `PlayerViewModel` still uses `Avalonia.Threading`.
+- The Windows LibVLC package reference is wrong today: `VideoLAN.LibVLC.Windows.GPL` under a `-windows` condition that is never true on `net10.0`. Story 15 replaces it.
+
+## Next work
+
+Story 1: test harness, Windows and Ubuntu CI, `LICENSE`, and `THIRD-PARTY-NOTICES.md`. Then story 2, video port, before more UI.
+
+## Landed
+
+None yet.

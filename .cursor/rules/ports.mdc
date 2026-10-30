@@ -1,0 +1,19 @@
+---
+description: Keep video, database, and OS APIs inside their adapters
+alwaysApply: true
+---
+
+# Ports
+
+Core and view models call ports. They do not call engines.
+
+- Video: `IPlaybackService`. Native engine by default: Media Foundation on Windows, GStreamer on Linux. LibVLC is optional. LibVLCSharp, Vortice, and GStreamer types stay inside their engine adapter. Engines deliver `VideoFrame`, and `VideoSurface` paints it. No view references an engine library.
+- LibVLC on Windows comes only from the LGPL `VideoLAN.LibVLC.Windows` package in `libvlc/`, never the GPL build or a VLC install. Linux uses the system libvlc. Flatpak has no LibVLC.
+- Database: `ISettingsStore`, `IFavoriteStore`, `IPlaylistStore`. SQL stays in the SQLite adapter. `settings.db`, `playlists.db`, and `favorites.db` live in app data, not the install folder or the Music folder.
+- Files: `System.IO` for scans. `IFileReveal` for the file manager. No `explorer.exe` outside that adapter.
+- USB: `IDriveSource`. No `WM_DEVICECHANGE` in shared code. Linux external mounts are `/media` and `/run/media`, not `/`.
+- Displays: `IDisplayLayout` over Avalonia `TopLevel.Screens`. No WinForms and no `HWND`.
+
+Do not copy these leaks: `PlaybackService.Player`, `VLCViewer.Initialize(MediaPlayer)`, `--vout=direct3d11`.
+
+View models do not reference Avalonia. One desktop project. No macOS adapter while stories 1–36 are open.

@@ -1,0 +1,25 @@
+---
+description: C# documentation and comment style
+globs: "**/*.cs"
+alwaysApply: false
+---
+
+# Documentation
+
+New C# files keep the GPL v3 header used in the WPF Adoracion sources.
+
+Public types and public methods get a `summary` in a complete sentence. Add `param`, `returns`, and `exception` when they are not obvious. Do not restate the method name.
+
+Methods that return a task end in `Async`. Use `string` and `int`. Use `var` only when the type is obvious from the right-hand side.
+
+Skip obvious private methods and generated partials.
+
+A `//` comment explains a non-obvious constraint, such as a schema migration, a thread marshal, or a LibVLC option. Start with a capital letter and end with a period. Do not narrate the next line.
+
+```csharp
+// Bad: sets the volume.
+player.SetVolume(80);
+
+// Good: LibVLC treats values above 100 as gain, so the UI caps the slider at 100.
+player.SetVolume(80);
+```

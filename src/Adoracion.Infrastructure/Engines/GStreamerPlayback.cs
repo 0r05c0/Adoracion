@@ -30,6 +30,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     private const int MessageEos = 1;
     private const int MessageError = 2;
     private const int StateChangeFailure = 0;
+    private const int SeekFlush = 1;
 
     private readonly object _gate = new();
     private Thread? _thread;
@@ -214,6 +215,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     {
         var pipeline = IntPtr.Zero;
         var bus = IntPtr.Zero;
+        var sink = IntPtr.Zero;
         try
         {
             gst_init(IntPtr.Zero, IntPtr.Zero);
@@ -231,12 +233,10 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
             }
 
             bus = gst_element_get_bus(pipeline);
-            var sink = gst_bin_get_by_name(pipeline, "videosink");
             var change = gst_element_set_state(pipeline, StatePlaying);
             if (change == StateChangeFailure)
             {
                 Fail(DescribeFailure(PullError(bus)), opened);
-                gst_object_unref(sink);
                 return;
             }
 
@@ -255,7 +255,6 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                 if (errorText is not null)
                 {
                     Fail(DescribeFailure(errorText), opened);
-                    gst_object_unref(sink);
                     return;
                 }
 
@@ -264,34 +263,39 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                     IsPlaying = false;
                     ReachedEnd = true;
                     PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
-                    gst_object_unref(sink);
                     return;
                 }
 
-                while (_paused && !_stop)
-                    Thread.Sleep(15);
-                if (_stop)
-                    break;
+                if (_paused)
+                {
+                    gst_element_set_state(pipeline, StatePaused);
+                    while (_paused && !_stop)
+                        Thread.Sleep(15);
+                    if (_stop)
+                        break;
+
+                    gst_element_set_state(pipeline, StatePlaying);
+                }
 
                 var seek = Interlocked.Exchange(ref _seekRequest, -1);
                 if (seek >= 0)
-                    gst_element_seek_simple(pipeline, FormatTime, 1, seek * 1_000_000);
+                    gst_element_seek_simple(pipeline, FormatTime, SeekFlush, seek * 1_000_000);
 
-                if (_paused)
-                    gst_element_set_state(pipeline, StatePaused);
-                else
-                    gst_element_set_state(pipeline, StatePlaying);
+                // Playbin adds its video-sink to the playsink bin only after it starts prerolling, so the lookup waits for that.
+                if (sink == IntPtr.Zero)
+                    sink = gst_bin_get_by_name(pipeline, "videosink");
 
-                var sample = gst_app_sink_try_pull_sample(sink, 100_000_000);
+                var sample = sink == IntPtr.Zero ? IntPtr.Zero : gst_app_sink_try_pull_sample(sink, 100_000_000);
                 if (sample == IntPtr.Zero)
                 {
                     if (!_gotFrame && DateTime.UtcNow - started > TimeSpan.FromSeconds(8))
                     {
                         Fail(DescribeFailure("GStreamer produced no frames."), opened);
-                        gst_object_unref(sink);
                         return;
                     }
 
+                    if (sink == IntPtr.Zero)
+                        Thread.Sleep(15);
                     continue;
                 }
 
@@ -306,8 +310,6 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                     gst_sample_unref(sample);
                 }
             }
-
-            gst_object_unref(sink);
         }
         catch (Exception exception)
         {
@@ -315,6 +317,8 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         }
         finally
         {
+            if (sink != IntPtr.Zero)
+                gst_object_unref(sink);
             if (bus != IntPtr.Zero)
                 gst_object_unref(bus);
             if (pipeline != IntPtr.Zero)

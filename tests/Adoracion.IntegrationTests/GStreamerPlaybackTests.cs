@@ -67,7 +67,9 @@ public class GStreamerPlaybackTests
         playback.FrameReady += (_, delivered) => frame ??= delivered;
 
         await playback.PlayAsync(clip);
-        var deliveredFrame = WaitFor(TimeSpan.FromSeconds(15), () => frame);
+        Assert.True(WaitUntil(TimeSpan.FromSeconds(15), () => frame is not null || playback.Error is not null));
+        Assert.Null(playback.Error);
+        var deliveredFrame = frame;
         Assert.NotNull(deliveredFrame);
         Assert.Equal(64, deliveredFrame.Width);
         Assert.Equal(64, deliveredFrame.Height);
@@ -82,22 +84,6 @@ public class GStreamerPlaybackTests
         Assert.True(WaitUntil(TimeSpan.FromSeconds(15), () => playback.ReachedEnd));
         Assert.False(playback.IsPlaying);
         Assert.Null(playback.Error);
-    }
-
-    private static T WaitFor<T>(TimeSpan timeout, Func<T?> ready)
-        where T : class
-    {
-        var watch = Stopwatch.StartNew();
-        while (watch.Elapsed < timeout)
-        {
-            var value = ready();
-            if (value is not null)
-                return value;
-
-            Thread.Sleep(20);
-        }
-
-        throw new TimeoutException("The GStreamer adapter did not reach the expected state.");
     }
 
     private static bool WaitUntil(TimeSpan timeout, Func<bool> ready)

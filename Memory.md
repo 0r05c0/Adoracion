@@ -40,7 +40,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 27: themes. The saved theme name and mode are applied when the app starts.
+Story 27a: splash screen. Then 27b (player layout) and 27c (settings layout). The reference screenshots are in `docs/reference/`.
+
+Story 27 (themes) waits until 27a, 27b, and 27c land. Then the saved theme name and mode are applied when the app starts.
 
 ## Landed
 

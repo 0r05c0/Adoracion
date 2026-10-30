@@ -813,14 +813,104 @@ The navigation rules match WPF and are documented on the type:
 - Fake scheduler: controls shown on mouse move and hidden after the timeout.
 - Play/pause overlay command and one audience key reach the fake transport.
 
+## Story 27a — Splash screen
+
+**Branch:** `story/27a-splash-layout`  
+**Depends on:** 1, 6
+
+**User story:** As an operator, I want a short branded splash that tells me the app is starting.
+
+**Description:** A borderless, rounded, centered card with an accent border. It shows the logo, the "Adoracion" title, a localized status line such as "Inicializando interfaz...", and an indeterminate progress bar. A splash view model exposes the status text. This story has no startup logic. Story 32 drives the splash during startup.
+
+**Reference:** the target layout from the WPF app. Match the structure, not the exact pixels.
+
+![Splash reference](reference/splash.png)
+
+**WPF sources:** `SplashScreenWindow.xaml`
+
+**Avalonia destination:** splash view and view model in `Adoracion.App`.
+
+**Acceptance criteria:**
+
+- The card shows the logo, title, status line, and progress bar.
+- The status text comes from the language file, with a fallback when the key is missing.
+- The view model does not reference Avalonia.
+
+**Required tests:**
+
+- View model: the status text changes, and a missing key falls back.
+- Headless: the logo, title, status, and progress bar exist.
+
+## Story 27b — Player layout
+
+**Branch:** `story/27b-player-layout`  
+**Depends on:** 16, 19, 20, 21, 22, 25
+
+**User story:** As an operator, I want the operator window to look like the WPF player I already know.
+
+**Description:** Restyle `MainWindow.axaml` to match the reference. This story changes layout and bindings to existing view models only. It adds no new behavior.
+
+- A borderless window with a custom title bar: logo, display picker, settings button, and minimize, maximize, and close buttons. Maximize uses the work-area rule from story 25.
+- Library tabs Himnos, Favoritos, and USB, with an add-tab button and a search box that has a clear button.
+- A playlist header with the title, folder and save icons, and buttons labelled Fundido, Aleatorio, and Limpiar lista.
+- Playlist columns #, name, type, duration, and actions, and an empty state.
+- A full-width seek bar, a preview tile, transport buttons, and a volume control.
+
+**Reference:** the target layout from the WPF app. Match the structure, not the exact pixels.
+
+![Player reference](reference/player.png)
+
+**WPF sources:** `Main.xaml`
+
+**Avalonia destination:** `src/Adoracion.App/Views/MainWindow.axaml`, `LibraryView.axaml`, and `PlaylistView.axaml`.
+
+**Acceptance criteria:**
+
+- Every region and control in the reference exists and is bound to an existing command or property.
+- The window can be moved, minimized, maximized to the work area, and closed from the custom title bar.
+- The empty playlist shows the empty-state text.
+
+**Required tests:**
+
+- Headless: each named region and control exists and is bound to the existing command or property.
+- Headless: the empty-state text is visible when the playlist is empty.
+
+## Story 27c — Settings layout
+
+**Branch:** `story/27c-settings-layout`  
+**Depends on:** 6, 19
+
+**User story:** As an operator, I want one settings window with a sidebar of pages.
+
+**Description:** A settings window shell with a left sidebar: logo and the pages Carpetas de Medios, Idioma, Selección de Pantalla, Apariencia, Texto y Fondo, Actualizaciones, and Acerca de. The selected page appears in the content area. Pages are placeholders until stories 28–31 and 33 fill them in. The settings button from story 27b opens this window. A navigation view model holds the page list and the selected page, and does not reference Avalonia.
+
+**Reference:** the target layout from the WPF app. Match the structure, not the exact pixels.
+
+![Settings reference](reference/settings.png)
+
+**WPF sources:** `SettingsWindow.xaml` layout
+
+**Avalonia destination:** settings window and navigation view model in `Adoracion.App`.
+
+**Acceptance criteria:**
+
+- The sidebar lists every page in the WPF order, with localized names.
+- Selecting a page shows that page in the content area.
+- The settings button on the operator window opens the window.
+
+**Required tests:**
+
+- View model: the page order, a default page, and selection changes.
+- Headless: the sidebar lists every page, and selecting a page swaps the content.
+
 ## Story 27 — Themes
 
 **Branch:** `story/27-themes`  
-**Depends on:** 5
+**Depends on:** 5, 27a, 27b, 27c
 
 **User story:** As an operator, I want light mode, dark mode, and a named accent.
 
-**Description:** Map `ThemeMode` and `ThemeName` to Avalonia theme variants. Unknown names fall back to the default accent.
+**Description:** Map `ThemeMode` and `ThemeName` to Avalonia theme variants. Unknown names fall back to the default accent. Themes restyle the layouts from stories 27a, 27b, and 27c, so this story starts after they land.
 
 **WPF sources:** `Themes/LightTheme.xaml`, `Themes/DarkTheme.xaml`, `ApplyThemeByNameAndMode` in `SettingsWindow.xaml.cs`
 
@@ -838,11 +928,11 @@ The navigation rules match WPF and are documented on the type:
 ## Story 28 — Settings: general
 
 **Branch:** `story/28-settings-general`  
-**Depends on:** 5, 6, 15, 16, 18
+**Depends on:** 5, 6, 15, 16, 18, 27c
 
 **User story:** As an operator, I want to change language, logging, crossfade, and the media engine from one settings page.
 
-**Description:** Settings shell with a general page. Language uses story 6. Logging and crossfade use `ISettingsStore`. Crossfade takes effect on the next transition.
+**Description:** General page in the settings shell from story 27c. Language uses story 6. Logging and crossfade use `ISettingsStore`. Crossfade takes effect on the next transition.
 
 Media engine selector:
 
@@ -940,11 +1030,11 @@ Media engine selector:
 ## Story 32 — Splash and startup
 
 **Branch:** `story/32-splash-startup`  
-**Depends on:** 2, 5, 15, 19
+**Depends on:** 2, 5, 15, 19, 27a
 
 **User story:** As an operator, I want a short splash and then the operator window, with the real adapters selected for this operating system.
 
-**Description:** Show the splash, compose dependency injection, then open the operator window. This is where the SQLite, media engine, file-reveal, drive, and display adapters are selected. The engine follows the saved setting and the detection from story 15. Selection stays in `App.axaml.cs`.
+**Description:** Show the splash view from story 27a, compose dependency injection, then open the operator window. This story adds the startup sequence and adapter selection. It does not redesign the splash. This is where the SQLite, media engine, file-reveal, drive, and display adapters are selected. The engine follows the saved setting and the detection from story 15. Selection stays in `App.axaml.cs`.
 
 **WPF sources:** `SplashScreenWindow.xaml`, `SplashScreenWindow.xaml.cs`, `App.xaml.cs`
 

@@ -82,6 +82,194 @@ Keep two SOLID ideas only where a port needs them: one reason to change per type
 
 This matches Avalonia's MVVM, dependency injection, and cross-platform docs, and Microsoft's C# conventions. Public XML documentation uses complete sentences. Methods that return a task end in `Async`. Use `string` and `int`. Use `var` only when the type is obvious from the right-hand side.
 
+## Themes and skins
+
+The app is skinnable, in the spirit of old Winamp skins. A theme can change colors, and also sizes, shapes, icons, and where buttons and panels sit. Stories 27a, 27b, and 27c build the theme files and the skinnable controls. Story 27 loads user themes. Story 31 adds the theme picker. Everything an agent needs to build these stories is in this section. The WPF originals are in `https://github.com/0r05c0/Adoracion/tree/master/Themes` (`DarkTheme.xaml`, `LightTheme.xaml`, `Icons.xaml`), with the theme logic in `SettingsWindow.xaml.cs` (`DiscoverThemes`, `ReadThemeValue`, `ApplyThemeByNameAndMode`, `ValidateModeAvailability`).
+
+### Folder layout
+
+```
+src/Adoracion.App/Themes/
+  DarkTheme.axaml      Base theme. Complete: every key, every control style, every layout template.
+  LightTheme.axaml     Override. Metadata, palette, and semantic colors only.
+  Icons.axaml          Default icon geometries (StreamGeometry). Same key names as WPF Icons.xaml.
+docs/themes.md                                              Theme author guide (story 27).
+docs/themes/examples/CompactVertical/CompactVertical.axaml  Sample user skin (story 27).
+<app data>/Adoracion/Themes/<ThemeFolder>/*.axaml           User themes. Same app-data root as settings.db.
+```
+
+Files under `src/Adoracion.App/Themes/` are `AvaloniaResource` items. User themes are never written to the install folder. Flatpak mounts `/app` read-only, and Windows Program Files is not writable without elevation.
+
+### Load order
+
+`App.axaml` loads these in order. A later layer overrides an earlier one. A key, style, or template that a later layer leaves out falls back to the base.
+
+1. `FluentTheme`.
+2. `Icons.axaml`, as a `ResourceInclude` in `Application.Resources`.
+3. `DarkTheme.axaml`, as a `StyleInclude`. It is always loaded, in both modes. It is the base for every other theme.
+4. The override layer, one of:
+   - Nothing, when the theme name is `default` and the mode is Dark.
+   - `LightTheme.axaml`, when the theme name is `default` and the mode is Light.
+   - One user theme file, when a user theme is chosen (story 27).
+
+The app sets `Application.RequestedThemeVariant` to `Light` or `Dark` to match the mode, so Fluent's own defaults agree with the theme.
+
+### Anatomy of `DarkTheme.axaml`
+
+The file is written to be read and copied by people who are not developers. It is the starting point for every new theme.
+
+- The root element is `<Styles>`. Resources go in `<Styles.Resources>`. Control styles and control themes follow.
+- The file is split into six numbered sections. Each section starts with a boxed comment banner, as in the WPF file, followed by one comment line that says what a theme author changes in that section. For example: `<!-- Change these colors to recolor the whole app. -->`.
+- Keys are grouped and ordered as listed below. Each key has a short trailing comment when its use is not obvious from the name.
+- No section refers to a key from a later section.
+
+**Section 1 — Metadata.** Three `x:String` resources. The values are read as text by story 27 without loading the file, so each must stay on one line in the form `<x:String x:Key="ThemeName">Standard Dark</x:String>`.
+
+| Key | Dark value | Light value |
+| --- | --- | --- |
+| `ThemeName` | `Standard Dark` | `Standard Light` |
+| `ThemeAuthor` | `Adoracion Team` | `Adoracion Team` |
+| `ThemeMode` | `Dark` | `Light` |
+
+**Section 2 — Palette.** `Color` resources. These are the only literal colors in the file, apart from the gradient in section 3.
+
+| Key | Dark | Light |
+| --- | --- | --- |
+| `Palette_Primary` | `#1e4ddc` | `#0df2cc` |
+| `Palette_OnPrimary` | `#FFFFFF` | `#111521` |
+| `Palette_Background` | `#111521` | `#f6f6f8` |
+| `Palette_Surface` | `#1a1f2e` | `#ffffff` |
+| `Palette_Hover` | `#374151` | `#f1f5f9` |
+| `Palette_Border` | `#2d3548` | `#e2e8f0` |
+| `Palette_TextStrong` | `#FFFFFF` | `#111521` |
+| `Palette_TextSoft` | `#64748b` | `#64748b` |
+| `Palette_TextFaint` | `#64748b` | `#94a3b8` |
+| `Palette_Danger` | `#ef4444` | `#ef4444` |
+| `Palette_MissingBackground` | `#44FF0000` | `#FFFFEBEB` |
+| `Palette_MissingForeground` | `#FFFF9999` | `#D32F2F` |
+
+**Section 3 — Semantic colors.** Views and control styles use only these keys, never the palette directly. Each `SolidColorBrush` takes its color from the palette with `Color="{DynamicResource Palette_...}"`, so a theme that redefines only the palette recolors the whole app. Story 27a verifies that a palette override reaches the brush at runtime. If Avalonia does not update a brush resource that way, section 3 uses literal colors instead, and `docs/themes.md` tells authors to copy section 3 together with section 2.
+
+| Key | Type | From palette | WPF key it replaces |
+| --- | --- | --- | --- |
+| `AppBackground` | brush | `Palette_Background` | `BackgroundDark`, `BackgroundSecondary` |
+| `PanelBackground` | brush | `Palette_Surface` | `PanelBackground`, `BackgroundLight`, `BackgroundPrimary` |
+| `ItemBackground` | brush | `Palette_Surface` | `ItemBackground` |
+| `HoverBackground` | brush | `Palette_Hover` | `HoverBackground` |
+| `Primary` | brush | `Palette_Primary` | `Primary`, `AccentBlue`, `AddButtonGreen` |
+| `OnPrimary` | brush | `Palette_OnPrimary` | `OnPrimary` |
+| `TextPrimary` | brush | `Palette_TextStrong` | `TextPrimary`, `TextLight` |
+| `TextSecondary` | brush | `Palette_TextSoft` | `TextSecondary` |
+| `TextMuted` | brush | `Palette_TextFaint` | `TextMuted` |
+| `BorderColor` | brush | `Palette_Border` | `BorderColor`, `ItemBorder` |
+| `Danger` | brush | `Palette_Danger` | `DeleteButtonRed` |
+| `MissingBackground` | brush | `Palette_MissingBackground` | `MissingBackground` |
+| `MissingForeground` | brush | `Palette_MissingForeground` | `MissingForeground` |
+| `DisplayInfoBackground` | vertical `LinearGradientBrush` | literal: Dark `#02003A` to `#00000e`, Light `#000000` to `#026957` | `DisplayInfoBackground` |
+| `PrimaryColor` | `Color`, for animations | `Palette_Primary` | `PrimaryColor` |
+| `OnPrimaryColor` | `Color`, for animations | `Palette_OnPrimary` | `OnPrimaryColor` |
+| `TextSecondaryColor` | `Color`, for animations | `Palette_TextSoft` | `TextSecondaryColor` |
+
+The WPF keys `Slate100` to `Slate900`, `OtherThemeBackground`, `OtherThemeTextPrimary`, and the `Palette_Blue`, `Palette_Teal`, `Palette_Slate_*`, `Palette_Gray`, and `Palette_OffWhite` names are not ported. The table above is the full list.
+
+**Section 4 — Sizes and shapes.** Change these to make controls bigger, smaller, rounder, or squarer.
+
+| Key | Type | Value | Used by |
+| --- | --- | --- | --- |
+| `Size_PlayerControl` | `x:Double` | 40 | previous, stop, next |
+| `Size_LargeButton` | `x:Double` | 64 | play/pause |
+| `Size_MiniButton` | `x:Double` | 24 | row actions, title bar buttons |
+| `Size_PillButton_Height` | `x:Double` | 30 | pill buttons and toggles |
+| `Size_PlayIcon` | `x:Double` | 24 | the icon inside play/pause |
+| `Size_Icon` | `x:Double` | 16 | every other icon |
+| `Size_TitleBar_Height` | `x:Double` | 48 | `TitleBar` |
+| `Size_Sidebar_Width` | `x:Double` | 230 | `SettingsShell` sidebar |
+| `Radius_Small` | `CornerRadius` | 4 | rows, menu items |
+| `Radius_Control` | `CornerRadius` | 8 | text boxes, combo boxes, tabs |
+| `Radius_Card` | `CornerRadius` | 12 | cards, splash, panels |
+| `Radius_Pill` | `CornerRadius` | 16 | pill buttons and toggles |
+| `Spacing_Panel` | `Thickness` | 12 | panel padding |
+| `FontSize_Title` | `x:Double` | 22 | titles |
+| `FontSize_Body` | `x:Double` | 13 | default text |
+| `FontSize_Caption` | `x:Double` | 11 | captions, column headers |
+
+**Section 5 — General controls.** Styles defined once here and used everywhere. A view picks a style by adding a class (`Classes="pill"`). Implicit styles apply to every control of that type. Each style uses only section 3 and section 4 keys, through `{DynamicResource}`. Each has `:pointerover`, `:pressed`, `:disabled`, and, where it applies, `:checked` or `:selected` states. The WPF style it replaces is in the last column, so its look can be copied from the WPF file.
+
+| Selector | Look | Used for | WPF style |
+| --- | --- | --- | --- |
+| `Button.round-large` | circle, `Size_LargeButton`, `Primary` fill, `OnPrimary` icon | play/pause | `LargeRoundButton` |
+| `Button.player-control` | transparent, `Size_PlayerControl`, `TextPrimary` icon, `HoverBackground` on hover | previous, stop, next | `PlayerControlButton` |
+| `Button.pill` | `Size_PillButton_Height`, `Radius_Pill`, `BorderColor` outline | secondary actions | `PillButtonStyle` |
+| `ToggleButton.pill` | as `Button.pill`; checked uses `Primary` fill and `OnPrimary` text | Fundido, Aleatorio | `PillCheckBoxStyle` |
+| `Button.icon` | transparent square, `Size_MiniButton`, `TextSecondary` icon | title bar, row actions, playlist toolbar | none |
+| `Button.icon.danger` | as `Button.icon`; hover uses `Danger` | close window, delete row | `DeleteButtonRed` usage |
+| `Slider.flat` | thin track, `Primary` fill, round thumb | seek, volume | `FlatSlider`, `SliderThumbStyle`, `SliderRepeatButtonStyle` |
+| `TextBox.search` | `Radius_Control`, `SearchIcon` on the left, clear button on the right | library search | implicit `TextBox` |
+| `ComboBox` (implicit) and `ComboBoxItem` (implicit) | pill with an optional leading icon and an `ExpandMoreIcon` chevron | display picker, settings dropdowns | implicit `ComboBox`, `ComboBoxToggleButton` |
+| `TabItem` (implicit) | text only; selected tab shows a 2 px `Primary` underline | library tabs | implicit `TabControl`, `TabItem` |
+| `ScrollBar` (implicit) | thin, rounded thumb, no arrows | all lists | `ScrollThumb`, implicit `ScrollBar` |
+| `ContextMenu` and `MenuItem` (implicit) | `PanelBackground`, `Radius_Card`, `HoverBackground` on hover | row menus | `ModernContextMenuStyle`, `ModernMenuItemStyle` |
+| `ToggleSwitch` (implicit) | `Primary` when on | settings switches | `SwitchCheckBox` |
+| `ListBoxItem.playlist` | row with `Radius_Small`; `.current` class uses `Primary` text and a left accent bar | playlist rows | `PlaylistItemStyle` |
+| `ListBoxItem.sidebar` | row for library lists | library rows | `SidebarItemStyle` |
+| `ListBoxItem.preview` | compact row | dialog lists | `ListPreviewStyle` |
+| `ListBoxItem.settings-nav` | icon and text; selected uses `Primary` text and icon | settings sidebar | `SettingsNavButtonStyle` |
+| `Border.column-header` and `TextBlock.column-header` | `FontSize_Caption`, `TextPrimary`, bold, bottom `BorderColor` line | playlist columns | implicit `GridViewColumnHeader` |
+| `Border.card` | `PanelBackground`, `Radius_Card`, `BorderColor` outline | splash card, settings cards | none |
+| `Border.panel` | `PanelBackground`, `Radius_Card`, `Spacing_Panel` padding | library and playlist panels | none |
+| `TextBlock.title` | `FontSize_Title`, bold, `TextPrimary` | page and splash titles | none |
+| `TextBlock.subtitle` | `FontSize_Body`, `TextSecondary` | page subtitles | none |
+| `TextBlock.muted` | `FontSize_Caption`, `TextMuted` | status lines, empty states | none |
+| `HyperlinkButton` (implicit) | `Primary` text, underline on hover | links in settings | implicit `Hyperlink` |
+| `PathIcon` (implicit) | `Size_Icon` width and height | every icon | none |
+
+**Section 6 — Layout templates.** One `ControlTheme` per skinnable control, keyed `<ControlName>Theme`, for example `x:Key="TransportBarTheme"` with `TargetType="controls:TransportBar"`. This is where a skin moves buttons and panels. Views apply them with `Theme="{DynamicResource TransportBarTheme}"`, so a theme switch re-templates the control without a restart.
+
+### Skinnable controls
+
+A skinnable control is a lookless `TemplatedControl`. It owns no layout. The `ControlTheme` in section 6 decides what it shows and where.
+
+- The classes live in `src/Adoracion.App/Controls/`, one file each, with the GPL header.
+- A control has no logic beyond the members listed for it below. It does not reference engines, the database, or Core services.
+- The template binds to the inherited `DataContext`, which is an existing view model, by the member names listed below. Those names are the skin contract. Renaming one is a breaking change for user skins and needs a note in `docs/themes.md`.
+- A template may leave out any part. The control must not throw when a part is missing, and must not look parts up with a required `e.NameScope.Get`. Use `Find` and allow null.
+- Parts that tests or code look for are named `PART_<Name>`.
+- Built-in templates set `x:DataType` so bindings are compiled. User themes are loaded at runtime and use reflection bindings, so they need no `x:DataType`.
+- `docs/themes.md` (story 27) lists each control, its parts, and its bindable names.
+
+| Control | Story | Data context | Parts | Bindable names |
+| --- | --- | --- | --- | --- |
+| `SplashCard` | 27a | `SplashViewModel` | `PART_Logo`, `PART_Title`, `PART_Status`, `PART_Progress` | `StatusText`, `IsBusy` |
+| `OperatorLayout` | 27b | the operator window | `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, `PART_TransportSlot` | content properties `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent` |
+| `TitleBar` | 27b | `PlayerViewModel` plus the window | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | see story 27b |
+| `TransportBar` | 27b | `PlayerViewModel` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | see story 27b |
+| `PlaylistToolbar` | 27b | `PlaylistViewModel` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | see story 27b |
+| `SettingsShell` | 27c | `SettingsViewModel` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage` |
+
+### Icons
+
+- `Icons.axaml` is a `ResourceDictionary` of `StreamGeometry` resources. It copies the 36 WPF icons with the same key names and the same path data from `https://raw.githubusercontent.com/0r05c0/Adoracion/master/Themes/Icons.xaml`. Each WPF `<PathGeometry x:Key="X" Figures="..."/>` becomes `<StreamGeometry x:Key="X">...</StreamGeometry>` with the same data string.
+- Keys: `AppIcon`, `DesktopWindowsIcon`, `ExpandMoreIcon`, `MonitorIcon`, `LayoutIcon`, `SettingsIcon`, `MinimizeIcon`, `MaximizeIcon`, `CloseIcon`, `SkipPreviousIcon`, `PlayArrowIcon`, `StopIcon`, `SkipNextIcon`, `VolumeDownIcon`, `VolumeUpIcon`, `VolumeMuteIcon`, `PauseIcon`, `FolderIcon`, `LanguageIcon`, `PaletteIcon`, `InfoIcon`, `DeleteIcon`, `AddIcon`, `LightModeIcon`, `DarkModeIcon`, `SearchIcon`, `SaveIcon`, `UpdateIcon`, `FolderOpenIcon`, `MusicNoteIcon`, `StarFilledIcon`, `StarOutlineIcon`, `USBIcon`, `ImageIcon`, `QuestionMarkIcon`, `ClapperboardIcon`.
+- Story 27c adds `ContrastIcon` for the Apariencia page: a 24 by 24 circle outline with the right half filled, drawn as an original path. Icon data copied from another icon set needs its license in `THIRD-PARTY-NOTICES.md`.
+- Views and templates draw icons with `<PathIcon Data="{DynamicResource PlayArrowIcon}"/>`. A theme may redefine any icon key in its own resources, and the new shape replaces the default everywhere.
+
+### View rules
+
+- Files under `src/Adoracion.App/Views/` contain no hex color literals (`"#..."`), no inline geometry (`Data="M..."` or `Data="m..."`), no `<Style` elements, and no `<*.Styles>` blocks.
+- Views reference theme keys with `{DynamicResource Key}`, never `{StaticResource Key}`, so a theme switch applies at once. The only `StaticResource` allowed in a view is a converter whose key ends in `Converter`, registered in `App.axaml`.
+- A new visual region is a skinnable control with a `ControlTheme` in section 6 of `DarkTheme.axaml`, not a hand-built layout inside a view.
+- Story 27b adds a test that scans `src/Adoracion.App/Views/**/*.axaml` for these patterns and fails with the file name and line.
+
+### User themes
+
+- A user theme is a folder under `<app data>/Adoracion/Themes/`. The app-data root is the one story 5 uses for `settings.db`. The folder holds one `.axaml` file per mode it supports. Each file has the three metadata keys from section 1.
+- A user theme file has a `<Styles>` root, like `DarkTheme.axaml`. It contains only what it changes. Anything it leaves out comes from the base.
+- Discovery reads metadata as text and does not load XAML. Loading happens only when the theme is applied.
+- Loading uses `AvaloniaRuntimeXamlLoader.Load` from the `Avalonia.Markup.Xaml.Loader` package, at the same version as Avalonia. The package is MIT and goes in `THIRD-PARTY-NOTICES.md`.
+- A file that fails to parse or load is logged through `ILoggingService`. The base theme stays applied, and an error goes through `IDialogService` with the file name and the parser message.
+
+**Safety.** A theme file is XAML, so it can create any control type in the app and the loaded libraries. The app only loads files from the user's own app-data folder. It never downloads themes. `docs/themes.md` says plainly that a theme should be installed only from a trusted source.
+
 ## Tests
 
 - View models and domain types: plain xUnit with fakes. These tests do not start Avalonia.
@@ -820,110 +1008,211 @@ The navigation rules match WPF and are documented on the type:
 
 **User story:** As an operator, I want a short branded splash that tells me the app is starting.
 
-**Description:** A borderless, rounded, centered card with an accent border. It shows the logo, the "Adoracion" title, a localized status line such as "Inicializando interfaz...", and an indeterminate progress bar. A splash view model exposes the status text. This story has no startup logic. Story 32 drives the splash during startup.
+**Description:** This story creates the theme folder and the first skinnable control. Read "Themes and skins" above before starting. It is the contract for this story.
+
+Theme files:
+
+- Create `src/Adoracion.App/Themes/` with `Icons.axaml` and `DarkTheme.axaml`, and load both from `App.axaml` in the order in "Load order". `FluentTheme` stays first.
+- `Icons.axaml`: all 36 icons from "Icons", converted to `StreamGeometry`.
+- `DarkTheme.axaml`: sections 1, 2, 3, and 4 complete, with every key and value from the tables. Section 5 gets only the styles the splash uses: `Border.card`, `TextBlock.title`, `TextBlock.muted`, and implicit `PathIcon`. Section 6 gets `SplashCardTheme`. Leave the banners for the rest of sections 5 and 6 in place with a comment that later stories fill them.
+
+Splash:
+
+- `SplashViewModel` in `src/Adoracion.App/ViewModels/`. Properties `StatusText` (string) and `IsBusy` (bool, true by default). Method `SetStatus(string key)` looks the key up through the localization service from story 6 and falls back to the key's default text when it is missing. No Avalonia types and no startup logic.
+- Status keys, copied with their English and Spanish text from the WPF `resources/Languages.json` (`https://raw.githubusercontent.com/0r05c0/Adoracion/master/resources/Languages.json`) into this repo's `resources/Languages.json`: `Splash_InitUI` ("Inicializando interfaz..."), `Splash_Hymns` ("Cargando archivos de himnos..."), `Splash_Visualizer` ("Preparando visualizador...").
+- `SplashCard` skinnable control in `src/Adoracion.App/Controls/SplashCard.cs`. Its template in `SplashCardTheme` draws, top to bottom and centered: `PART_Logo` (a `PathIcon` with `AppIcon`, 72 px, `Primary`), `PART_Title` (`TextBlock.title` "Adoracion" in `Primary`), `PART_Status` (`TextBlock.muted` bound to `StatusText`), and `PART_Progress` (an indeterminate `ProgressBar` bound to `IsBusy`, `Primary` fill, `BorderColor` track). The card is a `Border.card` with a 2 px `Primary` border and `Radius_Card` corners.
+- `SplashWindow` in `src/Adoracion.App/Views/`: borderless (`SystemDecorations="None"`), transparent background, 480 by 300, centered on the primary screen, not in the taskbar, not resizable. Its only content is a `SplashCard` with `Theme="{DynamicResource SplashCardTheme}"`. The window is not shown at startup yet. Story 32 shows it.
 
 **Reference:** the target layout from the WPF app. Match the structure, not the exact pixels.
 
 ![Splash reference](reference/splash.png)
 
-**WPF sources:** `SplashScreenWindow.xaml`
+**WPF sources:** `SplashScreenWindow.xaml`, `Themes/Icons.xaml`, sections 1 to 3 of `Themes/DarkTheme.xaml`
 
-**Avalonia destination:** splash view and view model in `Adoracion.App`.
+**Avalonia destination:** `src/Adoracion.App/Themes/`, `src/Adoracion.App/Controls/SplashCard.cs`, `src/Adoracion.App/Views/SplashWindow.axaml`, `src/Adoracion.App/ViewModels/SplashViewModel.cs`.
 
 **Acceptance criteria:**
 
-- The card shows the logo, title, status line, and progress bar.
-- The status text comes from the language file, with a fallback when the key is missing.
-- The view model does not reference Avalonia.
+- `DarkTheme.axaml` reads top to bottom as the six sections, each with its banner and its one-line author hint.
+- Every key in the section 1 to 4 tables resolves from `Application.Current` after startup.
+- All 36 icon keys resolve to a `Geometry`.
+- The splash shows the logo, title, status line, and progress bar from the theme, with no colors or sizes written in `SplashWindow.axaml`.
+- A missing status key shows the fallback text and does not throw.
 
 **Required tests:**
 
-- View model: the status text changes, and a missing key falls back.
-- Headless: the logo, title, status, and progress bar exist.
+- View model: `SetStatus` with a known key, with a missing key, and `IsBusy` defaults to true. Uses a fake localization source.
+- Headless: every section 1 to 4 key and every icon key resolves from the application resources. The test keeps the key list as a string array, so a missing key fails with its name.
+- Headless: a palette override (a `Styles` added after `DarkTheme.axaml` that sets `Palette_Primary` to `#FF0000`) changes the `Primary` brush color. If this fails because brush resources do not follow `DynamicResource`, switch section 3 to literal colors as "Themes and skins" describes, and change this test to check that overriding `Primary` itself works.
+- Headless: `SplashWindow` constructs, and `PART_Logo`, `PART_Title`, `PART_Status`, and `PART_Progress` exist in the `SplashCard` template.
 
 ## Story 27b — Player layout
 
 **Branch:** `story/27b-player-layout`  
-**Depends on:** 16, 19, 20, 21, 22, 25
+**Depends on:** 16, 19, 20, 21, 22, 25, 27a
 
 **User story:** As an operator, I want the operator window to look like the WPF player I already know.
 
-**Description:** Restyle `MainWindow.axaml` to match the reference. This story changes layout and bindings to existing view models only. It adds no new behavior.
+**Description:** Rebuild the operator window from skinnable controls so it matches the reference, and so a theme can move its parts. Read "Themes and skins" above before starting. This story changes look and layout. It adds no playback, playlist, or library behavior. Where the reference shows a control whose command or property does not exist yet, add a thin member that calls the existing service, and cover it with a view-model test.
 
-- A borderless window with a custom title bar: logo, display picker, settings button, and minimize, maximize, and close buttons. Maximize uses the work-area rule from story 25.
-- Library tabs Himnos, Favoritos, and USB, with an add-tab button and a search box that has a clear button.
-- A playlist header with the title, folder and save icons, and buttons labelled Fundido, Aleatorio, and Limpiar lista.
-- Playlist columns #, name, type, duration, and actions, and an empty state.
-- A full-width seek bar, a preview tile, transport buttons, and a volume control.
+Theme work in `DarkTheme.axaml`:
+
+- Section 5: every remaining style in the section 5 table.
+- Section 6: `OperatorLayoutTheme`, `TitleBarTheme`, `TransportBarTheme`, and `PlaylistToolbarTheme`.
+
+Skinnable controls in `src/Adoracion.App/Controls/`:
+
+- `OperatorLayout`. Four content properties: `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent`. The default template is a grid: the title bar across the top, the library on the left (about 40 percent), the playlist on the right inside a `Border.panel` with a `Primary` 1 px outline, and the transport across the bottom with the seek bar on its top edge. Each slot is a `ContentPresenter` named `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, and `PART_TransportSlot`. A skin can put the slots anywhere.
+- `TitleBar`. The window is borderless (`ExtendClientAreaToDecorationsHint="True"`, `ExtendClientAreaChromeHints="NoChrome"`), and this control replaces the system title bar. Pressing `PART_DragArea` starts `BeginMoveDrag` on the parent window, and double-clicking it toggles maximize. The control exposes `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, and `OpenSettingsCommand` as styled properties that `MainWindow.axaml.cs` sets. Maximize and restore use the work-area placement from story 25 through `WindowPlacement`. The default template, left to right: `PART_Logo` (`AppIcon` in `Primary`) and the text "Adoracion" in `Primary`, then a flexible `PART_DragArea`, then `PART_DisplayPicker` (a `ComboBox` with a `MonitorIcon`, bound to the display list and selection from story 25), `PART_Settings` (`Button.icon`, `SettingsIcon`), `PART_Minimize` (`MinimizeIcon`), `PART_Maximize` (`MaximizeIcon`), and `PART_Close` (`Button.icon.danger`, `CloseIcon`). Height is `Size_TitleBar_Height`.
+- `TransportBar`. Data context is `PlayerViewModel`. It binds `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `Volume`, `IsMuted`, and `ToggleMuteCommand`. Add `IsMuted` and `ToggleMuteCommand` to `PlayerViewModel`: mute remembers the volume and sets 0, unmute restores it. Previous and next belong to the playlist, so `PlaylistViewModel` gains `PlayPreviousCommand` and `PlayNextCommand`, which move the story 10 session and play the new current item through the same path as a double-click. `TransportBar` has two styled properties, `PreviousCommand` and `NextCommand`. `MainWindow.axaml` binds them to the playlist view model, and the template uses them through `TemplateBinding`. The default template: `PART_Seek` (`Slider.flat`, full width, bound two-way to `CurrentTimeMs` with `Maximum` from `DurationMs`) on top. Below it, on the left, `PART_Preview` (a 100 by 56 `Border.card` that holds the video preview `VideoSurface`, or the visualizer placeholder when audio plays). In the center, `PART_Previous` (`Button.player-control`, `SkipPreviousIcon`), `PART_PlayPause` (`Button.round-large`, `PlayArrowIcon` or `PauseIcon` from `IsPlaying`), `PART_Stop` (`StopIcon`), and `PART_Next` (`SkipNextIcon`). On the right, `PART_Mute` (`Button.icon`, `VolumeUpIcon`, `VolumeDownIcon` below 50, or `VolumeMuteIcon` when muted) and `PART_Volume` (`Slider.flat`, 0 to 100, bound to `Volume`).
+- `PlaylistToolbar`. Data context is `PlaylistViewModel`. It binds `OpenPlaylistCommand`, `SavePlaylistCommand`, `IsCrossfadeOn`, `IsShuffleOn`, and `ClearCommand`. Open and save run the story 23 dialog. Crossfade reads and writes the story 16 setting through `ISettingsStore`. Shuffle sets the story 10 session's shuffle flag. Add the members that are missing. The default template, left to right: `PART_Title` (`MusicNoteIcon` and the localized `Label_Playlist` text), `PART_Open` (`Button.icon`, `FolderOpenIcon`, tooltip `Tooltip_OpenPlaylist`), `PART_Save` (`Button.icon`, `SaveIcon`, tooltip `Tooltip_SavePlaylist`), a spacer, then `PART_Crossfade` (`ToggleButton.pill` "Fundido", tooltip `Tooltip_Crossfade`), `PART_Shuffle` (`ToggleButton.pill` "Aleatorio", tooltip `Tooltip_Shuffle`), and `PART_Clear` (`Button.pill` "Limpiar lista", tooltip `Tooltip_ClearPlaylist`).
+
+Views:
+
+- `MainWindow.axaml` becomes an `OperatorLayout` with `Theme="{DynamicResource OperatorLayoutTheme}"` whose four content properties hold the `TitleBar`, `LibraryView`, `PlaylistView` with its `PlaylistToolbar`, and `TransportBar`. The window background is `AppBackground`. Delete the local `ActionBtn`, `ControlBtn`, and `PrimaryBtn` styles, every hex color, and every inline `Path Data`. The "Open File" button and media path text are removed from the window. Opening a file is done from the library.
+- `LibraryView.axaml`: a `TabControl` whose tabs are "Himnos" (`Tab_Hymns`, add it to the language file), "Favoritos" (`Tab_Favorites`), and a USB tab whose header is the `USBIcon`, then folder tabs. An `AddIcon` `Button.icon` at the right end of the tab strip runs the add-tab command. Below the tabs, a `TextBox.search` with the placeholder `Placeholder_SearchLibrary` ("Buscar en la librería..."). Rows are `ListBoxItem.sidebar`, each with an `AddIcon` button (add to playlist, tooltip `Tooltip_AddToPlaylist`), a `PlayArrowIcon` button, and the file name. Empty tabs show `Label_LibraryEmpty` or `Label_FavoritesEmpty` as `TextBlock.muted`.
+- `PlaylistView.axaml`: a header row of `Border.column-header` cells "#", "Nombre del archivo", "Tipo", "Duración", "Acciones". Rows are `ListBoxItem.playlist`, with the `.current` class on the item that is playing. Each row has the index, name, a type icon (`MusicNoteIcon`, `ClapperboardIcon`, or `ImageIcon`), the duration text from story 17, and a `DeleteIcon` `Button.icon.danger` (tooltip `Tooltip_RemovePlaylistItem`). A missing file row uses `MissingBackground` and `MissingForeground`. The empty state is a large `MusicNoteIcon` in `TextMuted` with `Label_PlaylistEmpty` ("La lista de reproducción está vacía") centered under it.
+- Every text above comes from the language file. Copy any missing key, with its English and Spanish text, from the WPF `resources/Languages.json`.
 
 **Reference:** the target layout from the WPF app. Match the structure, not the exact pixels.
 
 ![Player reference](reference/player.png)
 
-**WPF sources:** `Main.xaml`
+**WPF sources:** `Main.xaml`, the control styles in `Themes/DarkTheme.xaml` named in the section 5 table
 
-**Avalonia destination:** `src/Adoracion.App/Views/MainWindow.axaml`, `LibraryView.axaml`, and `PlaylistView.axaml`.
+**Avalonia destination:** `src/Adoracion.App/Themes/DarkTheme.axaml`, `src/Adoracion.App/Controls/`, `src/Adoracion.App/Views/MainWindow.axaml`, `LibraryView.axaml`, `PlaylistView.axaml`.
 
 **Acceptance criteria:**
 
-- Every region and control in the reference exists and is bound to an existing command or property.
-- The window can be moved, minimized, maximized to the work area, and closed from the custom title bar.
-- The empty playlist shows the empty-state text.
+- Every region and control in the reference exists and is bound to a command or property.
+- The window moves by dragging the title bar, minimizes, maximizes to the work area, restores, and closes from the custom buttons.
+- The empty playlist shows the empty state.
+- No file under `src/Adoracion.App/Views/` breaks the "View rules".
+- A skin can rearrange the window by replacing `OperatorLayoutTheme` or `TransportBarTheme`, without code changes.
 
 **Required tests:**
 
-- Headless: each named region and control exists and is bound to the existing command or property.
-- Headless: the empty-state text is visible when the playlist is empty.
+- View rules test: scans `src/Adoracion.App/Views/**/*.axaml` for `"#[0-9A-Fa-f]{3,8}"`, `Data="[Mm]`, `<Style`, `.Styles>`, and `StaticResource` except keys ending in `Converter`, and fails with the file name and line number of each hit.
+- View model: mute and unmute restore the volume; play previous and play next move the session and play the item; crossfade writes the setting; shuffle sets the session flag; open and save run the fake dialog.
+- Headless: in `MainWindow`, every `PART_` name listed for `OperatorLayout`, `TitleBar`, `TransportBar`, and `PlaylistToolbar` exists, and `PART_PlayPause` has the transport's play command.
+- Headless: the playlist empty state is visible with an empty playlist and hidden with one item.
+- Headless: a test `ControlTheme` for `TransportBar` that puts `PART_Stop` before `PART_PlayPause` is applied through the `TransportBarTheme` key. After layout, the stop button's X is less than the play button's X. This proves positions come from the theme.
 
 ## Story 27c — Settings layout
 
 **Branch:** `story/27c-settings-layout`  
-**Depends on:** 6, 19
+**Depends on:** 6, 19, 27a, 27b
 
 **User story:** As an operator, I want one settings window with a sidebar of pages.
 
-**Description:** A settings window shell with a left sidebar: logo and the pages Carpetas de Medios, Idioma, Selección de Pantalla, Apariencia, Texto y Fondo, Actualizaciones, and Acerca de. The selected page appears in the content area. Pages are placeholders until stories 28–31 and 33 fill them in. The settings button from story 27b opens this window. A navigation view model holds the page list and the selected page, and does not reference Avalonia.
+**Description:** The settings window shell, built as a skinnable control. Read "Themes and skins" above before starting. Pages are placeholders until stories 28 to 31 and 33 fill them in.
+
+- `SettingsPage` record in `src/Adoracion.App/ViewModels/`: `Id`, `TitleKey`, `IconKey`. Icon keys are strings, so the view model does not reference Avalonia.
+- `SettingsViewModel`. `Pages` is the fixed list below, in this order. `SelectedPage` defaults to the first page. `CurrentPage` is the view model for the selected page. Until a later story provides one, it is a `PlaceholderPageViewModel` with the page title and the text "Coming soon".
+
+| Id | Title key | Spanish text | Icon key | Filled by story |
+| --- | --- | --- | --- | --- |
+| `folders` | `Nav_MediaFolders` | Carpetas de Medios | `FolderIcon` | 29 |
+| `language` | `Nav_Language` | Idioma | `LanguageIcon` | 28 |
+| `screen` | `Nav_ScreenSelection` | Selección de Pantalla | `MonitorIcon` | 31 |
+| `appearance` | `Nav_Appearance` | Apariencia | `ContrastIcon` | 31 |
+| `text` | `Nav_TextWallpaper` | Texto y Fondo | `PaletteIcon` | 30 |
+| `updates` | `Nav_Updates` | Actualizaciones | `UpdateIcon` | 33 |
+| `about` | `Nav_About` | Acerca de | `InfoIcon` | 28 |
+
+- Add `ContrastIcon` to `Icons.axaml` as described in "Icons".
+- `SettingsShell` skinnable control and `SettingsShellTheme` in section 6. Default template: on the left, `PART_Sidebar`, `Size_Sidebar_Width` wide, `PanelBackground`, with the `AppIcon` and "Adoracion", the caption `Label_Settings_Title` ("AJUSTES") as `TextBlock.muted`, and a `ListBox` of `ListBoxItem.settings-nav` rows bound to `Pages` and `SelectedPage`. Each row shows a `PathIcon` and the localized title. Avalonia cannot bind a resource key directly, so add `IconKeyConverter` in `src/Adoracion.App/Converters/`. It turns the `IconKey` string into a `Geometry` with `Application.Current.FindResource`, and returns null for an unknown key. The row binds `Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"`; the converter is registered in `App.axaml`, not in a view. On the right, `PART_Content`, `AppBackground`, a `ContentControl` bound to `CurrentPage`, with each page's title as `TextBlock.title` and its description as `TextBlock.subtitle`.
+- `ListBoxItem.settings-nav` in section 5, if story 27b did not already add it.
+- `SettingsWindow` in `src/Adoracion.App/Views/`: title `Title_Settings` ("Ajustes"), 1000 by 640, normal system decorations. Its content is a `SettingsShell` with `Theme="{DynamicResource SettingsShellTheme}"`.
+- The `TitleBar` settings button from story 27b opens `SettingsWindow` as a dialog owned by the operator window. Only one settings window is open at a time.
 
 **Reference:** the target layout from the WPF app. Match the structure, not the exact pixels.
 
 ![Settings reference](reference/settings.png)
 
-**WPF sources:** `SettingsWindow.xaml` layout
+**WPF sources:** `SettingsWindow.xaml` layout, `SettingsNavButtonStyle` in `Themes/DarkTheme.xaml`
 
-**Avalonia destination:** settings window and navigation view model in `Adoracion.App`.
+**Avalonia destination:** `src/Adoracion.App/Controls/SettingsShell.cs`, `src/Adoracion.App/Views/SettingsWindow.axaml`, `src/Adoracion.App/ViewModels/SettingsViewModel.cs`, `SettingsPage.cs`, `PlaceholderPageViewModel.cs`, section 6 of `DarkTheme.axaml`.
 
 **Acceptance criteria:**
 
-- The sidebar lists every page in the WPF order, with localized names.
+- The sidebar lists the seven pages in the table order, with localized names and their icons.
 - Selecting a page shows that page in the content area.
-- The settings button on the operator window opens the window.
+- The settings button on the operator window opens the window, and a second click focuses the open one.
+- `SettingsWindow.axaml` follows the "View rules".
 
 **Required tests:**
 
-- View model: the page order, a default page, and selection changes.
-- Headless: the sidebar lists every page, and selecting a page swaps the content.
+- View model: page ids in order, the first page selected by default, and `CurrentPage` changes with `SelectedPage`.
+- Headless: every page icon key, including `ContrastIcon`, resolves to a `Geometry`.
+- Headless: `PART_Sidebar` lists seven items, and selecting the third shows the screen page title in `PART_Content`.
 
-## Story 27 — Themes
+## Story 27 — Themes and user skins
 
 **Branch:** `story/27-themes`  
-**Depends on:** 5, 27a, 27b, 27c
+**Depends on:** 4, 5, 18, 27a, 27b, 27c
 
-**User story:** As an operator, I want light mode, dark mode, and a named accent.
+**User story:** As an operator, I want light mode, dark mode, and themes I install myself, including skins that change the layout.
 
-**Description:** Map `ThemeMode` and `ThemeName` to Avalonia theme variants. Unknown names fall back to the default accent. Themes restyle the layouts from stories 27a, 27b, and 27c, so this story starts after they land.
+**Description:** Add the light theme, find user themes on disk, apply the saved theme at startup, and switch themes without a restart. Read "Themes and skins" above before starting. Themes restyle the layouts from stories 27a, 27b, and 27c, so this story starts after they land.
 
-**WPF sources:** `Themes/LightTheme.xaml`, `Themes/DarkTheme.xaml`, `ApplyThemeByNameAndMode` in `SettingsWindow.xaml.cs`
+Core, in `src/Adoracion.Core/Themes/`, with no Avalonia references:
 
-**Avalonia destination:** App theme resources and a small resolver.
+- `ThemeMode` enum: `Dark`, `Light`. Parsing is case-insensitive. Anything else is `Dark`.
+- `ThemeManifest` record: `Name`, `Author`, `Mode`, `FilePath`.
+- `ThemeManifestReader.TryRead(string text, string filePath)` finds `x:Key="ThemeName">`, `x:Key="ThemeAuthor">`, and `x:Key="ThemeMode">` and reads the text up to the next `<`, trimmed, as WPF `ReadThemeValue` does. It returns null when the name or mode is missing or empty. A missing author becomes `Unknown`.
+- `ThemeCatalog.Discover(IEnumerable<string> roots)` lists each root's subfolders and reads every `*.axaml` in them with `ThemeManifestReader`. A root that does not exist is skipped. A file that cannot be read is skipped and logged through `ILoggingService`. Two files with the same name and mode keep the first, ordered by path with the natural sort from story 4.
+- `ThemeChoice` record: `Mode`, and `CustomFile` (null for the built-in theme).
+- `ThemeSelection.Resolve(string? savedName, string? savedMode, IReadOnlyList<ThemeManifest> catalog)`. The rules match WPF `ApplyThemeByNameAndMode`:
+  - An empty name or `default` gives the built-in theme in the saved mode.
+  - A custom name with a file in the saved mode gives that file.
+  - A custom name with a file only in the other mode gives that file, and its mode.
+  - A custom name with no file gives the built-in theme in the saved mode.
+- `ThemeSelection.AvailableModes(string name, IReadOnlyList<ThemeManifest> catalog)` returns both modes for `default`. Otherwise it returns the modes that name has files for. This matches WPF `ValidateModeAvailability`.
+- `IThemeApplier` port: `ThemeApplyResult Apply(ThemeChoice choice)`. The result says whether it worked and carries the error text when it did not. View models in story 31 call this port.
+
+App:
+
+- `LightTheme.axaml` in `src/Adoracion.App/Themes/`: section 1 with the Light metadata, section 2 with the Light palette column, and section 3 only where a brush does not follow the palette (the `DisplayInfoBackground` gradient). The same banners and author hints as `DarkTheme.axaml`.
+- `AvaloniaThemeApplier : IThemeApplier`. It keeps one override slot in `Application.Styles`, directly after `DarkTheme.axaml`. `Apply` removes what is in the slot, then inserts `LightTheme.axaml` for the built-in Light mode, nothing for the built-in Dark mode, or the user file loaded with `AvaloniaRuntimeXamlLoader.Load(text, baseUri)` for a custom theme. It sets `RequestedThemeVariant` to the mode. When loading fails it logs, leaves the slot empty so the base applies, reports the error through `IDialogService` with the text of `Error_ApplyingTheme` ("Error al aplicar el tema:") and the parser message, and returns a failed result.
+- The user themes root is `Themes` under the app-data directory from story 5. The app creates it on first start if it is missing.
+- At startup, after the container is built and before the operator window shows, the app reads `SettingKeys.ThemeName` and `SettingKeys.ThemeMode`, discovers the catalog, resolves the choice, and applies it. A failure falls back to the built-in Dark theme.
+- Add the `Avalonia.Markup.Xaml.Loader` package at the Avalonia version, and list it in `THIRD-PARTY-NOTICES.md` as MIT.
+
+Docs and sample:
+
+- `docs/themes.md`, the theme author guide, in plain language for people who are not developers:
+  - Where the themes folder is on Windows, Linux, and Flatpak, and that the settings page has an "Open themes folder" button (story 31).
+  - How to start: copy `DarkTheme.axaml` from the repository into a new folder, change the three metadata values, and delete every section you do not want to change.
+  - Every key from sections 2, 3, and 4, with what it changes.
+  - Every class from section 5, with where it appears.
+  - Every skinnable control from the "Skinnable controls" table, with its parts and bindable names, and a short example that moves a button.
+  - The icon keys, and how to replace an icon.
+  - The safety warning from "User themes".
+- `docs/themes/examples/CompactVertical/CompactVertical.axaml`: a sample Dark skin named `Compact Vertical`. It overrides `TransportBarTheme` so the transport buttons stack vertically with play/pause at the top, overrides `OperatorLayoutTheme` so the playlist is on the left and the library on the right, and changes `Palette_Primary` to a green. It is used by the tests below and copied into a temp themes folder by them. It is not installed by default.
+
+**WPF sources:** `Themes/LightTheme.xaml`, `Themes/DarkTheme.xaml`, `DiscoverThemes`, `ReadThemeValue`, `ApplyThemeByNameAndMode`, and `ValidateModeAvailability` in `SettingsWindow.xaml.cs`
+
+**Avalonia destination:** `src/Adoracion.Core/Themes/`, `src/Adoracion.App/Themes/LightTheme.axaml`, `src/Adoracion.App/Services/AvaloniaThemeApplier.cs`, `App.axaml.cs`, `docs/themes.md`, `docs/themes/examples/`.
 
 **Acceptance criteria:**
 
-- Light and dark both resolve.
-- An unknown accent name resolves to the default and does not throw.
+- Light and Dark both apply, at startup and live.
+- A user theme in the themes folder is found by its metadata and applies, and anything it leaves out comes from the base.
+- A user theme can move buttons and panels, as the sample skin does.
+- A broken user theme shows an error and leaves the app on the base theme.
+- An unknown saved theme name or mode does not throw and gives the built-in theme.
 
 **Required tests:**
 
-- Resolver table: light, dark, known accent, unknown accent.
+- Reader: all three keys; a missing author gives `Unknown`; a missing name or mode gives null; extra whitespace is trimmed.
+- Catalog on a temp directory: two theme folders, one unreadable or empty file, a missing root, and a duplicate name and mode.
+- `Resolve` table: `default` Dark, `default` Light, custom with the saved mode, custom with only the other mode, custom missing, empty name, unknown mode string.
+- `AvailableModes`: `default`, a name with both modes, a name with one mode, an unknown name.
+- Key parity: `DarkTheme.axaml` defines every section 1 to 4 key. `LightTheme.axaml` defines every section 1 and 2 key. The test reads the files as text, using the same key arrays as story 27a.
+- Headless: applying the built-in Light mode changes the `AppBackground` brush color to `#f6f6f8`, and applying Dark changes it back, without recreating the window.
+- Headless: applying `CompactVertical` from a temp folder puts `PART_PlayPause` above `PART_Stop` (smaller Y) in `TransportBar`, and `Primary` becomes the sample's green.
+- Headless: applying a malformed file returns a failed result, calls the fake dialog service once, and leaves `AppBackground` at the Dark value.
 
 ## Story 28 — Settings: general
 
@@ -1008,24 +1297,45 @@ Media engine selector:
 ## Story 31 — Settings: display and theme
 
 **Branch:** `story/31-settings-display-theme`  
-**Depends on:** 25, 27, 28
+**Depends on:** 25, 27, 27c, 28
 
 **User story:** As an operator, I want to pick the audience screen and the theme from settings.
 
-**Description:** Screen dropdown from `IDisplayLayout`. One screen disables the dropdown. Theme mode and accent use story 27. The saved screen id is the `SelectedScreen` setting.
+**Description:** Fill the `screen` and `appearance` pages of the settings shell from story 27c. The pages follow the "View rules" in "Themes and skins".
 
-**WPF sources:** `InitializeScreenDropdown`, `ScreenDropdown_SelectionChanged`, theme handlers in `SettingsWindow.xaml.cs`
+Screen page (`Selección de Pantalla`):
 
-**Avalonia destination:** display and theme pages.
+- Title `Section_ScreenSelection_Title`, description `Section_ScreenSelection_Description`.
+- A dropdown of screens from `IDisplayLayout`. One screen disables the dropdown. The saved screen id is the `SelectedScreen` setting.
+
+Appearance page (`Apariencia del Tema`), matching the settings reference image in story 27c:
+
+- Title `Section_Appearance_Title` ("Apariencia del Tema"), description `Section_Appearance_Description` ("Personaliza cómo se ve Adoracion.").
+- Two mode cards side by side, each a `Border.card` button about 150 by 95: "Modo Claro" (`Label_LightMode`, `LightModeIcon`) and "Modo Oscuro" (`Label_DarkMode`, `DarkModeIcon`). The selected card has a 2 px `Primary` border.
+- A card is disabled, at 0.3 opacity, when the chosen theme has no file for that mode. `ThemeSelection.AvailableModes` from story 27 decides this, as WPF `ValidateModeAvailability` does.
+- Below the cards, the "Custom Accent Theme" dropdown (`Label_CustomTheme`) with a `PaletteIcon`. Its first item is "default" (`Theme_Standard`). The other items are the catalog themes whose mode equals the current mode, shown by `ThemeName` with `ThemeAuthor` as a muted second line.
+- An "Open themes folder" `Button.pill` (add `Button_OpenThemesFolder`, English "Open themes folder", Spanish "Abrir carpeta de temas"). It creates the user themes folder from story 27 if it is missing, then reveals it through `IFileReveal`. A "Refresh" `Button.icon` with `UpdateIcon` re-runs discovery, so a theme copied in while the window is open appears.
+- Choosing a mode or a theme calls `IThemeApplier.Apply` with the `ThemeSelection.Resolve` result and the change shows at once. It is saved to `ThemeName` and `ThemeMode` through `ISettingsStore` only when the apply succeeds. A failed apply keeps the previous selection in both controls.
+- Switching mode while a custom theme is selected keeps that theme if it has the new mode. Otherwise the dropdown returns to "default".
+
+**WPF sources:** `InitializeScreenDropdown`, `ScreenDropdown_SelectionChanged`, `UpdateThemeSelection`, `UpdateCustomThemesDropdown`, `ValidateModeAvailability`, `CustomThemeDropdown_SelectionChanged`, and the mode-card handlers in `SettingsWindow.xaml.cs`
+
+**Avalonia destination:** display and appearance page view models and views, plugged into `SettingsViewModel` from story 27c.
 
 **Acceptance criteria:**
 
 - Choosing a screen persists its id.
 - With one screen, the control is disabled and the audience stays on that screen.
+- The theme dropdown lists "default" plus the themes for the current mode only.
+- A mode card for a mode the chosen theme lacks is disabled.
+- A successful choice applies at once and is saved. A failed one is not saved and the controls go back.
+- The open-folder button creates the folder when needed and asks `IFileReveal` to show it.
 
 **Required tests:**
 
 - Fake display list: two screens select and persist, one screen disables, missing id falls back.
+- Fake catalog and fake applier: the dropdown for Dark and for Light; mode cards enabled for `default`, one disabled for a single-mode theme; a successful apply saves both keys; a failed apply saves nothing and restores the selection; switching mode keeps a two-mode theme and resets a one-mode theme to "default".
+- Open themes folder with a temp app-data path and a fake `IFileReveal`: the folder is created and its path is revealed.
 
 ## Story 32 — Splash and startup
 

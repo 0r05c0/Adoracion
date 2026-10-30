@@ -16,3 +16,11 @@ Two SOLID rules remain: one reason to change per type, and a small interface at 
 Do not add MediatR, a view-model factory, or a strategy type by default. [AGENTS.md](AGENTS.md) supersedes that list in `base_architecture.md`.
 
 Name types for the domain: playlist, hymn library, audience screen.
+
+# Themes
+
+The app is skinnable. Read "Themes and skins" in [docs/avalonia-migration-stories.md](docs/avalonia-migration-stories.md) before touching a view, a style, or an icon.
+
+- Colors, sizes, control styles, and layout templates live in `src/Adoracion.App/Themes/DarkTheme.axaml`. Icons live in `Themes/Icons.axaml`.
+- Views use theme keys with `{DynamicResource}`. No hex colors, no inline `Data="M..."` geometry, no `<Style>` blocks, and no `StaticResource` except converters.
+- A new visual region is a skinnable `TemplatedControl` with a `ControlTheme` in section 6 of `DarkTheme.axaml`. Its template binds to view-model names that are listed in `docs/themes.md`.

@@ -14,6 +14,7 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 - CommunityToolkit.Mvvm 8.2.0 — https://github.com/CommunityToolkit/dotnet
 - Microsoft.Data.Sqlite 10.0.0 — https://github.com/dotnet/runtime
 - Microsoft.Extensions.DependencyInjection 8.0.0 — https://github.com/dotnet/runtime
+- Vortice.MediaFoundation 3.8.3 — https://github.com/amerkoleci/Vortice.Windows
 
 ## Public domain
 
@@ -33,13 +34,12 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 
 ## LGPL-2.1-or-later
 
-Users may replace the LibVLCSharp assemblies.
+Users may replace the LibVLCSharp assemblies. LibVLC is optional and is copied to `libvlc/` only for a `win-x64` build.
 
 - LibVLCSharp 3.9.7.1 — https://code.videolan.org/videolan/LibVLCSharp
-- LibVLCSharp.Avalonia 3.9.7.1 — https://code.videolan.org/videolan/LibVLCSharp
+- VideoLAN.LibVLC.Windows 3.0.21 — https://www.nuget.org/packages/VideoLAN.LibVLC.Windows
+- GStreamer 1.0 — system library on Linux, not shipped — https://gstreamer.freedesktop.org/
 
 ## GPL-2.0-or-later
 
-- VideoLAN.LibVLC.Windows.GPL 3.0.23.1 — https://www.nuget.org/packages/VideoLAN.LibVLC.Windows.GPL
-
-`Adoracion.App` references `VideoLAN.LibVLC.Windows.GPL` only when the target framework ends with `-windows`. The project targets `net10.0`, so that package is not restored and its binaries are not shipped. A later story replaces the reference with the LGPL `VideoLAN.LibVLC.Windows` package.
+The app does not ship the GPL libvlc build. `VideoLAN.LibVLC.Windows.GPL` is not referenced.

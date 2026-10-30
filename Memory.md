@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 11: hotkey map. Play/pause, stop, search, save, open, volume, and seek. No window yet.
+Story 21: removable drives. `IDriveSource` lists USB volumes. No `WM_DEVICECHANGE` in shared code.
 
 ## Landed
 
@@ -54,3 +54,13 @@ Story 11: hotkey map. Play/pause, stop, search, save, open, volume, and seek. No
 - Story 8: `IFavoriteStore` and SQLite `favorites.db` under app data. Duplicate and case-variant paths stay one row on the Windows comparer. A legacy file beside the executable is copied once.
 - Story 9: `IPlaylistStore` and SQLite `playlists.db` under app data. Saving a name replaces its items. Delete removes the playlist and its items. A name-keyed database is migrated, and a legacy file beside the executable is copied once.
 - Story 10: in-memory playlist session. Next wraps from the last item. End of track at the last item stops. Previous wraps from the first item. Shuffle skips the current index when another item exists. Remove renumbers indexes. Clear leaves the session empty.
+- Story 11: hotkey map from a key and modifiers to an action. Unlisted keys and a key missing its modifier return no action. The map does not use Avalonia key types. Seek shortcuts move five seconds.
+- Story 12: transport view model. Play, pause, stop, seek, and volume go through `IPlaybackService`. Clock ticks are posted through a scheduler. End of track raises one signal. Volume stays in the range 0 to 100. The view model does not reference Avalonia.
+- Story 13: Media Foundation adapter on Windows. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s. `.webm`, `.flv`, and `.mkv` are outside its extension list. The sample clip test is skipped off Windows. Vortice stays inside the adapter.
+- Story 14: GStreamer adapter on Linux. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s from playbin. A missing plugin becomes an error. The sample clip test is skipped off Linux. CI installs the GStreamer plugin packages. The binding stays inside the adapter.
+- Story 15: native engine by default. LibVLC is offered only when detection finds it, and a saved LibVLC choice falls back to native when the library is missing. `VideoSurface` paints frames. The optional Windows package is the LGPL build, copied for `win-x64` only.
+- Story 16: crossfade. Off starts the next item at the current volume. On ramps from the current volume toward the target. Cancel restores the target volume. The ramp calls `SetVolume` and does not subscribe to the engine.
+- Story 17: duration probe. Audio and video rows get a formatted length. Images are skipped. A missing file sets the missing flag. A probe failure does not throw. Each engine adapter implements the probe.
+- Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. Closing the window returns dismiss and does not throw. The default button is OK.
+- Story 19: operator shell. The window has library, playlist, and transport regions. The play command stays bound to the transport view model. The preview is a `VideoSurface`.
+- Story 20: library browser. Search filters the current tab. Favorites update the row, the favorites tab, and the store. Add tab opens one configured folder and refuses a duplicate. Reveal asks for a file or a folder through `IFileReveal`. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.

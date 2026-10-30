@@ -1,11 +1,16 @@
 using System;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Adoracion.Infrastructure.DependencyInjection;
-using Adoracion.Infrastructure.Services;
+using Avalonia.Threading;
+using Adoracion.Infrastructure.Engines;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Library;
+using Adoracion.Core.Favorites;
+using Adoracion.Core.Scheduling;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -28,6 +33,27 @@ namespace Adoracion.App
             var services = new ServiceCollection();
             services.AddAdoracionInfrastructure(); // registers logging and playback service
             services.AddSingleton<IFilePickerService, FilePickerService>();
+            services.AddSingleton<IDialogService, AvaloniaDialogService>();
+            services.AddSingleton<IFileReveal, DesktopFileReveal>();
+            services.AddSingleton(_ => new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()));
+            services.AddTransient(provider =>
+            {
+                var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+                if (string.IsNullOrWhiteSpace(music))
+                    music = Path.Combine(Path.GetTempPath(), "Adoracion");
+
+                return new LibraryViewModel(
+                    provider.GetRequiredService<IPlaybackService>(),
+                    provider.GetRequiredService<IFavoriteStore>(),
+                    provider.GetRequiredService<IFileReveal>(),
+                    provider.GetRequiredService<IDialogService>(),
+                    provider.GetRequiredService<HymnLibraryScanner>(),
+                    music,
+                    HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
+                    Array.Empty<string>());
+            });
+            services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
+            services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();
 
             var provider = services.BuildServiceProvider();
@@ -39,22 +65,24 @@ namespace Adoracion.App
                 {
                     DataContext = provider.GetRequiredService<PlayerViewModel>()
                 };
+                if (mainWindow.Library is not null)
+                    mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
-                if (playback is not PlaybackService adapter)
-                    throw new InvalidOperationException("The composition root expected the LibVLC playback adapter.");
-
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
-
-                adapter.InitializeCore();
-                adapter.CreateMediaPlayer();
 
                 var mediaWindow = new MediaWindow();
                 MediaWindowInstance = mediaWindow;
-                if (mediaWindow.VideoViewer is null)
-                    throw new InvalidOperationException("Media window is missing the interim video view.");
+                if (playback is EnginePlayback engine)
+                {
+                    engine.FrameReady += (_, frame) =>
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            mediaWindow.VideoSurface?.Present(frame);
+                            mainWindow.Preview?.Present(frame);
+                        });
+                }
 
-                mediaWindow.VideoViewer.Initialize(adapter);
                 mainWindow.Initialize(filePicker);
 
                 // Wire up closing logic

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Adoracion.App.Controls;
 using Adoracion.App.Services;
 using System;
 using System.ComponentModel;
@@ -20,11 +21,18 @@ namespace Adoracion.App.Views
         // These are injected by App.axaml.cs via Initialize() after construction,
         // keeping the parameterless constructor available for the XAML designer.
         private FilePickerService? _filePickerService;
+        private readonly VideoSurface? _preview;
 
         public MainWindow()
         {
             InitializeComponent();
+            _preview = this.FindControl<VideoSurface>("PreviewSurface");
         }
+
+        /// <summary>
+        /// Gets the operator preview that paints frames from the active engine.
+        /// </summary>
+        public VideoSurface? Preview => _preview;
 
         private void InitializeComponent()
         {

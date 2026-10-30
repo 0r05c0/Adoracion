@@ -2,25 +2,26 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using System;
 using System.IO;
+using Adoracion.App.Controls;
 
 namespace Adoracion.App.Views
 {
     public partial class MediaWindow : Window
     {
-        private VLCViewer? _vlcViewer;
+        private VideoSurface? _videoSurface;
         private ImageViewer? _imgViewer;
 
         public MediaWindow()
         {
             InitializeComponent();
-            _vlcViewer = this.FindControl<VLCViewer>("VlcViewer");
+            _videoSurface = this.FindControl<VideoSurface>("VideoSurfaceControl");
             _imgViewer = this.FindControl<ImageViewer>("ImgViewer");
         }
 
         /// <summary>
-        /// Gets the interim video view so the composition root can bind the playback adapter.
+        /// Gets the surface that paints frames from the active engine.
         /// </summary>
-        public VLCViewer? VideoViewer => _vlcViewer;
+        public VideoSurface? VideoSurface => _videoSurface;
 
         private void InitializeComponent()
         {
@@ -40,12 +41,12 @@ namespace Adoracion.App.Views
             {
                 Console.WriteLine("[MediaWindow] Detected video file");
                 if (_imgViewer != null) _imgViewer.IsVisible = false;
-                if (_vlcViewer != null) _vlcViewer.IsVisible = true;
+                if (_videoSurface != null) _videoSurface.IsVisible = true;
             }
             else
             {
                 Console.WriteLine("[MediaWindow] Detected image file");
-                if (_vlcViewer != null) _vlcViewer.IsVisible = false;
+                if (_videoSurface != null) _videoSurface.IsVisible = false;
                 if (_imgViewer != null)
                 {
                     _imgViewer.IsVisible = true;

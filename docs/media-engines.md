@@ -1,0 +1,23 @@
+# Media engines
+
+Adoracion plays with the native engine unless Settings stores `LibVLC` and that engine is present. A missing LibVLC at startup uses the native engine and leaves the saved choice unchanged.
+
+## Windows
+
+The native engine is Media Foundation. It is part of Windows.
+
+LibVLC is optional. Rerun the installer and tick "LibVLC engine", or use the portable zip, which places the LGPL libraries in a `libvlc` folder beside the app. The app does not use a normal VLC install or the GPL build.
+
+## Linux
+
+The native engine is the GStreamer already installed with the desktop. A plain build needs the plugin packages:
+
+- Debian and Ubuntu: `apt install gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav`
+- Fedora: `dnf install gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly gstreamer1-plugin-libav`
+- Arch: `pacman -S gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav`
+
+LibVLC is optional: `apt install vlc libvlc-dev`, `dnf install vlc-devel`, or `pacman -S vlc`.
+
+## Flatpak
+
+LibVLC is not available. Playback stays on GStreamer.

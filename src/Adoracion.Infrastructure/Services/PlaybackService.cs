@@ -1,5 +1,6 @@
 using LibVLCSharp.Shared; // Ensure Core is initialized
 using System;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core.Interfaces;
@@ -10,16 +11,30 @@ namespace Adoracion.Infrastructure.Services
     /// Concrete implementation of <see cref="IPlaybackService"/> using LibVLCSharp.
     /// This class is registered as a singleton in the DI container.
     /// </summary>
-    public sealed class PlaybackService : IPlaybackService
+    public sealed class PlaybackService : IPlaybackService, Adoracion.Core.Media.IDurationProbe
     {
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
         private readonly SemaphoreSlim _playSemaphore = new(1, 1);
         private readonly ILoggingService _logger;
+        private MediaPlayer.LibVLCVideoFormatCb? _formatCallback;
+        private MediaPlayer.LibVLCVideoLockCb? _lockCallback;
+        private MediaPlayer.LibVLCVideoDisplayCb? _displayCallback;
+        private MediaPlayer.LibVLCVideoCleanupCb? _cleanupCallback;
+        private byte[]? _frameBuffer;
+        private GCHandle _frameHandle;
+        private int _frameWidth;
+        private int _frameHeight;
+        private int _framePitch;
 
         public bool IsPlaying => _mediaPlayer?.IsPlaying ?? false;
 
         public event EventHandler? PlaybackStateChanged;
+
+        /// <summary>
+        /// Occurs when a video callback copies a BGRA frame.
+        /// </summary>
+        public event EventHandler<Adoracion.Core.Media.VideoFrame>? FrameReady;
 
         public PlaybackService(ILoggingService logger)
         {
@@ -70,6 +85,7 @@ namespace Adoracion.Infrastructure.Services
             {
                 _mediaPlayer = new MediaPlayer(_libVLC);
                 AttachEvents();
+                EnableFrameCallbacks();
             }
             catch (Exception ex)
             {
@@ -82,6 +98,22 @@ namespace Adoracion.Infrastructure.Services
         /// </summary>
         /// <returns>The created player, or null when the engine has not started.</returns>
         public MediaPlayer? GetLibVlcPlayer() => _mediaPlayer;
+
+        /// <summary>
+        /// Asks LibVLC to deliver BGRA frames through <see cref="FrameReady"/> instead of a video view.
+        /// </summary>
+        public void EnableFrameCallbacks()
+        {
+            if (_mediaPlayer is null)
+                return;
+
+            _formatCallback = OnVideoFormat;
+            _cleanupCallback = OnVideoCleanup;
+            _lockCallback = OnVideoLock;
+            _displayCallback = OnVideoDisplay;
+            _mediaPlayer.SetVideoFormatCallbacks(_formatCallback, _cleanupCallback);
+            _mediaPlayer.SetVideoCallbacks(_lockCallback, null, _displayCallback);
+        }
 
         private void AttachEvents()
         {
@@ -182,6 +214,30 @@ namespace Adoracion.Infrastructure.Services
             return _mediaPlayer?.Media?.Duration ?? 0;
         }
 
+        /// <summary>
+        /// Reads the duration when LibVLC is already initialized.
+        /// </summary>
+        /// <param name="path">The media file.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The duration in milliseconds, or null.</returns>
+        public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+        {
+            if (_libVLC is null || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return Task.FromResult<long?>(null);
+
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var media = new Media(_libVLC, path, FromType.FromPath);
+                media.Parse(MediaParseOptions.ParseLocal);
+                return Task.FromResult(media.Duration > 0 ? media.Duration : (long?)null);
+            }
+            catch (Exception)
+            {
+                return Task.FromResult<long?>(null);
+            }
+        }
+
         public void Dispose()
         {
             DetachEvents();
@@ -189,6 +245,49 @@ namespace Adoracion.Infrastructure.Services
             _libVLC?.Dispose();
             _mediaPlayer = null;
             _libVLC = null;
+            if (_frameHandle.IsAllocated)
+                _frameHandle.Free();
+        }
+
+        private uint OnVideoFormat(ref IntPtr opaque, IntPtr chroma, ref uint width, ref uint height, ref uint pitches, ref uint lines)
+        {
+            System.Runtime.InteropServices.Marshal.Copy(System.Text.Encoding.ASCII.GetBytes("RV32"), 0, chroma, 4);
+            pitches = width * 4;
+            lines = height;
+            _frameWidth = (int)width;
+            _frameHeight = (int)height;
+            _framePitch = (int)pitches;
+            if (_frameHandle.IsAllocated)
+                _frameHandle.Free();
+
+            _frameBuffer = new byte[_framePitch * _frameHeight];
+            _frameHandle = GCHandle.Alloc(_frameBuffer, GCHandleType.Pinned);
+            return 1;
+        }
+
+        private void OnVideoCleanup(ref IntPtr opaque)
+        {
+            if (_frameHandle.IsAllocated)
+                _frameHandle.Free();
+            _frameBuffer = null;
+        }
+
+        private IntPtr OnVideoLock(IntPtr opaque, IntPtr planes)
+        {
+            if (_frameHandle.IsAllocated)
+                System.Runtime.InteropServices.Marshal.WriteIntPtr(planes, _frameHandle.AddrOfPinnedObject());
+
+            return _frameHandle.IsAllocated ? _frameHandle.AddrOfPinnedObject() : IntPtr.Zero;
+        }
+
+        private void OnVideoDisplay(IntPtr opaque, IntPtr picture)
+        {
+            if (_frameBuffer is null || _frameWidth <= 0 || _frameHeight <= 0)
+                return;
+
+            var copy = new byte[_frameBuffer.Length];
+            Buffer.BlockCopy(_frameBuffer, 0, copy, 0, copy.Length);
+            FrameReady?.Invoke(this, new Adoracion.Core.Media.VideoFrame(_frameWidth, _frameHeight, _framePitch, copy));
         }
     }
 }

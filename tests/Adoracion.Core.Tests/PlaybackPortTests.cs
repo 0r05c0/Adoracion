@@ -15,6 +15,7 @@ using System.IO;
 using System.Linq;
 using Adoracion.Core.Interfaces;
 using Adoracion.Infrastructure.DependencyInjection;
+using Adoracion.Infrastructure.Engines;
 using Adoracion.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -52,7 +53,7 @@ public class PlaybackPortTests
 
         var playback = provider.GetRequiredService<IPlaybackService>();
 
-        Assert.IsType<PlaybackService>(playback);
+        Assert.IsType<EnginePlayback>(playback);
         Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<PlaybackService>());
     }
 
@@ -73,6 +74,13 @@ public class PlaybackPortTests
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             var text = File.ReadAllText(path);
             Assert.DoesNotContain("--vout=direct3d11", text, StringComparison.Ordinal);
+            if (!IsMediaFoundationAdapter(relative))
+            {
+                Assert.DoesNotContain("using Vortice", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("Vortice.MediaFoundation", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("libgstreamer", text, StringComparison.Ordinal);
+            }
+
             if (IsEngineBoundary(relative))
                 continue;
 
@@ -85,12 +93,16 @@ public class PlaybackPortTests
     private static bool IsForbiddenReference(string name) =>
         name.StartsWith("LibVLCSharp", StringComparison.Ordinal)
         || name.StartsWith("Avalonia", StringComparison.Ordinal)
+        || name.StartsWith("Vortice", StringComparison.Ordinal)
+        || name.StartsWith("GStreamer", StringComparison.Ordinal)
         || name.Equals("Microsoft.Data.Sqlite", StringComparison.Ordinal);
 
+    private static bool IsMediaFoundationAdapter(string relativePath) =>
+        relativePath.Equals("src/Adoracion.Infrastructure/Engines/MediaFoundationPlayback.cs", StringComparison.OrdinalIgnoreCase)
+        || relativePath.Equals("src/Adoracion.Infrastructure/Engines/GStreamerPlayback.cs", StringComparison.OrdinalIgnoreCase);
+
     private static bool IsEngineBoundary(string relativePath) =>
-        relativePath.Equals("src/Adoracion.Infrastructure/Services/PlaybackService.cs", StringComparison.OrdinalIgnoreCase)
-        || relativePath.Equals("src/Adoracion.App/Views/VLCViewer.axaml.cs", StringComparison.OrdinalIgnoreCase)
-        || relativePath.Equals("src/Adoracion.App/Views/VLCViewer.axaml", StringComparison.OrdinalIgnoreCase);
+        relativePath.Equals("src/Adoracion.Infrastructure/Services/PlaybackService.cs", StringComparison.OrdinalIgnoreCase);
 
     private static string FindRepositoryRoot()
     {

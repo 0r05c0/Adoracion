@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 9: playlist database, including migration from the name-keyed schema.
+Story 10: in-memory playlist session. Next wraps, end of track stops, Previous wraps, and shuffle avoids the current index.
 
 ## Landed
 
@@ -52,3 +52,4 @@ Story 9: playlist database, including migration from the name-keyed schema.
 - Story 6: interface text from `resources/Languages.json`. A missing key returns the fallback. The chosen language is saved through `ISettingsStore` and loaded on the next start.
 - Story 7: hymn library scan. A writable legacy `Hymns` folder with files wins. Otherwise the library is `Adoracion` under Music, and the placeholder is written only when that folder is created. Hidden and system files are skipped. The scan is cached until invalidated.
 - Story 8: `IFavoriteStore` and SQLite `favorites.db` under app data. Duplicate and case-variant paths stay one row on the Windows comparer. A legacy file beside the executable is copied once.
+- Story 9: `IPlaylistStore` and SQLite `playlists.db` under app data. Saving a name replaces its items. Delete removes the playlist and its items. A name-keyed database is migrated, and a legacy file beside the executable is copied once.

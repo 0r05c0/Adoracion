@@ -3,65 +3,95 @@ using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Timers;
 using Adoracion.Core;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Scheduling;
 using Adoracion.App.Services;
-using Avalonia.Threading;
 
 namespace Adoracion.App.ViewModels
 {
     /// <summary>
-    /// ViewModel for the media player.
-    /// Depends only on Core interfaces and the App-layer IFilePickerService —
-    /// it contains no references to LibVLCSharp or any other infrastructure type.
+    /// Transport controls for the operator surface.
+    /// Depends on the playback port and a scheduler, and does not reference a UI toolkit.
     /// </summary>
     public partial class PlayerViewModel : ObservableObject, IDisposable
     {
+        /// <summary>
+        /// Gets the lowest volume the playback port accepts.
+        /// </summary>
+        public const int MinimumVolume = 0;
+
+        /// <summary>
+        /// Gets the highest volume the playback port accepts.
+        /// </summary>
+        public const int MaximumVolume = 100;
+
         private readonly IPlaybackService _playbackService;
         private readonly IFilePickerService _filePickerService;
-        private readonly System.Timers.Timer _positionTimer;
+        private readonly IUiScheduler _scheduler;
+        private readonly IPlaybackClock _clock;
         private readonly EventHandler _playbackStateChangedHandler;
-        private bool _isUpdatingFromTimer;
+        private bool _isUpdatingFromClock;
+        private bool _endOfTrackRaised;
         private bool _disposed;
 
-        public PlayerViewModel(IPlaybackService playbackService, IFilePickerService filePickerService)
+        /// <summary>
+        /// Creates the transport.
+        /// </summary>
+        /// <param name="playbackService">The playback port.</param>
+        /// <param name="filePickerService">The file picker used by the open command.</param>
+        /// <param name="scheduler">Posts clock and playback updates onto the operator thread.</param>
+        /// <param name="clock">Ticks while media is playing.</param>
+        public PlayerViewModel(
+            IPlaybackService playbackService,
+            IFilePickerService filePickerService,
+            IUiScheduler scheduler,
+            IPlaybackClock clock)
         {
-            _playbackService  = playbackService  ?? throw new ArgumentNullException(nameof(playbackService));
+            _playbackService = playbackService ?? throw new ArgumentNullException(nameof(playbackService));
             _filePickerService = filePickerService ?? throw new ArgumentNullException(nameof(filePickerService));
+            _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
+            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
-            // Set initial volume on the service
             _playbackService.SetVolume(_volume);
-
-            // Use System.Timers.Timer (not Avalonia-specific) for position polling.
-            // Elapsed fires on a thread-pool thread; we marshal to UI in the handler.
-            _positionTimer = new System.Timers.Timer(250) { AutoReset = true };
-            _positionTimer.Elapsed += OnPositionTimerElapsed;
-
-            // Store handler reference for clean unsubscription in Dispose()
             _playbackStateChangedHandler = OnPlaybackStateChanged;
             _playbackService.PlaybackStateChanged += _playbackStateChangedHandler;
         }
 
-        // ─── Bindable Properties ────────────────────────────────────────────
+        /// <summary>
+        /// Occurs once when the playhead reaches the end of the current item.
+        /// </summary>
+        public event EventHandler? EndOfTrack;
 
         [ObservableProperty]
         private string _mediaPath = string.Empty;
 
+        /// <summary>
+        /// Gets whether the playback port is playing.
+        /// </summary>
         public bool IsPlaying => _playbackService.IsPlaying;
 
         private int _volume = 80;
+
+        /// <summary>
+        /// Gets or sets the volume, clamped to the range the playback port accepts.
+        /// </summary>
         public int Volume
         {
             get => _volume;
             set
             {
-                if (SetProperty(ref _volume, value))
-                    _playbackService.SetVolume(value);
+                var clamped = Math.Clamp(value, MinimumVolume, MaximumVolume);
+                if (SetProperty(ref _volume, clamped))
+                    _playbackService.SetVolume(clamped);
             }
         }
 
         private long _currentTimeMs;
+
+        /// <summary>
+        /// Gets or sets the playhead in milliseconds. A change from the operator seeks.
+        /// </summary>
         public long CurrentTimeMs
         {
             get => _currentTimeMs;
@@ -69,8 +99,7 @@ namespace Adoracion.App.ViewModels
             {
                 if (SetProperty(ref _currentTimeMs, value))
                 {
-                    // Only seek when the change originates from the user, not the timer
-                    if (!_isUpdatingFromTimer)
+                    if (!_isUpdatingFromClock)
                         _playbackService.SetTime(value);
 
                     OnPropertyChanged(nameof(CurrentTimeText));
@@ -79,6 +108,10 @@ namespace Adoracion.App.ViewModels
         }
 
         private long _durationMs;
+
+        /// <summary>
+        /// Gets the item length in milliseconds.
+        /// </summary>
         public long DurationMs
         {
             get => _durationMs;
@@ -89,31 +122,47 @@ namespace Adoracion.App.ViewModels
             }
         }
 
+        /// <summary>
+        /// Gets the playhead formatted for the transport.
+        /// </summary>
         public string CurrentTimeText => TimeText.Format(CurrentTimeMs);
-        public string DurationText    => TimeText.Format(DurationMs);
-
-        // ─── Commands ───────────────────────────────────────────────────────
 
         /// <summary>
-        /// Opens the platform file picker (via IFilePickerService) and starts playback.
-        /// The ViewModel does not know how the dialog is shown — that is the service's concern.
+        /// Gets the item length formatted for the transport.
+        /// </summary>
+        public string DurationText => TimeText.Format(DurationMs);
+
+        /// <summary>
+        /// Opens the file picker and starts playback of the chosen file.
         /// </summary>
         [RelayCommand]
         private async Task OpenFileAndPlayAsync()
         {
             var path = await _filePickerService.PickMediaFileAsync();
-            if (path == null) return;
+            if (path == null)
+                return;
+
             MediaPath = path;
+            _endOfTrackRaised = false;
             await _playbackService.PlayAsync(path, CancellationToken.None);
         }
 
+        /// <summary>
+        /// Plays or pauses the current item.
+        /// </summary>
         [RelayCommand]
         private void TogglePlayPause()
         {
+            if (!IsPlaying)
+                _endOfTrackRaised = false;
+
             _playbackService.TogglePlayPause();
             OnPropertyChanged(nameof(IsPlaying));
         }
 
+        /// <summary>
+        /// Stops playback.
+        /// </summary>
         [RelayCommand]
         private void Stop()
         {
@@ -121,66 +170,53 @@ namespace Adoracion.App.ViewModels
             OnPropertyChanged(nameof(IsPlaying));
         }
 
-        // ─── Private Helpers ────────────────────────────────────────────────
+        private void OnPlaybackStateChanged(object? sender, EventArgs e) =>
+            _scheduler.Post(ApplyPlaybackState);
 
-        /// <summary>
-        /// Called on a background thread by IPlaybackService. Marshals to UI thread.
-        /// </summary>
-        private void OnPlaybackStateChanged(object? sender, EventArgs e)
+        private void ApplyPlaybackState()
         {
-            Dispatcher.UIThread.Post(() =>
+            OnPropertyChanged(nameof(IsPlaying));
+            if (_playbackService.IsPlaying)
+                _clock.Start(OnClockTick);
+            else
             {
-                OnPropertyChanged(nameof(IsPlaying));
-
-                if (_playbackService.IsPlaying)
-                    _positionTimer.Start();
-                else
-                {
-                    _positionTimer.Stop();
-                    UpdatePlaybackTimes();
-                }
-            });
-        }
-
-        /// <summary>
-        /// Fires on a thread-pool thread every 250 ms while playing.
-        /// Marshals position update to the UI thread.
-        /// </summary>
-        private void OnPositionTimerElapsed(object? sender, ElapsedEventArgs e)
-        {
-            if (!_playbackService.IsPlaying)
-            {
-                _positionTimer.Stop();
-                return;
+                _clock.Stop();
+                UpdatePlaybackTimes();
             }
-            Dispatcher.UIThread.Post(UpdatePlaybackTimes);
         }
+
+        private void OnClockTick() => _scheduler.Post(UpdatePlaybackTimes);
 
         private void UpdatePlaybackTimes()
         {
-            _isUpdatingFromTimer = true;
+            _isUpdatingFromClock = true;
             try
             {
                 CurrentTimeMs = _playbackService.GetTime();
-                DurationMs    = _playbackService.GetDuration();
+                DurationMs = _playbackService.GetDuration();
+                if (!_playbackService.IsPlaying || DurationMs <= 0 || CurrentTimeMs < DurationMs || _endOfTrackRaised)
+                    return;
+
+                _endOfTrackRaised = true;
+                EndOfTrack?.Invoke(this, EventArgs.Empty);
             }
             finally
             {
-                _isUpdatingFromTimer = false;
+                _isUpdatingFromClock = false;
             }
         }
 
-        // ─── IDisposable ────────────────────────────────────────────────────
-
+        /// <summary>
+        /// Stops listening to the playback port and the clock.
+        /// </summary>
         public void Dispose()
         {
-            if (_disposed) return;
-            _disposed = true;
+            if (_disposed)
+                return;
 
+            _disposed = true;
             _playbackService.PlaybackStateChanged -= _playbackStateChangedHandler;
-            _positionTimer.Elapsed -= OnPositionTimerElapsed;
-            _positionTimer.Stop();
-            _positionTimer.Dispose();
+            _clock.Stop();
         }
     }
 }

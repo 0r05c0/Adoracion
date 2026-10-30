@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 12: transport view model. Play, pause, stop, seek, volume, and end of track without Avalonia types.
+Story 13: Windows native engine. Media Foundation adapter, `VideoFrame`, and a sample clip. Skipped off Windows.
 
 ## Landed
 
@@ -55,3 +55,4 @@ Story 12: transport view model. Play, pause, stop, seek, volume, and end of trac
 - Story 9: `IPlaylistStore` and SQLite `playlists.db` under app data. Saving a name replaces its items. Delete removes the playlist and its items. A name-keyed database is migrated, and a legacy file beside the executable is copied once.
 - Story 10: in-memory playlist session. Next wraps from the last item. End of track at the last item stops. Previous wraps from the first item. Shuffle skips the current index when another item exists. Remove renumbers indexes. Clear leaves the session empty.
 - Story 11: hotkey map from a key and modifiers to an action. Unlisted keys and a key missing its modifier return no action. The map does not use Avalonia key types. Seek shortcuts move five seconds.
+- Story 12: transport view model. Play, pause, stop, seek, and volume go through `IPlaybackService`. Clock ticks are posted through a scheduler. End of track raises one signal. Volume stays in the range 0 to 100. The view model does not reference Avalonia.

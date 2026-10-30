@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Adoracion.Infrastructure.DependencyInjection;
 using Adoracion.Infrastructure.Services;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Scheduling;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -28,6 +29,8 @@ namespace Adoracion.App
             var services = new ServiceCollection();
             services.AddAdoracionInfrastructure(); // registers logging and playback service
             services.AddSingleton<IFilePickerService, FilePickerService>();
+            services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
+            services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();
 
             var provider = services.BuildServiceProvider();

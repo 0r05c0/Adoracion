@@ -141,9 +141,9 @@ public sealed class FakePlaybackService : IPlaybackService
     }
 
     /// <summary>
-    /// Gets the recorded playback position in milliseconds.
+    /// Gets or sets the playback position in milliseconds. Setting this does not record a seek.
     /// </summary>
-    public long Time { get; private set; }
+    public long Time { get; set; }
 
     /// <summary>
     /// Stops recording further calls.

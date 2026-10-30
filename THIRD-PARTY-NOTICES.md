@@ -14,6 +14,7 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 - CommunityToolkit.Mvvm 8.2.0 — https://github.com/CommunityToolkit/dotnet
 - Microsoft.Data.Sqlite 10.0.0 — https://github.com/dotnet/runtime
 - Microsoft.Extensions.DependencyInjection 8.0.0 — https://github.com/dotnet/runtime
+- Vortice.MediaFoundation 3.8.3 — https://github.com/amerkoleci/Vortice.Windows
 
 ## Public domain
 

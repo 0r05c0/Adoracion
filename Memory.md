@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 7: hymn library scan, including the default Music folder and a legacy Hymns folder.
+Story 8: favorites database in the OS app-data directory.
 
 ## Landed
 
@@ -50,3 +50,4 @@ Story 7: hymn library scan, including the default Music folder and a legacy Hymn
 - Story 4: natural hymn-name order and transport time text (`mm:ss`, or `hh:mm:ss` from one hour). Negative times show `00:00`.
 - Story 5: `ISettingsStore`, in-memory fake, and SQLite `settings.db` under the OS app-data directory. Missing JSON keys import once. A legacy database beside the executable is copied once.
 - Story 6: interface text from `resources/Languages.json`. A missing key returns the fallback. The chosen language is saved through `ISettingsStore` and loaded on the next start.
+- Story 7: hymn library scan. A writable legacy `Hymns` folder with files wins. Otherwise the library is `Adoracion` under Music, and the placeholder is written only when that folder is created. Hidden and system files are skipped. The scan is cached until invalidated.

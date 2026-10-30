@@ -12,11 +12,17 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 - Avalonia.Themes.Fluent 12.0.4 — https://github.com/AvaloniaUI/Avalonia
 - AvaloniaUI.DiagnosticsSupport 2.2.1 — https://github.com/AvaloniaUI/Avalonia
 - CommunityToolkit.Mvvm 8.2.0 — https://github.com/CommunityToolkit/dotnet
+- Microsoft.Data.Sqlite 10.0.0 — https://github.com/dotnet/runtime
 - Microsoft.Extensions.DependencyInjection 8.0.0 — https://github.com/dotnet/runtime
+
+## Public domain
+
+- SQLite — shipped inside SQLitePCLRaw.lib.e_sqlite3 — https://www.sqlite.org/
 
 ## Apache-2.0
 
 - FluentValidation 11.9.0 — https://github.com/FluentValidation/FluentValidation
+- SQLitePCLRaw.lib.e_sqlite3 2.1.14 — https://github.com/ericsink/SQLitePCL.raw
 - MediatR 12.0.1 — https://github.com/LuckyPennySoftware/MediatR
 - xunit — test only, not shipped — https://github.com/xunit/xunit
 - xunit.v3 — test only, not shipped — https://github.com/xunit/xunit

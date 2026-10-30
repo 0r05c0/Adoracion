@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 5: settings database in the OS app-data directory.
+Story 6: localization from `resources/Languages.json`, persisted through `ISettingsStore`.
 
 ## Landed
 
@@ -48,3 +48,4 @@ Story 5: settings database in the OS app-data directory.
 - Story 2: playback stays behind `IPlaybackService`. The container registers the port only. LibVLC types stay in the adapter and `VLCViewer`. The shared `--vout=direct3d11` flag is gone.
 - Story 3: `MediaType`, `MediaFile`, and extension classification for image, audio, and video. Unknown and empty extensions stay unknown.
 - Story 4: natural hymn-name order and transport time text (`mm:ss`, or `hh:mm:ss` from one hour). Negative times show `00:00`.
+- Story 5: `ISettingsStore`, in-memory fake, and SQLite `settings.db` under the OS app-data directory. Missing JSON keys import once. A legacy database beside the executable is copied once.

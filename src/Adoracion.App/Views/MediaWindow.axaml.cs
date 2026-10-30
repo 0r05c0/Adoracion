@@ -1,9 +1,11 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using System;
 using System.IO;
 using Adoracion.App.Controls;
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Input;
 
 namespace Adoracion.App.Views
 {
@@ -11,6 +13,7 @@ namespace Adoracion.App.Views
     {
         private VideoSurface? _videoSurface;
         private ImageViewer? _imgViewer;
+        private AudienceOverlayViewModel? _overlay;
 
         public MediaWindow()
         {
@@ -23,6 +26,33 @@ namespace Adoracion.App.Views
         /// Gets the surface that paints frames from the active engine.
         /// </summary>
         public VideoSurface? VideoSurface => _videoSurface;
+
+        /// <summary>
+        /// Attaches the scripture overlay. Mouse movement shows its controls, and space reaches the transport.
+        /// </summary>
+        /// <param name="overlay">The overlay view model.</param>
+        public void AttachOverlay(AudienceOverlayViewModel overlay)
+        {
+            _overlay = overlay;
+            var panel = this.FindControl<Control>("AudienceOverlay");
+            if (panel is not null)
+                panel.DataContext = overlay;
+        }
+
+        /// <inheritdoc />
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+            _overlay?.MouseMove();
+        }
+
+        /// <inheritdoc />
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.Key == Key.Space)
+                _overlay?.Press(OperatorKey.Space, OperatorModifiers.None);
+        }
 
         private void InitializeComponent()
         {

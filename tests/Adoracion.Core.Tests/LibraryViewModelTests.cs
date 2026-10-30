@@ -1,0 +1,188 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System.IO;
+using Adoracion.App.Services;
+using Adoracion.App.ViewModels;
+using Adoracion.Core.Favorites;
+using Adoracion.Core.Library;
+using Adoracion.Core.Tests.Fakes;
+
+namespace Adoracion.Core.Tests;
+
+/// <summary>
+/// Library search, favorites, tabs, play, and reveal. The revealer records a path and starts no process.
+/// </summary>
+public class LibraryViewModelTests
+{
+    /// <summary>
+    /// Search narrows the current tab, and an empty search restores it.
+    /// </summary>
+    [Fact]
+    public void Search_filters_the_current_tab_and_an_empty_filter_restores_it()
+    {
+        using var library = TempLibrary.Create();
+        library.ViewModel.Search = "hymn-a";
+        Assert.Single(library.ViewModel.Visible);
+        Assert.Equal("hymn-a.mp3", library.ViewModel.Visible[0].Name);
+
+        library.ViewModel.Search = string.Empty;
+        Assert.Equal(2, library.ViewModel.Visible.Count);
+    }
+
+    /// <summary>
+    /// Play asks the playback port for the row. Reveal asks for a file or a folder.
+    /// </summary>
+    [Fact]
+    public async Task Play_and_reveal_use_the_file_or_the_folder()
+    {
+        using var library = TempLibrary.Create();
+        var file = library.ViewModel.Visible.Single(row => row.Name == "hymn-a.mp3");
+
+        await library.ViewModel.PlayCommand.ExecuteAsync(file);
+        Assert.Contains("play:" + file.FilePath, library.Playback.Calls);
+
+        library.ViewModel.RevealItemCommand.Execute(file.FilePath);
+        Assert.Equal(file.FilePath, library.Reveal.Last);
+
+        library.ViewModel.RevealItemCommand.Execute(library.ExtraFolder);
+        Assert.Equal(library.ExtraFolder, library.Reveal.Last);
+
+        library.ViewModel.OpenHymnsFolderCommand.Execute(null);
+        Assert.Equal(library.HymnsFolder, library.Reveal.Last);
+    }
+
+    /// <summary>
+    /// A favorite shows on the row and on the favorites tab, and persists in the store.
+    /// </summary>
+    [Fact]
+    public void Favorite_toggle_updates_the_row_the_tab_and_the_store()
+    {
+        using var library = TempLibrary.Create();
+        var file = library.ViewModel.Visible.Single(row => row.Name == "hymn-a.mp3");
+
+        library.ViewModel.ToggleFavoriteCommand.Execute(file);
+        Assert.True(file.IsFavorite);
+        Assert.True(library.Favorites.Contains(file.FilePath!));
+
+        library.ViewModel.SelectFavoritesCommand.Execute(null);
+        Assert.Equal(LibraryViewModel.FavoritesTitle, library.ViewModel.SelectedTab!.Title);
+        Assert.Contains(library.ViewModel.Visible, row => row.FilePath == file.FilePath);
+
+        library.ViewModel.ToggleFavoriteCommand.Execute(file);
+        Assert.False(file.IsFavorite);
+        Assert.False(library.Favorites.Contains(file.FilePath!));
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.FilePath == file.FilePath);
+    }
+
+    /// <summary>
+    /// Add opens one configured folder. A second add does nothing. Close removes it. Hymns stays.
+    /// </summary>
+    [Fact]
+    public void Add_tab_refuses_a_duplicate_and_close_removes_it()
+    {
+        using var library = TempLibrary.Create();
+        var before = library.ViewModel.Tabs.Count;
+
+        library.ViewModel.AddTabCommand.Execute(null);
+        Assert.Equal(before + 1, library.ViewModel.Tabs.Count);
+        Assert.Contains(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
+
+        library.ViewModel.AddTabCommand.Execute(null);
+        Assert.Equal(before + 1, library.ViewModel.Tabs.Count);
+
+        var added = library.ViewModel.Tabs.Single(tab => tab.Folder == library.ExtraFolder);
+        library.ViewModel.CloseTabCommand.Execute(added);
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
+
+        var hymns = library.ViewModel.Tabs.Single(tab => tab.Title == LibraryViewModel.HymnsTitle);
+        library.ViewModel.CloseTabCommand.Execute(hymns);
+        Assert.Contains(library.ViewModel.Tabs, tab => tab.Title == LibraryViewModel.HymnsTitle);
+    }
+
+    private sealed class TempLibrary : IDisposable
+    {
+        private TempLibrary(string root, LibraryViewModel viewModel, FakePlaybackService playback, RecordingReveal reveal, FakeFavoriteStore favorites, string extra)
+        {
+            Root = root;
+            ViewModel = viewModel;
+            Playback = playback;
+            Reveal = reveal;
+            Favorites = favorites;
+            ExtraFolder = extra;
+            HymnsFolder = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
+        }
+
+        public string Root { get; }
+
+        public LibraryViewModel ViewModel { get; }
+
+        public FakePlaybackService Playback { get; }
+
+        public RecordingReveal Reveal { get; }
+
+        public FakeFavoriteStore Favorites { get; }
+
+        public string ExtraFolder { get; }
+
+        public string HymnsFolder { get; }
+
+        public static TempLibrary Create()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "adoracion-library-" + Guid.NewGuid().ToString("N"));
+            var hymns = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
+            var extra = Path.Combine(root, "Choir");
+            Directory.CreateDirectory(hymns);
+            Directory.CreateDirectory(extra);
+            File.WriteAllBytes(Path.Combine(hymns, "hymn-a.mp3"), Array.Empty<byte>());
+            File.WriteAllBytes(Path.Combine(hymns, "hymn-b.mp3"), Array.Empty<byte>());
+            File.WriteAllBytes(Path.Combine(extra, "choir.mp3"), Array.Empty<byte>());
+
+            var playback = new FakePlaybackService();
+            var reveal = new RecordingReveal();
+            var favorites = new FakeFavoriteStore(new MediaPathComparer(ignoreCase: true));
+            var viewModel = new LibraryViewModel(
+                playback,
+                favorites,
+                reveal,
+                new QuietDialogs(),
+                new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true)),
+                root,
+                legacyFolder: null,
+                configuredFolders: new[] { extra });
+
+            return new TempLibrary(root, viewModel, playback, reveal, favorites, extra);
+        }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Root))
+                Directory.Delete(Root, recursive: true);
+        }
+    }
+
+    private sealed class RecordingReveal : IFileReveal
+    {
+        public string? Last { get; private set; }
+
+        public void Reveal(string path) => Last = path;
+    }
+
+    private sealed class QuietDialogs : IDialogService
+    {
+        public Task<DialogOutcome> ConfirmAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> AlertAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+
+        public Task<DialogOutcome> ShowErrorAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+    }
+}

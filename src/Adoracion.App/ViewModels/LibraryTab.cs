@@ -1,0 +1,57 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System.Collections.Generic;
+using Adoracion.Core.Media;
+
+namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// One library tab: the hymns folder, favorites, or an added folder.
+/// </summary>
+public sealed class LibraryTab
+{
+    /// <summary>
+    /// Creates a tab.
+    /// </summary>
+    /// <param name="title">The label the operator sees.</param>
+    /// <param name="folder">The folder this tab lists, or null for favorites.</param>
+    /// <param name="files">The rows in this tab.</param>
+    /// <param name="canClose">False for the hymns folder and the favorites tab.</param>
+    public LibraryTab(string title, string? folder, IEnumerable<MediaFile> files, bool canClose)
+    {
+        Title = title;
+        Folder = folder;
+        CanClose = canClose;
+        Files = new List<MediaFile>(files);
+    }
+
+    /// <summary>
+    /// Gets the label.
+    /// </summary>
+    public string Title { get; }
+
+    /// <summary>
+    /// Gets the folder, or null for the favorites tab.
+    /// </summary>
+    public string? Folder { get; }
+
+    /// <summary>
+    /// Gets the rows. The view model replaces the contents when favorites change.
+    /// </summary>
+    public List<MediaFile> Files { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the operator can close this tab.
+    /// </summary>
+    public bool CanClose { get; }
+}

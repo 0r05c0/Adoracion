@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 20: library browser. Search, favorites, folder tabs, play, and reveal. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.
+Story 21: removable drives. `IDriveSource` lists USB volumes. No `WM_DEVICECHANGE` in shared code.
 
 ## Landed
 
@@ -63,3 +63,4 @@ Story 20: library browser. Search, favorites, folder tabs, play, and reveal. Ope
 - Story 17: duration probe. Audio and video rows get a formatted length. Images are skipped. A missing file sets the missing flag. A probe failure does not throw. Each engine adapter implements the probe.
 - Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. Closing the window returns dismiss and does not throw. The default button is OK.
 - Story 19: operator shell. The window has library, playlist, and transport regions. The play command stays bound to the transport view model. The preview is a `VideoSurface`.
+- Story 20: library browser. Search filters the current tab. Favorites update the row, the favorites tab, and the store. Add tab opens one configured folder and refuses a duplicate. Reveal asks for a file or a folder through `IFileReveal`. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.

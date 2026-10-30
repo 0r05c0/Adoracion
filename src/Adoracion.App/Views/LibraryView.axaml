@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             xmlns:media="clr-namespace:Adoracion.Core.Media;assembly=Adoracion.Core"
+             x:Class="Adoracion.App.Views.LibraryView"
+             x:DataType="vm:LibraryViewModel">
+  <DockPanel Margin="12">
+    <TextBox x:Name="LibrarySearch" DockPanel.Dock="Top" PlaceholderText="Search" Text="{Binding Search}" Margin="0,0,0,8" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <Button x:Name="FavoritesTab" Content="Favorites" Command="{Binding SelectFavoritesCommand}" />
+      <Button x:Name="OpenHymnsFolderButton" Content="Open hymns folder" Command="{Binding OpenHymnsFolderCommand}" />
+      <Button Content="Add tab" Command="{Binding AddTabCommand}" />
+      <Button Content="Close tab" Command="{Binding CloseTabCommand}" CommandParameter="{Binding SelectedTab}" />
+    </StackPanel>
+    <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" MaxHeight="140" Margin="0,0,0,8">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:LibraryTab">
+          <TextBlock Text="{Binding Title}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <ListBox ItemsSource="{Binding Visible}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="media:MediaFile">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

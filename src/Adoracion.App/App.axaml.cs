@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -7,6 +8,8 @@ using Adoracion.Infrastructure.DependencyInjection;
 using Avalonia.Threading;
 using Adoracion.Infrastructure.Engines;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Library;
+using Adoracion.Core.Favorites;
 using Adoracion.Core.Scheduling;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
@@ -31,6 +34,24 @@ namespace Adoracion.App
             services.AddAdoracionInfrastructure(); // registers logging and playback service
             services.AddSingleton<IFilePickerService, FilePickerService>();
             services.AddSingleton<IDialogService, AvaloniaDialogService>();
+            services.AddSingleton<IFileReveal, DesktopFileReveal>();
+            services.AddSingleton(_ => new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()));
+            services.AddTransient(provider =>
+            {
+                var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+                if (string.IsNullOrWhiteSpace(music))
+                    music = Path.Combine(Path.GetTempPath(), "Adoracion");
+
+                return new LibraryViewModel(
+                    provider.GetRequiredService<IPlaybackService>(),
+                    provider.GetRequiredService<IFavoriteStore>(),
+                    provider.GetRequiredService<IFileReveal>(),
+                    provider.GetRequiredService<IDialogService>(),
+                    provider.GetRequiredService<HymnLibraryScanner>(),
+                    music,
+                    HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
+                    Array.Empty<string>());
+            });
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();
@@ -44,6 +65,8 @@ namespace Adoracion.App
                 {
                     DataContext = provider.GetRequiredService<PlayerViewModel>()
                 };
+                if (mainWindow.Library is not null)
+                    mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();

@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 14: Linux native engine. GStreamer adapter, skipped off Linux. CI installs the plugin packages.
+Story 15: engine selection. Native by default, optional LibVLC, and `VideoSurface`.
 
 ## Landed
 
@@ -57,3 +57,4 @@ Story 14: Linux native engine. GStreamer adapter, skipped off Linux. CI installs
 - Story 11: hotkey map from a key and modifiers to an action. Unlisted keys and a key missing its modifier return no action. The map does not use Avalonia key types. Seek shortcuts move five seconds.
 - Story 12: transport view model. Play, pause, stop, seek, and volume go through `IPlaybackService`. Clock ticks are posted through a scheduler. End of track raises one signal. Volume stays in the range 0 to 100. The view model does not reference Avalonia.
 - Story 13: Media Foundation adapter on Windows. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s. `.webm`, `.flv`, and `.mkv` are outside its extension list. The sample clip test is skipped off Windows. Vortice stays inside the adapter.
+- Story 14: GStreamer adapter on Linux. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s from playbin. A missing plugin becomes an error. The sample clip test is skipped off Linux. CI installs the GStreamer plugin packages. The binding stays inside the adapter.

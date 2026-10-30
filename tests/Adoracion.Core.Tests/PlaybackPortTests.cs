@@ -77,6 +77,7 @@ public class PlaybackPortTests
             {
                 Assert.DoesNotContain("using Vortice", text, StringComparison.Ordinal);
                 Assert.DoesNotContain("Vortice.MediaFoundation", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("libgstreamer", text, StringComparison.Ordinal);
             }
 
             if (IsEngineBoundary(relative))
@@ -92,10 +93,12 @@ public class PlaybackPortTests
         name.StartsWith("LibVLCSharp", StringComparison.Ordinal)
         || name.StartsWith("Avalonia", StringComparison.Ordinal)
         || name.StartsWith("Vortice", StringComparison.Ordinal)
+        || name.StartsWith("GStreamer", StringComparison.Ordinal)
         || name.Equals("Microsoft.Data.Sqlite", StringComparison.Ordinal);
 
     private static bool IsMediaFoundationAdapter(string relativePath) =>
-        relativePath.Equals("src/Adoracion.Infrastructure/Engines/MediaFoundationPlayback.cs", StringComparison.OrdinalIgnoreCase);
+        relativePath.Equals("src/Adoracion.Infrastructure/Engines/MediaFoundationPlayback.cs", StringComparison.OrdinalIgnoreCase)
+        || relativePath.Equals("src/Adoracion.Infrastructure/Engines/GStreamerPlayback.cs", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsEngineBoundary(string relativePath) =>
         relativePath.Equals("src/Adoracion.Infrastructure/Services/PlaybackService.cs", StringComparison.OrdinalIgnoreCase)

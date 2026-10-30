@@ -20,5 +20,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Install GStreamer
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+
       - name: Test
         run: dotnet test Adoracion.slnx --configuration Release

@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 23: save and open playlists. Name, open, and delete through the dialog port. Ctrl+S and Ctrl+O invoke the commands.
+Story 24: audience output. Still images fade. Videos play on `VideoSurface`. The audience view model does not reference an engine.
 
 ## Landed
 
@@ -66,3 +66,4 @@ Story 23: save and open playlists. Name, open, and delete through the dialog por
 - Story 20: library browser. Search filters the current tab. Favorites update the row, the favorites tab, and the store. Add tab opens one configured folder and refuses a duplicate. Reveal asks for a file or a folder through `IFileReveal`. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.
 - Story 21: removable drives. The USB tab hides the system volume, clears a selection that disappeared, and stays empty without throwing. Windows lists removable and non-system fixed disks. Linux lists `/media` and `/run/media` only. Snapshots stand in for a live device.
 - Story 22: playlist panel. Double-click plays a row and marks it current. A drop reorders the session. Remove deletes a row. Clear asks for confirmation when the session is not empty.
+- Story 23: save and open playlists. A new name saves without asking. An existing name asks, and cancel keeps the stored items. Open loads items in stored order. Delete removes the name. Ctrl+S and Ctrl+O run those commands.

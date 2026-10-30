@@ -3,6 +3,7 @@ using Avalonia.Markup.Xaml;
 using System;
 using System.IO;
 using Adoracion.App.Controls;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Views
 {
@@ -34,7 +35,14 @@ namespace Adoracion.App.Views
         /// <param name="path">The media file to show.</param>
         public void ShowMedia(string path)
         {
-            Console.WriteLine($"[MediaWindow] ShowMedia called with path: {path}");
+            if (DataContext is AudienceViewModel audience)
+            {
+                audience.Show(path);
+                if (audience.IsImageVisible)
+                    _imgViewer?.SetImage(path);
+                return;
+            }
+
             var ext = Path.GetExtension(path)?.ToLowerInvariant();
 
             if (ext == ".mp4" || ext == ".avi" || ext == ".mkv" || ext == ".webm")

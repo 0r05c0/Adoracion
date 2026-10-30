@@ -50,10 +50,14 @@ namespace Adoracion.App
 
                 var mediaWindow = new MediaWindow();
                 MediaWindowInstance = mediaWindow;
-                if (playback is EnginePlayback engine && mediaWindow.VideoSurface is not null)
+                if (playback is EnginePlayback engine)
                 {
                     engine.FrameReady += (_, frame) =>
-                        Dispatcher.UIThread.Post(() => mediaWindow.VideoSurface?.Present(frame));
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            mediaWindow.VideoSurface?.Present(frame);
+                            mainWindow.Preview?.Present(frame);
+                        });
                 }
 
                 mainWindow.Initialize(filePicker);

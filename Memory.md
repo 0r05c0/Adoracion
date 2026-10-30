@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 19: operator shell. One window with library, playlist, and transport regions. The play command stays bound. Video preview uses `VideoSurface`.
+Story 20: library browser. Search, favorites, folder tabs, play, and reveal. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.
 
 ## Landed
 
@@ -62,3 +62,4 @@ Story 19: operator shell. One window with library, playlist, and transport regio
 - Story 16: crossfade. Off starts the next item at the current volume. On ramps from the current volume toward the target. Cancel restores the target volume. The ramp calls `SetVolume` and does not subscribe to the engine.
 - Story 17: duration probe. Audio and video rows get a formatted length. Images are skipped. A missing file sets the missing flag. A probe failure does not throw. Each engine adapter implements the probe.
 - Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. Closing the window returns dismiss and does not throw. The default button is OK.
+- Story 19: operator shell. The window has library, playlist, and transport regions. The play command stays bound to the transport view model. The preview is a `VideoSurface`.

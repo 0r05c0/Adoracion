@@ -4,7 +4,8 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Adoracion.Infrastructure.DependencyInjection;
-using Adoracion.Infrastructure.Services;
+using Avalonia.Threading;
+using Adoracion.Infrastructure.Engines;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Scheduling;
 using Adoracion.App.Views;
@@ -44,20 +45,16 @@ namespace Adoracion.App
                 };
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
-                if (playback is not PlaybackService adapter)
-                    throw new InvalidOperationException("The composition root expected the LibVLC playback adapter.");
-
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
-
-                adapter.InitializeCore();
-                adapter.CreateMediaPlayer();
 
                 var mediaWindow = new MediaWindow();
                 MediaWindowInstance = mediaWindow;
-                if (mediaWindow.VideoViewer is null)
-                    throw new InvalidOperationException("Media window is missing the interim video view.");
+                if (playback is EnginePlayback engine && mediaWindow.VideoSurface is not null)
+                {
+                    engine.FrameReady += (_, frame) =>
+                        Dispatcher.UIThread.Post(() => mediaWindow.VideoSurface?.Present(frame));
+                }
 
-                mediaWindow.VideoViewer.Initialize(adapter);
                 mainWindow.Initialize(filePicker);
 
                 // Wire up closing logic

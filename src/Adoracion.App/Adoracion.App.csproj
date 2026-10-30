@@ -6,6 +6,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RuntimeIdentifiers>win-x64;linux-x64;osx-x64</RuntimeIdentifiers>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <VlcWindowsX64ExcludeFiles>plugins\lua\**;plugins\gui\**;plugins\visualization\**;plugins\misc\**</VlcWindowsX64ExcludeFiles>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,13 +19,10 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.0" />
-    <PackageReference Include="LibVLCSharp.Avalonia" Version="3.9.7.1" />
-  
   </ItemGroup>
 
-  <!-- This checks if you are targeting the Windows OS framework platform -->
-  <ItemGroup Condition="$(TargetFramework.EndsWith('-windows'))">
-    <PackageReference Include="VideoLAN.LibVLC.Windows.GPL" Version="3.0.23.1" />
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
   </ItemGroup>
 
   <ItemGroup>

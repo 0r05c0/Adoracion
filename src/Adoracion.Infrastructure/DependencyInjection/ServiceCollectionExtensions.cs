@@ -9,6 +9,8 @@ using Adoracion.Core.Settings;
 using Adoracion.Infrastructure.Favorites;
 using Adoracion.Infrastructure.Playlists;
 using Adoracion.Infrastructure.Localization;
+using Adoracion.Core.Media;
+using Adoracion.Infrastructure.Engines;
 using Adoracion.Infrastructure.Services;
 using Adoracion.Infrastructure.Settings;
 
@@ -22,7 +24,11 @@ namespace Adoracion.Infrastructure.DependencyInjection
         public static IServiceCollection AddAdoracionInfrastructure(this IServiceCollection services)
         {
             services.AddSingleton<ILoggingService, LoggingService>();
-            services.AddSingleton<IPlaybackService, PlaybackService>();
+            services.AddSingleton<IEngineAvailability>(_ => new InstalledEngineAvailability(AppContext.BaseDirectory));
+            services.AddSingleton<IPlaybackService>(provider => new EnginePlayback(
+                new Lazy<ISettingsStore>(() => provider.GetRequiredService<ISettingsStore>()),
+                provider.GetRequiredService<IEngineAvailability>(),
+                provider.GetRequiredService<ILoggingService>()));
             services.AddSingleton<ISettingsStore>(_ => CreateSettingsStore());
             services.AddSingleton<IFavoriteStore>(_ => CreateFavoriteStore());
             services.AddSingleton<IPlaylistStore>(_ => CreatePlaylistStore());

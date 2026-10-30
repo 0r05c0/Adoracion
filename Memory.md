@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 15: engine selection. Native by default, optional LibVLC, and `VideoSurface`.
+Story 16: crossfade. Ramp volume when the setting is on, and start at the current volume when it is off.
 
 ## Landed
 
@@ -58,3 +58,4 @@ Story 15: engine selection. Native by default, optional LibVLC, and `VideoSurfac
 - Story 12: transport view model. Play, pause, stop, seek, and volume go through `IPlaybackService`. Clock ticks are posted through a scheduler. End of track raises one signal. Volume stays in the range 0 to 100. The view model does not reference Avalonia.
 - Story 13: Media Foundation adapter on Windows. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s. `.webm`, `.flv`, and `.mkv` are outside its extension list. The sample clip test is skipped off Windows. Vortice stays inside the adapter.
 - Story 14: GStreamer adapter on Linux. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s from playbin. A missing plugin becomes an error. The sample clip test is skipped off Linux. CI installs the GStreamer plugin packages. The binding stays inside the adapter.
+- Story 15: native engine by default. LibVLC is offered only when detection finds it, and a saved LibVLC choice falls back to native when the library is missing. `VideoSurface` paints frames. The optional Windows package is the LGPL build, copied for `win-x64` only.

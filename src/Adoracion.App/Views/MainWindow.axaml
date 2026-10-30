@@ -16,7 +16,9 @@
 
     <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="*,*">
       <controls:VideoSurface x:Name="PreviewSurface" Grid.Row="0" />
-      <Border x:Name="PlaylistRegion" Grid.Row="1" BorderBrush="#3525252D" BorderThickness="0,1,0,0" />
+      <Border x:Name="PlaylistRegion" Grid.Row="1" BorderBrush="#3525252D" BorderThickness="0,1,0,0">
+        <views:PlaylistView x:Name="Playlist" />
+      </Border>
     </Grid>
 
     <Border x:Name="TransportRegion" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Background="#EE16161A" BorderBrush="#3525252D" BorderThickness="0,1,0,0" Padding="20,15">

@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.PlaylistView"
+             x:DataType="vm:PlaylistViewModel">
+  <ListBox x:Name="PlaylistItems" ItemsSource="{Binding Items}">
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="vm:PlaylistItem">
+        <TextBlock Text="{Binding Title}" />
+      </DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+</UserControl>

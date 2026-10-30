@@ -88,10 +88,15 @@ namespace Adoracion.App
                 var playback = provider.GetRequiredService<IPlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
+                var audience = new AudienceViewModel();
                 var mediaWindow = new MediaWindow
                 {
-                    DataContext = new AudienceViewModel()
+                    DataContext = audience
                 };
+                mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
+                    playback,
+                    AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
+                    new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
                 MediaWindowInstance = mediaWindow;
                 if (playback is EnginePlayback engine)
                 {

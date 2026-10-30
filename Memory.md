@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 25: projector placement. `IDisplayLayout` selects the audience screen and the operator screen. Maximize uses the work area.
+Story 27: themes. The saved theme name and mode are applied when the app starts.
 
 ## Landed
 
@@ -68,3 +68,5 @@ Story 25: projector placement. `IDisplayLayout` selects the audience screen and 
 - Story 22: playlist panel. Double-click plays a row and marks it current. A drop reorders the session. Remove deletes a row. Clear asks for confirmation when the session is not empty.
 - Story 23: save and open playlists. A new name saves without asking. An existing name asks, and cancel keeps the stored items. Open loads items in stored order. Delete removes the name. Ctrl+S and Ctrl+O run those commands.
 - Story 24: audience output. An image path shows the image state. A video path shows the video state. A missing image returns to idle. A fade starts and then completes on the next image. Stopping video returns to idle. The view model does not reference an engine.
+- Story 25: projector placement. One screen is shared. Two screens put the audience on the saved id, or on the non-primary screen when that id is missing. A display change re-runs selection. The operator window targets the other screen. Maximize fills the work area.
+- Story 26: audience overlay. Appearance keys fall back when a number is invalid. The idle background shows only when it is enabled and the file exists. Empty text uses the fallback verse. Mouse move shows the controls, and the scheduler hides them. Play/pause and the space key reach the transport.

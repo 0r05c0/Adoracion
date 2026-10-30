@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 16: crossfade. Ramp volume when the setting is on, and start at the current volume when it is off.
+Story 17: duration probe. Audio and video rows get a formatted length. Images are skipped. A missing file sets the missing flag.
 
 ## Landed
 
@@ -59,3 +59,4 @@ Story 16: crossfade. Ramp volume when the setting is on, and start at the curren
 - Story 13: Media Foundation adapter on Windows. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s. `.webm`, `.flv`, and `.mkv` are outside its extension list. The sample clip test is skipped off Windows. Vortice stays inside the adapter.
 - Story 14: GStreamer adapter on Linux. It implements `IPlaybackService` and delivers BGRA `VideoFrame`s from playbin. A missing plugin becomes an error. The sample clip test is skipped off Linux. CI installs the GStreamer plugin packages. The binding stays inside the adapter.
 - Story 15: native engine by default. LibVLC is offered only when detection finds it, and a saved LibVLC choice falls back to native when the library is missing. `VideoSurface` paints frames. The optional Windows package is the LGPL build, copied for `win-x64` only.
+- Story 16: crossfade. Off starts the next item at the current volume. On ramps from the current volume toward the target. Cancel restores the target volume. The ramp calls `SetVolume` and does not subscribe to the engine.

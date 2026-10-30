@@ -40,8 +40,8 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 1: test harness, Windows and Ubuntu CI, `LICENSE`, and `THIRD-PARTY-NOTICES.md`. Then story 2, video port, before more UI.
+Story 2: video port. Keep playback behind `IPlaybackService` before more UI.
 
 ## Landed
 
-None yet.
+- Story 1: headless window smoke test, `FakePlaybackService`, temp-directory helper, GitHub Actions `dotnet test` on Windows and Ubuntu, `LICENSE` (GPL-3.0-or-later), `THIRD-PARTY-NOTICES.md`, and a notices test that reads shipped package references. Playback tests no longer require a media engine.

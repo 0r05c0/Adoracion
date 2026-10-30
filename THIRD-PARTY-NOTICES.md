@@ -1,0 +1,39 @@
+# Third-party notices
+
+Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries referenced by the App, Core, and Infrastructure projects, plus the test packages named with the license.
+
+## MIT
+
+- Avalonia 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- Avalonia.Desktop 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- Avalonia.Fonts.Inter 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- Avalonia.Headless 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- Avalonia.Headless.XUnit 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- Avalonia.Themes.Fluent 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- AvaloniaUI.DiagnosticsSupport 2.2.1 — https://github.com/AvaloniaUI/Avalonia
+- CommunityToolkit.Mvvm 8.2.0 — https://github.com/CommunityToolkit/dotnet
+- Microsoft.Extensions.DependencyInjection 8.0.0 — https://github.com/dotnet/runtime
+
+## Apache-2.0
+
+- FluentValidation 11.9.0 — https://github.com/FluentValidation/FluentValidation
+- MediatR 12.0.1 — https://github.com/LuckyPennySoftware/MediatR
+- xunit — test only, not shipped — https://github.com/xunit/xunit
+- xunit.v3 — test only, not shipped — https://github.com/xunit/xunit
+- xunit.runner.visualstudio — test only, not shipped — https://github.com/xunit/xunit
+- Microsoft.NET.Test.Sdk — test only, not shipped — https://github.com/microsoft/vstest
+- Moq — test only, not shipped — https://github.com/devlooped/moq
+- coverlet.collector — test only, not shipped — https://github.com/coverlet-coverage/coverlet
+
+## LGPL-2.1-or-later
+
+Users may replace the LibVLCSharp assemblies.
+
+- LibVLCSharp 3.9.7.1 — https://code.videolan.org/videolan/LibVLCSharp
+- LibVLCSharp.Avalonia 3.9.7.1 — https://code.videolan.org/videolan/LibVLCSharp
+
+## GPL-2.0-or-later
+
+- VideoLAN.LibVLC.Windows.GPL 3.0.23.1 — https://www.nuget.org/packages/VideoLAN.LibVLC.Windows.GPL
+
+`Adoracion.App` references `VideoLAN.LibVLC.Windows.GPL` only when the target framework ends with `-windows`. The project targets `net10.0`, so that package is not restored and its binaries are not shipped. A later story replaces the reference with the LGPL `VideoLAN.LibVLC.Windows` package.

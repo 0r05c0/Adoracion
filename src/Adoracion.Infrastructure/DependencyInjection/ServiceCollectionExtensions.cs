@@ -2,7 +2,10 @@ using System;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Favorites;
+using Adoracion.Core.Library;
 using Adoracion.Core.Settings;
+using Adoracion.Infrastructure.Favorites;
 using Adoracion.Infrastructure.Localization;
 using Adoracion.Infrastructure.Services;
 using Adoracion.Infrastructure.Settings;
@@ -19,6 +22,7 @@ namespace Adoracion.Infrastructure.DependencyInjection
             services.AddSingleton<ILoggingService, LoggingService>();
             services.AddSingleton<IPlaybackService, PlaybackService>();
             services.AddSingleton<ISettingsStore>(_ => CreateSettingsStore());
+            services.AddSingleton<IFavoriteStore>(_ => CreateFavoriteStore());
             services.AddSingleton(CreateLocalization);
             return services;
         }
@@ -28,6 +32,14 @@ namespace Adoracion.Infrastructure.DependencyInjection
             var settings = services.GetRequiredService<ISettingsStore>();
             var catalog = LanguageCatalogLoader.Load(Path.Combine(AppContext.BaseDirectory, "resources", "Languages.json"));
             return new Adoracion.Core.Localization.Translations(settings, catalog);
+        }
+
+        private static SqliteFavoriteStore CreateFavoriteStore()
+        {
+            return new SqliteFavoriteStore(
+                AppDataLocation.GetDirectory(),
+                MediaPathComparer.ForCurrentSystem(),
+                Path.Combine(AppContext.BaseDirectory, "favorites.db"));
         }
 
         private static SqliteSettingsStore CreateSettingsStore()

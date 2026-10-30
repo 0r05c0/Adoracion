@@ -1,8 +1,10 @@
+using System;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Adoracion.Infrastructure.DependencyInjection;
+using Adoracion.Infrastructure.Services;
 using Adoracion.Core.Interfaces;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
@@ -38,20 +40,22 @@ namespace Adoracion.App
                     DataContext = provider.GetRequiredService<PlayerViewModel>()
                 };
 
-                // The composition root wires up the native types so they don't leak into Core
-                var playbackService = provider.GetRequiredService<Adoracion.Infrastructure.Services.PlaybackService>();
+                var playback = provider.GetRequiredService<IPlaybackService>();
+                if (playback is not PlaybackService adapter)
+                    throw new InvalidOperationException("The composition root expected the LibVLC playback adapter.");
+
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
-                // Initialize LibVLC core and create MediaPlayer before any UI uses it
-                playbackService.InitializeCore();
-                playbackService.CreateMediaPlayer();
+                adapter.InitializeCore();
+                adapter.CreateMediaPlayer();
 
-                // Create MediaWindow first and store instance
                 var mediaWindow = new MediaWindow();
                 MediaWindowInstance = mediaWindow;
+                if (mediaWindow.VideoViewer is null)
+                    throw new InvalidOperationException("Media window is missing the interim video view.");
 
-                // Now initialize main window with the ready MediaPlayer
-                mainWindow.Initialize(playbackService.Player, filePicker);
+                mediaWindow.VideoViewer.Initialize(adapter);
+                mainWindow.Initialize(filePicker);
 
                 // Wire up closing logic
                 mainWindow.Closed += (s, e) => mediaWindow.Close();

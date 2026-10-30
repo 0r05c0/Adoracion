@@ -17,8 +17,6 @@ namespace Adoracion.Infrastructure.Services
         private readonly SemaphoreSlim _playSemaphore = new(1, 1);
         private readonly ILoggingService _logger;
 
-        public MediaPlayer? Player => _mediaPlayer;
-        public LibVLC? LibVLC => _libVLC;
         public bool IsPlaying => _mediaPlayer?.IsPlaying ?? false;
 
         public event EventHandler? PlaybackStateChanged;
@@ -39,9 +37,9 @@ namespace Adoracion.Infrastructure.Services
             {
                 LibVLCSharp.Shared.Core.Initialize();
                 _logger.Log("LibVLC Core initialized successfully.");
+                // LibVLC selects the platform video output. A shared direct3d11 flag fails on Linux.
                 _libVLC = new LibVLC(
                     "--no-osd",
-                    "--vout=direct3d11",
                     "--avcodec-hw=any",
                     "--avcodec-fast",
                     "--no-video-title-show",
@@ -78,6 +76,12 @@ namespace Adoracion.Infrastructure.Services
                 _logger.Log($"CRITICAL: MediaPlayer creation failed: {ex.Message}");
             }
         }
+
+        /// <summary>
+        /// Returns the player used by the interim video view.
+        /// </summary>
+        /// <returns>The created player, or null when the engine has not started.</returns>
+        public MediaPlayer? GetLibVlcPlayer() => _mediaPlayer;
 
         private void AttachEvents()
         {

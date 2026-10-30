@@ -1,13 +1,14 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using LibVLCSharp.Shared;
+using Adoracion.Infrastructure.Services;
 using LibVLCSharp.Avalonia;
 
 namespace Adoracion.App.Views
 {
     public partial class VLCViewer : UserControl
     {
-        private MediaPlayer? _mediaPlayer;
+        private PlaybackService? _playback;
 
         public VLCViewer()
         {
@@ -20,14 +21,29 @@ namespace Adoracion.App.Views
         }
 
         /// <summary>
-        /// Called by the composition root (App.axaml.cs) to inject the native MediaPlayer.
+        /// Binds the interim video surface to the LibVLC adapter.
         /// </summary>
-        public void Initialize(MediaPlayer mediaPlayer)
+        /// <param name="playback">The adapter created by the composition root.</param>
+        public void Initialize(PlaybackService playback)
         {
-            _mediaPlayer = mediaPlayer;
+            _playback = playback ?? throw new System.ArgumentNullException(nameof(playback));
+            if (IsLoaded)
+                AttachPlayer();
+            else
+                Loaded += OnLoaded;
+        }
+
+        private void OnLoaded(object? sender, RoutedEventArgs e)
+        {
+            Loaded -= OnLoaded;
+            AttachPlayer();
+        }
+
+        private void AttachPlayer()
+        {
             var videoView = this.FindControl<VideoView>("VideoPlayer");
-            if (videoView != null)
-                videoView.MediaPlayer = _mediaPlayer;
+            if (videoView != null && _playback != null)
+                videoView.MediaPlayer = _playback.GetLibVlcPlayer();
         }
     }
 }

@@ -1,11 +1,8 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Adoracion.App.Services;
-using LibVLCSharp.Avalonia;
-using LibVLCSharp.Shared;
 using System;
 using System.ComponentModel;
 using Adoracion.App.ViewModels;
@@ -22,7 +19,6 @@ namespace Adoracion.App.Views
     {
         // These are injected by App.axaml.cs via Initialize() after construction,
         // keeping the parameterless constructor available for the XAML designer.
-        private MediaPlayer? _mediaPlayer;
         private FilePickerService? _filePickerService;
 
         public MainWindow()
@@ -36,13 +32,11 @@ namespace Adoracion.App.Views
         }
 
         /// <summary>
-        /// Called from the composition root (App.axaml.cs) to inject the native
-        /// MediaPlayer (Infrastructure concern) and the FilePickerService.
-        /// This keeps the constructor clean and the designer happy.
+        /// Called from the composition root to inject the file picker.
         /// </summary>
-        public void Initialize(MediaPlayer? mediaPlayer, FilePickerService filePickerService)
+        /// <param name="filePickerService">The picker that receives this window after it loads.</param>
+        public void Initialize(FilePickerService filePickerService)
         {
-            _mediaPlayer      = mediaPlayer;
             _filePickerService = filePickerService;
 
             // Subscribe to MediaPath changes from the ViewModel to display media in MediaWindow
@@ -64,14 +58,14 @@ private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs
         
         Dispatcher.UIThread.Post(() =>
         {
-            if (!string.IsNullOrWhiteSpace(path) && _mediaPlayer != null && App.MediaWindowInstance != null)
+            if (!string.IsNullOrWhiteSpace(path) && App.MediaWindowInstance != null)
             {
                 Console.WriteLine("[MainWindow] Showing media in MediaWindow");
-                App.MediaWindowInstance.ShowMedia(path, _mediaPlayer);
+                App.MediaWindowInstance.ShowMedia(path);
             }
             else
             {
-                Console.WriteLine("[MainWindow] MediaWindowInstance is null or mediaPlayer is null");
+                Console.WriteLine("[MainWindow] MediaWindowInstance is null");
             }
         });
     }

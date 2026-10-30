@@ -3,7 +3,6 @@
         xmlns:d="https://github.com/avaloniaui"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
-        xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"        
         x:Class="Adoracion.App.Views.MainWindow"
         x:DataType="vm:PlayerViewModel"
         Title="Adoracion Media Player"

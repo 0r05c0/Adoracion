@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 21: removable drives. `IDriveSource` lists USB volumes. No `WM_DEVICECHANGE` in shared code.
+Story 22: playlist panel. Reorder, remove, clear, and the current item. Clear confirms through the dialog port.
 
 ## Landed
 
@@ -64,3 +64,4 @@ Story 21: removable drives. `IDriveSource` lists USB volumes. No `WM_DEVICECHANG
 - Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. Closing the window returns dismiss and does not throw. The default button is OK.
 - Story 19: operator shell. The window has library, playlist, and transport regions. The play command stays bound to the transport view model. The preview is a `VideoSurface`.
 - Story 20: library browser. Search filters the current tab. Favorites update the row, the favorites tab, and the store. Add tab opens one configured folder and refuses a duplicate. Reveal asks for a file or a folder through `IFileReveal`. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.
+- Story 21: removable drives. The USB tab hides the system volume, clears a selection that disappeared, and stays empty without throwing. Windows lists removable and non-system fixed disks. Linux lists `/media` and `/run/media` only. Snapshots stand in for a live device.

@@ -10,6 +10,7 @@ using Adoracion.Infrastructure.Engines;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
 using Adoracion.Core.Favorites;
+using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
@@ -52,6 +53,8 @@ namespace Adoracion.App
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
                     Array.Empty<string>());
             });
+            services.AddSingleton<PlaylistSession>();
+            services.AddTransient<PlaylistViewModel>();
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();
@@ -67,6 +70,8 @@ namespace Adoracion.App
                 };
                 if (mainWindow.Library is not null)
                     mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
+                if (mainWindow.Playlist is not null)
+                    mainWindow.Playlist.DataContext = provider.GetRequiredService<PlaylistViewModel>();
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();

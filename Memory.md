@@ -40,9 +40,10 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 3: media model. Classify image, audio, and video from the file extension.
+Story 4: natural sort and transport time text.
 
 ## Landed
 
 - Story 1: headless window smoke test, `FakePlaybackService`, temp-directory helper, GitHub Actions `dotnet test` on Windows and Ubuntu, `LICENSE` (GPL-3.0-or-later), `THIRD-PARTY-NOTICES.md`, and a notices test that reads shipped package references. Playback tests no longer require a media engine.
 - Story 2: playback stays behind `IPlaybackService`. The container registers the port only. LibVLC types stay in the adapter and `VLCViewer`. The shared `--vout=direct3d11` flag is gone.
+- Story 3: `MediaType`, `MediaFile`, and extension classification for image, audio, and video. Unknown and empty extensions stay unknown.

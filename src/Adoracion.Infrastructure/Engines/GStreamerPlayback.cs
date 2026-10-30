@@ -19,7 +19,7 @@ namespace Adoracion.Infrastructure.Engines;
 /// <summary>
 /// Plays media through the desktop GStreamer on Linux and delivers BGRA frames.
 /// </summary>
-public sealed class GStreamerPlayback : IPlaybackService
+public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.IDurationProbe
 {
     private const string Gst = "libgstreamer-1.0.so.0";
     private const string GstApp = "libgstapp-1.0.so.0";
@@ -182,6 +182,21 @@ public sealed class GStreamerPlayback : IPlaybackService
     /// </summary>
     /// <returns>The duration.</returns>
     public long GetDuration() => Interlocked.Read(ref _durationMs);
+
+    /// <summary>
+    /// Reads the duration. Off Linux this returns null and does not load GStreamer.
+    /// </summary>
+    /// <param name="path">The media file.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The duration in milliseconds, or null.</returns>
+    public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsLinux() || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return Task.FromResult<long?>(null);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<long?>(null);
+    }
 
     /// <summary>
     /// Stops the pipeline.

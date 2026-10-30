@@ -11,7 +11,7 @@ namespace Adoracion.Infrastructure.Services
     /// Concrete implementation of <see cref="IPlaybackService"/> using LibVLCSharp.
     /// This class is registered as a singleton in the DI container.
     /// </summary>
-    public sealed class PlaybackService : IPlaybackService
+    public sealed class PlaybackService : IPlaybackService, Adoracion.Core.Media.IDurationProbe
     {
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
@@ -212,6 +212,30 @@ namespace Adoracion.Infrastructure.Services
         public long GetDuration()
         {
             return _mediaPlayer?.Media?.Duration ?? 0;
+        }
+
+        /// <summary>
+        /// Reads the duration when LibVLC is already initialized.
+        /// </summary>
+        /// <param name="path">The media file.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The duration in milliseconds, or null.</returns>
+        public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+        {
+            if (_libVLC is null || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return Task.FromResult<long?>(null);
+
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var media = new Media(_libVLC, path, FromType.FromPath);
+                media.Parse(MediaParseOptions.ParseLocal);
+                return Task.FromResult(media.Duration > 0 ? media.Duration : (long?)null);
+            }
+            catch (Exception)
+            {
+                return Task.FromResult<long?>(null);
+            }
         }
 
         public void Dispose()

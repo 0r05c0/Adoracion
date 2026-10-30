@@ -20,7 +20,7 @@ namespace Adoracion.Infrastructure.Engines;
 /// <summary>
 /// Plays media through Media Foundation on Windows and delivers BGRA frames.
 /// </summary>
-public sealed class MediaFoundationPlayback : IPlaybackService
+public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
 {
     private static readonly string[] ExcludedExtensions = [".webm", ".flv", ".mkv"];
     private static int _startupCount;
@@ -178,6 +178,31 @@ public sealed class MediaFoundationPlayback : IPlaybackService
     /// </summary>
     /// <returns>The duration.</returns>
     public long GetDuration() => Interlocked.Read(ref _durationMs);
+
+    /// <summary>
+    /// Reads the duration without playing the file.
+    /// </summary>
+    /// <param name="path">The media file.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The duration in milliseconds, or null.</returns>
+    public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return Task.FromResult<long?>(null);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureStarted();
+            using var attributes = MediaFactory.MFCreateAttributes(1);
+            using var reader = MediaFactory.MFCreateSourceReaderFromURL(path, attributes);
+            return Task.FromResult<long?>(ReadDuration(reader));
+        }
+        catch (Exception)
+        {
+            return Task.FromResult<long?>(null);
+        }
+    }
 
     /// <summary>
     /// Stops playback and releases the reader.

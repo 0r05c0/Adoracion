@@ -4,6 +4,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
+using Adoracion.Core;
 using Adoracion.Core.Interfaces;
 using Adoracion.App.Services;
 using Avalonia.Threading;
@@ -88,8 +89,8 @@ namespace Adoracion.App.ViewModels
             }
         }
 
-        public string CurrentTimeText => FormatTime(CurrentTimeMs);
-        public string DurationText    => FormatTime(DurationMs);
+        public string CurrentTimeText => TimeText.Format(CurrentTimeMs);
+        public string DurationText    => TimeText.Format(DurationMs);
 
         // ─── Commands ───────────────────────────────────────────────────────
 
@@ -167,15 +168,6 @@ namespace Adoracion.App.ViewModels
             {
                 _isUpdatingFromTimer = false;
             }
-        }
-
-        private static string FormatTime(long ms)
-        {
-            if (ms < 0) ms = 0;
-            var t = TimeSpan.FromMilliseconds(ms);
-            return t.Hours > 0
-                ? t.ToString(@"hh\:mm\:ss")
-                : t.ToString(@"mm\:ss");
         }
 
         // ─── IDisposable ────────────────────────────────────────────────────

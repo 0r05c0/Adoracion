@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. The Avalonia window is the adapter. Closing the window does not throw.
+Story 19: operator shell. One window with library, playlist, and transport regions. The play command stays bound. Video preview uses `VideoSurface`.
 
 ## Landed
 
@@ -61,3 +61,4 @@ Story 18: dialog service. Confirm, alert, and error go through `IDialogService`.
 - Story 15: native engine by default. LibVLC is offered only when detection finds it, and a saved LibVLC choice falls back to native when the library is missing. `VideoSurface` paints frames. The optional Windows package is the LGPL build, copied for `win-x64` only.
 - Story 16: crossfade. Off starts the next item at the current volume. On ramps from the current volume toward the target. Cancel restores the target volume. The ramp calls `SetVolume` and does not subscribe to the engine.
 - Story 17: duration probe. Audio and video rows get a formatted length. Images are skipped. A missing file sets the missing flag. A probe failure does not throw. Each engine adapter implements the probe.
+- Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. Closing the window returns dismiss and does not throw. The default button is OK.

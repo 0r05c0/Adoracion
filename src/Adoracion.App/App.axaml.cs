@@ -30,6 +30,7 @@ namespace Adoracion.App
             var services = new ServiceCollection();
             services.AddAdoracionInfrastructure(); // registers logging and playback service
             services.AddSingleton<IFilePickerService, FilePickerService>();
+            services.AddSingleton<IDialogService, AvaloniaDialogService>();
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();

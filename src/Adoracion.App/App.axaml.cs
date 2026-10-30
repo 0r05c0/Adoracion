@@ -70,8 +70,17 @@ namespace Adoracion.App
                 };
                 if (mainWindow.Library is not null)
                     mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
+                PlaylistViewModel? playlist = null;
                 if (mainWindow.Playlist is not null)
-                    mainWindow.Playlist.DataContext = provider.GetRequiredService<PlaylistViewModel>();
+                {
+                    playlist = provider.GetRequiredService<PlaylistViewModel>();
+                    mainWindow.Playlist.DataContext = playlist;
+                    mainWindow.AttachPlaylistFiles(new PlaylistFileViewModel(
+                        provider.GetRequiredService<PlaylistSession>(),
+                        provider.GetRequiredService<IPlaylistStore>(),
+                        provider.GetRequiredService<IDialogService>(),
+                        playlist.Refresh));
+                }
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();

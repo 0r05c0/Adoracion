@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -7,6 +8,7 @@ using Adoracion.App.Services;
 using System;
 using System.ComponentModel;
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Input;
 
 namespace Adoracion.App.Views
 {
@@ -21,6 +23,7 @@ namespace Adoracion.App.Views
         // These are injected by App.axaml.cs via Initialize() after construction,
         // keeping the parameterless constructor available for the XAML designer.
         private FilePickerService? _filePickerService;
+        private PlaylistFileViewModel? _playlistFiles;
         private readonly VideoSurface? _preview;
 
         public MainWindow()
@@ -37,6 +40,34 @@ namespace Adoracion.App.Views
         private void InitializeComponent()
         {
             AvaloniaXamlLoader.Load(this);
+        }
+
+        /// <summary>
+        /// Receives Ctrl+S and Ctrl+O for the saved-playlist dialog.
+        /// </summary>
+        /// <param name="files">The save and open commands.</param>
+        public void AttachPlaylistFiles(PlaylistFileViewModel files) => _playlistFiles = files;
+
+        /// <inheritdoc />
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (_playlistFiles is null)
+                return;
+
+            var key = e.Key switch
+            {
+                Key.S => OperatorKey.S,
+                Key.O => OperatorKey.O,
+                _ => OperatorKey.Unknown
+            };
+            if (key == OperatorKey.Unknown)
+                return;
+
+            var modifiers = e.KeyModifiers.HasFlag(KeyModifiers.Control)
+                ? OperatorModifiers.Control
+                : OperatorModifiers.None;
+            _ = _playlistFiles.ApplyHotkeyAsync(key, modifiers);
         }
 
         /// <summary>

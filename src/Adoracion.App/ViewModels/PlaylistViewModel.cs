@@ -119,6 +119,11 @@ public partial class PlaylistViewModel : ObservableObject
         Reload();
     }
 
+    /// <summary>
+    /// Rebuilds the rows from the session.
+    /// </summary>
+    public void Refresh() => Reload();
+
     private void Reload()
     {
         Items.Clear();

@@ -30,4 +30,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Adoracion.Infrastructure\Adoracion.Infrastructure.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\resources\Languages.json" Link="resources\Languages.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

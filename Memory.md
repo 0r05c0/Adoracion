@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 6: localization from `resources/Languages.json`, persisted through `ISettingsStore`.
+Story 7: hymn library scan, including the default Music folder and a legacy Hymns folder.
 
 ## Landed
 
@@ -49,3 +49,4 @@ Story 6: localization from `resources/Languages.json`, persisted through `ISetti
 - Story 3: `MediaType`, `MediaFile`, and extension classification for image, audio, and video. Unknown and empty extensions stay unknown.
 - Story 4: natural hymn-name order and transport time text (`mm:ss`, or `hh:mm:ss` from one hour). Negative times show `00:00`.
 - Story 5: `ISettingsStore`, in-memory fake, and SQLite `settings.db` under the OS app-data directory. Missing JSON keys import once. A legacy database beside the executable is copied once.
+- Story 6: interface text from `resources/Languages.json`. A missing key returns the fallback. The chosen language is saved through `ISettingsStore` and loaded on the next start.

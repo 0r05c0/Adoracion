@@ -1,0 +1,14 @@
+{
+  "en": {
+    "__displayName": "English",
+    "Button_Play": "Play",
+    "Label_Playlist": "Playlist",
+    "Label_LibraryEmpty": "No media files found in this folder."
+  },
+  "es": {
+    "__displayName": "Español",
+    "Button_Play": "Reproducir",
+    "Label_Playlist": "Lista de reproducción",
+    "Label_LibraryEmpty": "No hay archivos multimedia en esta carpeta."
+  }
+}

@@ -3,6 +3,7 @@ using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Settings;
+using Adoracion.Infrastructure.Localization;
 using Adoracion.Infrastructure.Services;
 using Adoracion.Infrastructure.Settings;
 
@@ -18,7 +19,15 @@ namespace Adoracion.Infrastructure.DependencyInjection
             services.AddSingleton<ILoggingService, LoggingService>();
             services.AddSingleton<IPlaybackService, PlaybackService>();
             services.AddSingleton<ISettingsStore>(_ => CreateSettingsStore());
+            services.AddSingleton(CreateLocalization);
             return services;
+        }
+
+        private static Adoracion.Core.Localization.Translations CreateLocalization(IServiceProvider services)
+        {
+            var settings = services.GetRequiredService<ISettingsStore>();
+            var catalog = LanguageCatalogLoader.Load(Path.Combine(AppContext.BaseDirectory, "resources", "Languages.json"));
+            return new Adoracion.Core.Localization.Translations(settings, catalog);
         }
 
         private static SqliteSettingsStore CreateSettingsStore()

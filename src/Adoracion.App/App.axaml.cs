@@ -150,7 +150,19 @@ namespace Adoracion.App
                             provider.GetRequiredService<IDialogService>(),
                             hymns,
                             translations),
-                        new TextWallpaperViewModel(settings, translations));
+                        new TextWallpaperViewModel(settings, translations),
+                        new ScreenSettingsViewModel(
+                            settings,
+                            new AvaloniaDisplayLayout(mainWindow.Screens),
+                            translations),
+                        new AppearanceSettingsViewModel(
+                            settings,
+                            provider.GetRequiredService<IThemeApplier>(),
+                            provider.GetRequiredService<IFileReveal>(),
+                            Path.Combine(AppDataLocation.GetDirectory(), "Themes"),
+                            () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
+                                .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
+                            translations));
                 });
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();

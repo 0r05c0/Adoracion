@@ -49,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 31: settings display and theme. The screen page and the appearance page (theme cards, not the text page).
+Story 32: splash and startup. Show the splash, then the operator window, and select the engine, drive, and file-reveal adapters for this operating system. Then story 34, the audience visualizer. Story 33 is the update check and is not next.
+
+Story 31 landed: the screen page stores the audience display, and one screen disables the dropdown. The appearance page applies a theme at once and saves it only when that succeeds. Opening the themes folder creates it and reveals it.
 
 Story 30 landed: the text and wallpaper page edits the audience appearance keys. Save writes the store the audience reads. A color that is not hex is refused and the previous value stays.
 
@@ -100,3 +102,4 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice.
 - Story 29: media folders. The hymns folder is a fixed row. Up to three extra folders are stored, and a fourth is refused with a dialog. A deleted folder is left out of the next scan.
 - Story 30: text and wallpaper. The page edits audience text, position, size, colors, shadow, and the background path. Save writes those keys. A color that is not hex is refused.
+- Story 31: display and theme. The screen page stores the audience display. One screen disables the dropdown, and a missing id falls back. The appearance page lists the themes for the current mode, applies a choice at once, and saves it only when that succeeds. Opening the themes folder creates it and reveals it.

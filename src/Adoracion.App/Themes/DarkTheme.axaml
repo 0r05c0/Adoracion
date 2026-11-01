@@ -201,6 +201,23 @@
     <Style Selector="Button.icon:disabled">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
+    <Style Selector="Button.mode">
+        <Setter Property="Width" Value="150"/>
+        <Setter Property="Height" Value="95"/>
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.mode.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="Button.mode:disabled">
+        <Setter Property="Opacity" Value="0.3"/>
+    </Style>
     <Style Selector="Button.icon.danger:pointerover">
         <Setter Property="Background" Value="{DynamicResource Danger}"/>
         <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
@@ -535,6 +552,12 @@
                                 </DataTemplate>
                                 <DataTemplate DataType="vm:TextWallpaperViewModel">
                                     <views:TextWallpaperView/>
+                                </DataTemplate>
+                                <DataTemplate DataType="vm:ScreenSettingsViewModel">
+                                    <views:ScreenSettingsView/>
+                                </DataTemplate>
+                                <DataTemplate DataType="vm:AppearanceSettingsViewModel">
+                                    <views:AppearanceSettingsView/>
                                 </DataTemplate>
                             </ContentControl.DataTemplates>
                         </ContentControl>

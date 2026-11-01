@@ -17,6 +17,7 @@ using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Themes;
+using Adoracion.Core.Media;
 using Adoracion.Infrastructure.Settings;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
@@ -131,12 +132,32 @@ namespace Adoracion.App
 
                 mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
 
-                mainWindow.UseSettings(() => new SettingsViewModel(provider.GetRequiredService<Translations>()));
+                mainWindow.UseSettings(() =>
+                {
+                    var translations = provider.GetRequiredService<Translations>();
+                    var settings = provider.GetRequiredService<ISettingsStore>();
+                    return new SettingsViewModel(
+                        translations,
+                        new GeneralSettingsViewModel(
+                            settings,
+                            translations,
+                            provider.GetRequiredService<IEngineAvailability>().IsLibVlcAvailable,
+                            EngineHost()));
+                });
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        private static EnginePlatform EngineHost()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FLATPAK_ID")))
+                return EnginePlatform.Flatpak;
+            if (OperatingSystem.IsWindows())
+                return EnginePlatform.Windows;
+            return EnginePlatform.Linux;
         }
 
         private static void ApplySavedTheme(System.IServiceProvider provider)

@@ -1,0 +1,252 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Adoracion.Core.Localization;
+using Adoracion.Core.Media;
+using Adoracion.Core.Settings;
+
+namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// Where the media-engine dropdown is running. Flatpak never offers LibVLC.
+/// </summary>
+public enum EnginePlatform
+{
+    /// <summary>Windows, native engine Media Foundation.</summary>
+    Windows,
+
+    /// <summary>Linux, native engine GStreamer.</summary>
+    Linux,
+
+    /// <summary>A Flatpak build. LibVLC is not in this build.</summary>
+    Flatpak
+}
+
+/// <summary>
+/// One row in the media-engine dropdown.
+/// </summary>
+public sealed class EngineOption
+{
+    /// <summary>
+    /// Creates a row.
+    /// </summary>
+    /// <param name="value">The stored engine id.</param>
+    /// <param name="label">The text in the dropdown.</param>
+    /// <param name="enabled">Whether the operator can choose it.</param>
+    public EngineOption(string value, string label, bool enabled)
+    {
+        Value = value;
+        Label = label;
+        Enabled = enabled;
+    }
+
+    /// <summary>Gets the stored engine id.</summary>
+    public string Value { get; }
+
+    /// <summary>Gets the dropdown text.</summary>
+    public string Label { get; }
+
+    /// <summary>Gets whether the operator can choose this engine.</summary>
+    public bool Enabled { get; }
+}
+
+/// <summary>
+/// Language, logging, crossfade, and the media engine. Edits stay local until save.
+/// </summary>
+public partial class GeneralSettingsViewModel : ObservableObject
+{
+    /// <summary>Gets the Windows reason shown when LibVLC is missing.</summary>
+    public const string WindowsLibVlcReason = "Rerun the installer and add the \"LibVLC engine\" component.";
+
+    /// <summary>Gets the Linux reason shown when LibVLC is missing.</summary>
+    public const string LinuxLibVlcReason = "Install LibVLC with the steps in docs/media-engines.md.";
+
+    /// <summary>Gets the Flatpak reason. LibVLC is not in that build.</summary>
+    public const string FlatpakLibVlcReason = "LibVLC is not available in this build.";
+
+    /// <summary>Gets the document the LibVLC note links to.</summary>
+    public const string EngineDocument = "docs/media-engines.md";
+
+    private readonly ISettingsStore _settings;
+    private readonly Translations? _translations;
+    private readonly bool _libVlcAvailable;
+
+    /// <summary>
+    /// Loads the saved values. A saved LibVLC choice shows Native when LibVLC is missing, and the stored value stays.
+    /// </summary>
+    /// <param name="settings">The settings store.</param>
+    /// <param name="translations">The language catalog. Tests may omit it.</param>
+    /// <param name="libVlcAvailable">Whether story 15 found LibVLC.</param>
+    /// <param name="platform">Which native engine and which missing-LibVLC reason to show.</param>
+    public GeneralSettingsViewModel(
+        ISettingsStore settings,
+        Translations? translations,
+        bool libVlcAvailable,
+        EnginePlatform platform)
+    {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _translations = translations;
+        _libVlcAvailable = libVlcAvailable;
+        Platform = platform;
+        NativeLabel = platform == EnginePlatform.Windows
+            ? "Native (Media Foundation)"
+            : "Native (GStreamer)";
+        LibVlcReason = libVlcAvailable ? string.Empty : Reason(platform);
+        Engines = new[]
+        {
+            new EngineOption(EngineChoice.NativeSetting, NativeLabel, enabled: true),
+            new EngineOption(EngineChoice.LibVlcSetting, "LibVLC", libVlcAvailable)
+        };
+        Languages = translations?.Languages.ToArray() ?? new[] { Translations.DefaultLanguage };
+        Title = Text("Section_Language_Title", "Language");
+        Description = Text("Section_Language_Description", "Choose your preferred language.");
+        LanguageLabel = Text("Label_Language", "Language");
+        LoggingLabel = Text("Checkbox_Logging", "Enable logging");
+        CrossfadeLabel = Text("Checkbox_Crossfade", "Crossfade");
+        EngineLabel = Text("Label_MediaEngine", "Media engine");
+        SaveText = Text("Button_Save", "Save");
+        CancelText = Text("Button_Cancel", "Cancel");
+        EngineDocumentUri = new Uri("https://github.com/0r05c0/Experimental-adoracion/blob/main/docs/media-engines.md");
+        Load();
+    }
+
+    /// <summary>Gets the page title.</summary>
+    public string Title { get; }
+
+    /// <summary>Gets the page description.</summary>
+    public string Description { get; }
+
+    /// <summary>Gets the language field label.</summary>
+    public string LanguageLabel { get; }
+
+    /// <summary>Gets the logging switch label.</summary>
+    public string LoggingLabel { get; }
+
+    /// <summary>Gets the crossfade switch label.</summary>
+    public string CrossfadeLabel { get; }
+
+    /// <summary>Gets the engine field label.</summary>
+    public string EngineLabel { get; }
+
+    /// <summary>Gets the save button text.</summary>
+    public string SaveText { get; }
+
+    /// <summary>Gets the cancel button text.</summary>
+    public string CancelText { get; }
+
+    /// <summary>Gets the address of the media-engine document.</summary>
+    public Uri EngineDocumentUri { get; }
+
+    /// <summary>Gets the platform used for the native name and the LibVLC reason.</summary>
+    public EnginePlatform Platform { get; }
+
+    /// <summary>Gets the native engine label for this operating system.</summary>
+    public string NativeLabel { get; }
+
+    /// <summary>Gets whether LibVLC can be chosen.</summary>
+    public bool LibVlcEnabled => _libVlcAvailable;
+
+    /// <summary>Gets the reason LibVLC is disabled, or empty when it is available.</summary>
+    public string LibVlcReason { get; }
+
+    /// <summary>Gets whether the missing-LibVLC note is shown.</summary>
+    public bool ShowLibVlcReason => LibVlcReason.Length > 0;
+
+    /// <summary>Gets the engine document path.</summary>
+    public string EngineDocumentPath => EngineDocument;
+
+    /// <summary>Gets the language codes the operator can pick.</summary>
+    public IReadOnlyList<string> Languages { get; }
+
+    /// <summary>Gets the engine rows. Native is always enabled.</summary>
+    public IReadOnlyList<EngineOption> Engines { get; }
+
+    /// <summary>Gets or sets the language draft.</summary>
+    [ObservableProperty]
+    private string _language = Translations.DefaultLanguage;
+
+    /// <summary>Gets or sets the logging draft.</summary>
+    [ObservableProperty]
+    private bool _logging;
+
+    /// <summary>Gets or sets the crossfade draft. It applies on the next transition.</summary>
+    [ObservableProperty]
+    private bool _crossfade;
+
+    /// <summary>Gets or sets the engine draft. A disabled row is ignored.</summary>
+    [ObservableProperty]
+    private EngineOption? _selectedEngine;
+
+    partial void OnSelectedEngineChanged(EngineOption? value)
+    {
+        if (value is { Enabled: false })
+            SelectedEngine = Engines[0];
+    }
+
+    /// <summary>
+    /// Writes language, logging, crossfade, and the engine. A fallback Native display does not erase a saved LibVLC choice.
+    /// </summary>
+    [RelayCommand]
+    private void Save()
+    {
+        if (!string.IsNullOrWhiteSpace(Language))
+            _settings.SetSetting(SettingKeys.Language, Language);
+
+        _translations?.SetLanguage(Language);
+        _settings.SetSetting(SettingKeys.Logging, Logging ? "true" : "false");
+        _settings.SetSetting(SettingKeys.Crossfade, Crossfade ? "true" : "false");
+
+        var selected = SelectedEngine?.Value ?? EngineChoice.NativeSetting;
+        var saved = _settings.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting);
+        var showingFallback = !_libVlcAvailable
+            && string.Equals(saved, EngineChoice.LibVlcSetting, StringComparison.Ordinal)
+            && string.Equals(selected, EngineChoice.NativeSetting, StringComparison.Ordinal);
+        if (!showingFallback && (_libVlcAvailable || !string.Equals(selected, EngineChoice.LibVlcSetting, StringComparison.Ordinal)))
+            _settings.SetSetting(SettingKeys.MediaEngine, selected);
+    }
+
+    /// <summary>
+    /// Restores the drafts from the store and writes nothing.
+    /// </summary>
+    [RelayCommand]
+    private void Cancel() => Load();
+
+    private void Load()
+    {
+        Language = _settings.GetSetting(SettingKeys.Language, Translations.DefaultLanguage);
+        if (string.IsNullOrWhiteSpace(Language))
+            Language = Translations.DefaultLanguage;
+
+        Logging = string.Equals(_settings.GetSetting(SettingKeys.Logging, "false"), "true", StringComparison.OrdinalIgnoreCase);
+        Crossfade = string.Equals(_settings.GetSetting(SettingKeys.Crossfade, "false"), "true", StringComparison.OrdinalIgnoreCase);
+
+        var saved = _settings.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting);
+        var showNative = !_libVlcAvailable && string.Equals(saved, EngineChoice.LibVlcSetting, StringComparison.Ordinal);
+        var value = showNative ? EngineChoice.NativeSetting : saved;
+        SelectedEngine = Engines.FirstOrDefault(option => string.Equals(option.Value, value, StringComparison.Ordinal))
+            ?? Engines[0];
+    }
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+
+    private static string Reason(EnginePlatform platform) => platform switch
+    {
+        EnginePlatform.Windows => WindowsLibVlcReason,
+        EnginePlatform.Flatpak => FlatpakLibVlcReason,
+        _ => LinuxLibVlcReason
+    };
+}

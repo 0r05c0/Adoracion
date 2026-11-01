@@ -22,14 +22,17 @@ namespace Adoracion.App.ViewModels;
 public partial class SettingsViewModel : ObservableObject
 {
     private readonly Translations? _translations;
+    private readonly GeneralSettingsViewModel? _general;
 
     /// <summary>
     /// Creates the seven pages and selects the first.
     /// </summary>
     /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
-    public SettingsViewModel(Translations? translations = null)
+    /// <param name="general">The language page. Later stories fill the other pages.</param>
+    public SettingsViewModel(Translations? translations = null, GeneralSettingsViewModel? general = null)
     {
         _translations = translations;
+        _general = general;
         Pages = new ObservableCollection<SettingsPage>
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
@@ -66,7 +69,15 @@ public partial class SettingsViewModel : ObservableObject
     {
         CurrentPage = value is null
             ? null
-            : new PlaceholderPageViewModel(value.Title, Text("Label_ComingSoon", "Coming soon"));
+            : PageContent(value);
+    }
+
+    private object PageContent(SettingsPage page)
+    {
+        if (page.Id == "language" && _general is not null)
+            return _general;
+
+        return new PlaceholderPageViewModel(page.Title, Text("Label_ComingSoon", "Coming soon"));
     }
 
     private SettingsPage Page(string id, string titleKey, string fallback, string iconKey) =>

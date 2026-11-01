@@ -58,6 +58,11 @@ public sealed class Translations
     public string Language => _language;
 
     /// <summary>
+    /// Gets the language codes in the catalog.
+    /// </summary>
+    public IReadOnlyCollection<string> Languages => _catalog.Keys.ToArray();
+
+    /// <summary>
     /// Returns the translation for <paramref name="key"/>, or <paramref name="fallback"/> when it is missing.
     /// </summary>
     /// <param name="key">The translation key.</param>

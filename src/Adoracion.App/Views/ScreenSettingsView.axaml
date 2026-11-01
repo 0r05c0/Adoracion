@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.ScreenSettingsView"
+             x:DataType="vm:ScreenSettingsViewModel">
+    <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+        <TextBlock Classes="title" Text="{Binding Title}"/>
+        <TextBlock Classes="subtitle" Text="{Binding Description}"/>
+        <ComboBox ItemsSource="{Binding Screens}" SelectedItem="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanChoose}" MinWidth="280">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScreenOption">
+                    <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+    </StackPanel>
+</UserControl>

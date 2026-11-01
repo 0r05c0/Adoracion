@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.AppearanceSettingsView"
+             x:DataType="vm:AppearanceSettingsViewModel">
+    <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+        <TextBlock Classes="title" Text="{Binding Title}"/>
+        <TextBlock Classes="subtitle" Text="{Binding Description}"/>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button x:Name="LightCard" Classes="mode" IsEnabled="{Binding LightEnabled}" Command="{Binding ChooseLightCommand}">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <PathIcon Data="{DynamicResource LightModeIcon}"/>
+                    <TextBlock Text="{Binding LightText}"/>
+                </StackPanel>
+            </Button>
+            <Button x:Name="DarkCard" Classes="mode" IsEnabled="{Binding DarkEnabled}" Command="{Binding ChooseDarkCommand}">
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <PathIcon Data="{DynamicResource DarkModeIcon}"/>
+                    <TextBlock Text="{Binding DarkText}"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Data="{DynamicResource PaletteIcon}"/>
+            <TextBlock Text="{Binding CustomThemeLabel}" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}" MinWidth="280">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ThemeOption">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Label}"/>
+                        <TextBlock Classes="muted" Text="{Binding Author}" IsVisible="{Binding ShowAuthor}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="pill" Content="{Binding OpenFolderText}" Command="{Binding OpenFolderCommand}"/>
+            <Button Classes="icon" Command="{Binding RefreshCommand}">
+                <PathIcon Data="{DynamicResource UpdateIcon}"/>
+            </Button>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

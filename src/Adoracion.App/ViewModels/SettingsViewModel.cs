@@ -25,6 +25,8 @@ public partial class SettingsViewModel : ObservableObject
     private readonly GeneralSettingsViewModel? _general;
     private readonly FoldersSettingsViewModel? _folders;
     private readonly TextWallpaperViewModel? _text;
+    private readonly ScreenSettingsViewModel? _screen;
+    private readonly AppearanceSettingsViewModel? _appearance;
 
     /// <summary>
     /// Creates the seven pages and selects the first.
@@ -33,16 +35,22 @@ public partial class SettingsViewModel : ObservableObject
     /// <param name="general">The language page. Later stories fill the other pages.</param>
     /// <param name="folders">The media-folders page.</param>
     /// <param name="text">The text and wallpaper page.</param>
+    /// <param name="screen">The audience-screen page.</param>
+    /// <param name="appearance">The theme page.</param>
     public SettingsViewModel(
         Translations? translations = null,
         GeneralSettingsViewModel? general = null,
         FoldersSettingsViewModel? folders = null,
-        TextWallpaperViewModel? text = null)
+        TextWallpaperViewModel? text = null,
+        ScreenSettingsViewModel? screen = null,
+        AppearanceSettingsViewModel? appearance = null)
     {
         _translations = translations;
         _general = general;
         _folders = folders;
         _text = text;
+        _screen = screen;
+        _appearance = appearance;
         Pages = new ObservableCollection<SettingsPage>
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
@@ -90,6 +98,10 @@ public partial class SettingsViewModel : ObservableObject
             return _general;
         if (page.Id == "text" && _text is not null)
             return _text;
+        if (page.Id == "screen" && _screen is not null)
+            return _screen;
+        if (page.Id == "appearance" && _appearance is not null)
+            return _appearance;
 
         return new PlaceholderPageViewModel(page.Title, Text("Label_ComingSoon", "Coming soon"));
     }

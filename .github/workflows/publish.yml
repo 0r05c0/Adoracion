@@ -26,13 +26,15 @@ jobs:
           test -f artifacts/installer/LICENSE
           test -f artifacts/installer/THIRD-PARTY-NOTICES.md
           test ! -e artifacts/linux-x64/libvlc
-          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'LICENSE'
-          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'THIRD-PARTY-NOTICES.md'
-          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'libvlc/'
-          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'libvlc/COPYING.LIB'
-          tar -tzf artifacts/Adoracion-linux-x64.tar.gz | grep -q 'LICENSE'
-          tar -tzf artifacts/Adoracion-linux-x64.tar.gz | grep -q 'THIRD-PARTY-NOTICES.md'
-          if tar -tzf artifacts/Adoracion-linux-x64.tar.gz | grep -q 'libvlc/'; then
+          unzip -l artifacts/Adoracion-win-x64.zip > artifacts/win-x64.list
+          grep -q 'LICENSE' artifacts/win-x64.list
+          grep -q 'THIRD-PARTY-NOTICES.md' artifacts/win-x64.list
+          grep -q 'libvlc/' artifacts/win-x64.list
+          grep -q 'libvlc/COPYING.LIB' artifacts/win-x64.list
+          tar -tzf artifacts/Adoracion-linux-x64.tar.gz > artifacts/linux-x64.list
+          grep -q 'LICENSE' artifacts/linux-x64.list
+          grep -q 'THIRD-PARTY-NOTICES.md' artifacts/linux-x64.list
+          if grep -q 'libvlc/' artifacts/linux-x64.list; then
             echo "The linux tarball must not contain libvlc/."
             exit 1
           fi

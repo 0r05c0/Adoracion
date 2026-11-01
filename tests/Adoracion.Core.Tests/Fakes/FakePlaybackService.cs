@@ -95,7 +95,9 @@ public sealed class FakePlaybackService : IPlaybackService
         ObjectDisposedException.ThrowIf(_disposed, this);
         _calls.Add("stop");
         IsPlaying = false;
+        _levels = [];
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        VisualizerChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -144,6 +146,25 @@ public sealed class FakePlaybackService : IPlaybackService
     /// Gets or sets the playback position in milliseconds. Setting this does not record a seek.
     /// </summary>
     public long Time { get; set; }
+
+    private double[] _levels = [];
+
+    /// <summary>Gets the visualizer bars. Stop clears them.</summary>
+    public IReadOnlyList<double> VisualizerLevels => _levels;
+
+    /// <summary>Occurs when the bars change.</summary>
+    public event EventHandler? VisualizerChanged;
+
+    /// <summary>
+    /// Stores bar levels without opening an audio device.
+    /// </summary>
+    /// <param name="levels">Levels from 0 to 1.</param>
+    public void SetVisualizerLevels(IReadOnlyList<double> levels)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _levels = levels?.ToArray() ?? [];
+        VisualizerChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Stops recording further calls.

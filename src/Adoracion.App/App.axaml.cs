@@ -149,7 +149,8 @@ namespace Adoracion.App
                             settings,
                             provider.GetRequiredService<IDialogService>(),
                             hymns,
-                            translations));
+                            translations),
+                        new TextWallpaperViewModel(settings, translations));
                 });
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();

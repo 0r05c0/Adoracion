@@ -1,0 +1,43 @@
+<!--
+  This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+  Copyright (C) 2026 Matias Orosco
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  See the LICENSE file distributed with this project for full terms.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Adoracion.App.Controls;assembly=Adoracion.App">
+    <Styles.Resources>
+        <x:String x:Key="ThemeName">Compact Vertical</x:String>
+        <x:String x:Key="ThemeAuthor">Adoracion Team</x:String>
+        <x:String x:Key="ThemeMode">Dark</x:String>
+        <Color x:Key="Palette_Primary">#22c55e</Color>
+        <ControlTheme x:Key="TransportBarTheme" TargetType="controls:TransportBar">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel Spacing="8" HorizontalAlignment="Center">
+                        <Button Name="PART_PlayPause" Height="40" MinWidth="40" Command="{Binding TogglePlayPauseCommand}" Content="Play"/>
+                        <Button Name="PART_Stop" Height="40" MinWidth="40" Command="{Binding StopCommand}" Content="Stop"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+        <ControlTheme x:Key="OperatorLayoutTheme" TargetType="controls:OperatorLayout">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="*,*">
+                        <ContentPresenter Name="PART_PlaylistSlot" Grid.Column="0" Content="{TemplateBinding PlaylistContent}"/>
+                        <ContentPresenter Name="PART_LibrarySlot" Grid.Column="1" Content="{TemplateBinding LibraryContent}"/>
+                        <ContentPresenter Name="PART_TitleBarSlot" Content="{TemplateBinding TitleBarContent}"/>
+                        <ContentPresenter Name="PART_TransportSlot" Content="{TemplateBinding TransportContent}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </Styles.Resources>
+</Styles>

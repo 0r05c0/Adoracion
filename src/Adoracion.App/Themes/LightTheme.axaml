@@ -1,0 +1,50 @@
+<!--
+  This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+  Copyright (C) 2026 Matias Orosco
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  See the LICENSE file distributed with this project for full terms.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Styles.Resources>
+        <!-- ############################################################################### -->
+        <!-- #                             1. THEME METADATA                               # -->
+        <!-- ############################################################################### -->
+        <!-- Change the name, author, and mode. Keep each value on one line. -->
+        <x:String x:Key="ThemeName">Standard Light</x:String>
+        <x:String x:Key="ThemeAuthor">Adoracion Team</x:String>
+        <x:String x:Key="ThemeMode">Light</x:String>
+
+        <!-- ############################################################################### -->
+        <!-- #                          2. GLOBAL COLOR PALETTE                            # -->
+        <!-- ############################################################################### -->
+        <!-- Change these colors to recolor the whole app. -->
+        <Color x:Key="Palette_Primary">#0df2cc</Color>
+        <Color x:Key="Palette_OnPrimary">#111521</Color>
+        <Color x:Key="Palette_Background">#f6f6f8</Color>
+        <Color x:Key="Palette_Surface">#ffffff</Color>
+        <Color x:Key="Palette_Hover">#f1f5f9</Color>
+        <Color x:Key="Palette_Border">#e2e8f0</Color>
+        <Color x:Key="Palette_TextStrong">#111521</Color>
+        <Color x:Key="Palette_TextSoft">#64748b</Color>
+        <Color x:Key="Palette_TextFaint">#94a3b8</Color>
+        <Color x:Key="Palette_Danger">#ef4444</Color>
+        <Color x:Key="Palette_MissingBackground">#FFFFEBEB</Color>
+        <Color x:Key="Palette_MissingForeground">#D32F2F</Color>
+
+        <!-- ############################################################################### -->
+        <!-- #                          3. SEMANTIC COLOR MAPPING                          # -->
+        <!-- ############################################################################### -->
+        <!-- Only brushes that do not follow the palette live here. The rest come from DarkTheme. -->
+        <LinearGradientBrush x:Key="DisplayInfoBackground" StartPoint="50%,0%" EndPoint="50%,100%">
+            <GradientStop Offset="0" Color="#000000"/>
+            <GradientStop Offset="1" Color="#026957"/>
+        </LinearGradientBrush>
+    </Styles.Resources>
+</Styles>

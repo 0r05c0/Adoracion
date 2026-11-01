@@ -26,6 +26,15 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 - .NET 10, Avalonia 12, CommunityToolkit.Mvvm, xUnit.
 - Official Avalonia and Flatpak notes live in the stories file.
 
+## Themes
+
+- The app is skinnable like old Winamp: themes change colors, sizes, shapes, icons, and layout. The contract is "Themes and skins" in the stories file.
+- Built-in files: `src/Adoracion.App/Themes/DarkTheme.axaml` (complete base, six sections: metadata, palette, semantic colors, sizes and shapes, general controls, layout templates), `LightTheme.axaml` (metadata and palette only), and `Icons.axaml` (the 36 WPF icon keys as `StreamGeometry`).
+- Load order: `FluentTheme`, `Icons.axaml`, `DarkTheme.axaml`, then one override layer (`LightTheme.axaml` or a user theme). Missing keys fall back to the base.
+- Layout is skinnable through lookless controls (`SplashCard`, `OperatorLayout`, `TitleBar`, `TransportBar`, `PlaylistToolbar`, `SettingsShell`) with a `ControlTheme` keyed `<Control>Theme`.
+- User themes: `<app data>/Adoracion/Themes/<folder>/*.axaml`, found by the `ThemeName`, `ThemeAuthor`, and `ThemeMode` text, loaded with `AvaloniaRuntimeXamlLoader`. Settings keys `ThemeName` and `ThemeMode`.
+- Reference screenshots of the WPF look are in `docs/reference/`.
+
 ## Baseline
 
 Already in the repo, and not a finished story:
@@ -40,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 27: themes. The saved theme name and mode are applied when the app starts.
+Story 27a: splash screen. It also creates `Themes/`, `Icons.axaml`, and sections 1 to 4 of `DarkTheme.axaml`. Then 27b (player layout) and 27c (settings layout). The reference screenshots are in `docs/reference/`.
+
+Story 27 (themes and user skins) waits until 27a, 27b, and 27c land. Then the saved theme name and mode are applied when the app starts, and user themes load from app data.
 
 ## Landed
 

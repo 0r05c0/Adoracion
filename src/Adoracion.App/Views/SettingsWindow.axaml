@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+        xmlns:controls="clr-namespace:Adoracion.App.Controls"
+        x:Class="Adoracion.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="{Binding WindowTitle}"
+        Width="1000"
+        Height="640"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}">
+    <controls:SettingsShell Theme="{DynamicResource SettingsShellTheme}"/>
+</Window>

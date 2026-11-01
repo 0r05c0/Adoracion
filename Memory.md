@@ -49,13 +49,13 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 27c: settings layout. A settings shell with seven placeholder pages, opened from the title bar. Then story 27 (themes and user skins). The reference screenshots are in `docs/reference/`.
+Story 27: themes and user skins. Light theme, theme catalog, and applying the saved theme at startup, including a user skin that moves the transport.
+
+Story 27c landed: `SettingsShell` with seven placeholder pages, `ContrastIcon`, and one settings window opened from the title bar. A second click focuses the open window.
 
 Story 27b landed: the operator window is an `OperatorLayout` with a custom title bar, library, playlist toolbar, and transport. Control styles for those parts live in `DarkTheme.axaml`. Mute restores the volume. Previous and next play the moved row.
 
 Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus the splash styles and `SplashCardTheme`, and a splash window that is not shown at startup. A palette override recolors the `Primary` brush.
-
-Story 27 (themes and user skins) waits until 27c lands. Then the saved theme name and mode are applied when the app starts, and user themes load from app data.
 
 ## Landed
 

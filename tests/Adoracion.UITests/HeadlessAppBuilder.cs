@@ -15,6 +15,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml.Styling;
+using Adoracion.App.Converters;
 using Avalonia.Themes.Fluent;
 
 [assembly: AvaloniaTestApplication(typeof(Adoracion.UITests.HeadlessAppBuilder))]
@@ -31,6 +32,7 @@ public class HeadlessApp : Application
     /// </summary>
     public override void Initialize()
     {
+        Resources["IconKeyConverter"] = new IconKeyConverter();
         Styles.Add(new FluentTheme());
         var baseUri = new Uri("avares://Adoracion.App/");
         Resources.MergedDictionaries.Add(new ResourceInclude(baseUri)

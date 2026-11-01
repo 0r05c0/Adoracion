@@ -6,7 +6,11 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RuntimeIdentifiers>win-x64;linux-x64;osx-x64</RuntimeIdentifiers>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <VlcWindowsX64ExcludeFiles>plugins\lua\**;plugins\gui\**;plugins\visualization\**;plugins\misc\**</VlcWindowsX64ExcludeFiles>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <VlcWindowsX64Enabled>true</VlcWindowsX64Enabled>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,6 +28,10 @@
 
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+    <VlcWindowsX64ExcludeFiles Include="plugins/lua/%2A%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins/gui/%2A%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins/visualization/%2A%2A" />
+    <VlcWindowsX64ExcludeFiles Include="plugins/misc/%2A%2A" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,4 +46,5 @@
     <AvaloniaXaml Remove="Themes\**" />
     <AvaloniaResource Include="Themes\**" />
   </ItemGroup>
+
 </Project>

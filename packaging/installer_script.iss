@@ -1,0 +1,55 @@
+; Inno Setup script for the Windows Adoracion package.
+
+#define AppName "Adoracion"
+#define AppPublisher "Matias Orosco"
+#define AppURL "https://github.com/0r05c0/experimental-adoracion"
+#define AppExeName "Adoracion.App.exe"
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+#ifndef SourcePath
+  #define SourcePath "..\artifacts\installer"
+#endif
+
+[Setup]
+AppId={{A4C1E2B7-6F0D-4C8A-9B21-3E5D7A1C4F90}}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher={#AppPublisher}
+AppPublisherURL={#AppURL}
+AppSupportURL={#AppURL}
+AppUpdatesURL={#AppURL}
+DefaultDirName={localappdata}\{#AppName}
+DisableProgramGroupPage=yes
+LicenseFile=..\LICENSE
+OutputBaseFilename=Adoracion-Setup-win-x64
+PrivilegesRequired=lowest
+Compression=lzma
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Components]
+Name: "libvlc"; Description: "LibVLC engine"; Flags: unchecked
+
+[Files]
+Source: "{#SourcePath}\*"; DestDir: "{app}"; Excludes: "libvlc\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourcePath}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourcePath}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourcePath}\libvlc\*"; DestDir: "{app}\libvlc"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: libvlc
+
+[Icons]
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

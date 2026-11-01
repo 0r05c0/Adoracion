@@ -35,7 +35,7 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 
 ## LGPL-2.1-or-later
 
-Users may replace the LibVLCSharp assemblies. LibVLC is optional and is copied to `libvlc/` only for a `win-x64` build.
+Users may replace the LibVLCSharp assemblies. LibVLC is optional and is copied to `libvlc/` only for a `win-x64` build. The portable Windows zip places the LGPL text at `libvlc/COPYING.LIB`.
 
 - LibVLCSharp 3.9.7.1 — https://code.videolan.org/videolan/LibVLCSharp
 - VideoLAN.LibVLC.Windows 3.0.21 — https://www.nuget.org/packages/VideoLAN.LibVLC.Windows

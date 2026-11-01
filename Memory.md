@@ -49,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 32: splash and startup. Show the splash, then the operator window, and select the engine, drive, and file-reveal adapters for this operating system. Then story 34, the audience visualizer. Story 33 is the update check and is not next.
+Story 34: the audience visualizer. Levels come from the playback port. Stopped playback resets them. Story 33, the update check, stays unstarted.
+
+Story 32 landed: the splash shows and closes before the operator window opens. Windows selects Media Foundation, the Windows drive list, and Explorer. Linux selects GStreamer, the Linux drive list, and xdg-open. LibVLC is used only when it is saved and detection finds it.
 
 Story 31 landed: the screen page stores the audience display, and one screen disables the dropdown. The appearance page applies a theme at once and saves it only when that succeeds. Opening the themes folder creates it and reveals it.
 
@@ -103,3 +105,4 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 29: media folders. The hymns folder is a fixed row. Up to three extra folders are stored, and a fourth is refused with a dialog. A deleted folder is left out of the next scan.
 - Story 30: text and wallpaper. The page edits audience text, position, size, colors, shadow, and the background path. Save writes those keys. A color that is not hex is refused.
 - Story 31: display and theme. The screen page stores the audience display. One screen disables the dropdown, and a missing id falls back. The appearance page lists the themes for the current mode, applies a choice at once, and saves it only when that succeeds. Opening the themes folder creates it and reveals it.
+- Story 32: splash and startup. The splash closes before the operator window opens. The container resolves playback and settings. Windows uses Media Foundation, its drive list, and Explorer. Linux uses GStreamer, its drive list, and xdg-open. A saved LibVLC choice is kept only when detection finds it.

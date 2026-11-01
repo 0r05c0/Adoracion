@@ -1,0 +1,59 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using Adoracion.Core.Media;
+
+namespace Adoracion.App;
+
+/// <summary>
+/// Names the adapters for this operating system. The app registers these names at startup.
+/// </summary>
+public static class StartupSelection
+{
+    /// <summary>Gets the Windows native engine.</summary>
+    public const string MediaFoundation = "MediaFoundation";
+
+    /// <summary>Gets the Linux native engine.</summary>
+    public const string GStreamer = "GStreamer";
+
+    /// <summary>Gets the optional LibVLC engine.</summary>
+    public const string LibVlc = "LibVLC";
+
+    /// <summary>Gets the Windows drive and file-reveal adapters.</summary>
+    public const string Windows = "Windows";
+
+    /// <summary>Gets the Linux drive and file-reveal adapters.</summary>
+    public const string Linux = "Linux";
+
+    /// <summary>
+    /// Returns the engine for <paramref name="active"/>. Native is Media Foundation on Windows and GStreamer elsewhere.
+    /// </summary>
+    /// <param name="active">The choice from the saved setting and LibVLC detection.</param>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <returns>The engine name.</returns>
+    public static string Engine(MediaEngineKind active, bool windows) =>
+        active == MediaEngineKind.LibVlc ? LibVlc : windows ? MediaFoundation : GStreamer;
+
+    /// <summary>
+    /// Returns the drive adapter for this operating system.
+    /// </summary>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <returns>Windows or Linux.</returns>
+    public static string Drives(bool windows) => windows ? Windows : Linux;
+
+    /// <summary>
+    /// Returns the file-reveal adapter for this operating system.
+    /// </summary>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <returns>Windows or Linux.</returns>
+    public static string Reveal(bool windows) => windows ? Windows : Linux;
+}

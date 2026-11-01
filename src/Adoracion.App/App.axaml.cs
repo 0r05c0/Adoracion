@@ -13,6 +13,8 @@ using Adoracion.Core.Library;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Displays;
+using Adoracion.Core.Drives;
+using Adoracion.Infrastructure.Drives;
 using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Localization;
@@ -42,7 +44,13 @@ namespace Adoracion.App
             services.AddAdoracionInfrastructure(); // registers logging and playback service
             services.AddSingleton<IFilePickerService, FilePickerService>();
             services.AddSingleton<IDialogService, AvaloniaDialogService>();
-            services.AddSingleton<IFileReveal, DesktopFileReveal>();
+            var windows = OperatingSystem.IsWindows();
+            services.AddSingleton<IFileReveal>(_ => StartupSelection.Reveal(windows) == StartupSelection.Windows
+                ? (IFileReveal)new WindowsFileReveal()
+                : new LinuxFileReveal());
+            services.AddSingleton<IDriveSource>(_ => StartupSelection.Drives(windows) == StartupSelection.Windows
+                ? (IDriveSource)new WindowsDriveSource()
+                : new LinuxDriveSource());
             services.AddSingleton(_ => new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()));
             services.AddTransient(provider =>
             {
@@ -74,6 +82,10 @@ namespace Adoracion.App
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 ApplySavedTheme(provider);
+
+                var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
+                var splash = new SplashWindow { DataContext = splashModel };
+                splash.Show();
 
                 // Resolve the main window and inject dependencies
                 var mainWindow = new Views.MainWindow
@@ -121,6 +133,9 @@ namespace Adoracion.App
 
                 // Wire up closing logic
                 mainWindow.Closed += (s, e) => mediaWindow.Close();
+
+                splashModel.SetStatus("Splash_Visualizer");
+                splash.Close();
 
                 // Open MediaWindow alongside the main window
                 mediaWindow.Show();

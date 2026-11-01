@@ -12,6 +12,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Adoracion.App.Controls"
+        xmlns:views="clr-namespace:Adoracion.App.Views"
         xmlns:vm="clr-namespace:Adoracion.App.ViewModels">
 
     <Styles.Resources>
@@ -519,14 +520,17 @@
                     </Border>
                     <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource AppBackground}" Padding="28,24">
                         <ContentControl Content="{Binding CurrentPage}">
-                            <ContentControl.ContentTemplate>
-                                <DataTemplate x:DataType="vm:PlaceholderPageViewModel">
+                            <ContentControl.DataTemplates>
+                                <DataTemplate DataType="vm:PlaceholderPageViewModel" x:DataType="vm:PlaceholderPageViewModel">
                                     <StackPanel Spacing="8">
                                         <TextBlock Classes="title" Text="{Binding Title}"/>
                                         <TextBlock Classes="subtitle" Text="{Binding Description}"/>
                                     </StackPanel>
                                 </DataTemplate>
-                            </ContentControl.ContentTemplate>
+                                <DataTemplate DataType="vm:GeneralSettingsViewModel">
+                                    <views:GeneralSettingsView/>
+                                </DataTemplate>
+                            </ContentControl.DataTemplates>
                         </ContentControl>
                     </Border>
                 </Grid>

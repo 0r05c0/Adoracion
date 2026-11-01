@@ -15,6 +15,9 @@ using Adoracion.Core.Playlists;
 using Adoracion.Core.Displays;
 using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
+using Adoracion.Core.Localization;
+using Adoracion.Core.Themes;
+using Adoracion.Infrastructure.Settings;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -54,18 +57,25 @@ namespace Adoracion.App
                     provider.GetRequiredService<HymnLibraryScanner>(),
                     music,
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
-                    Array.Empty<string>());
+                    Array.Empty<string>(),
+                    provider.GetRequiredService<Translations>());
             });
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();
+            services.AddSingleton<IThemeApplier>(provider => new AvaloniaThemeApplier(
+                provider.GetRequiredService<ILoggingService>(),
+                provider.GetRequiredService<IDialogService>(),
+                provider.GetRequiredService<Translations>()));
 
             var provider = services.BuildServiceProvider();
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                ApplySavedTheme(provider);
+
                 // Resolve the main window and inject dependencies
                 var mainWindow = new Views.MainWindow
                 {
@@ -78,11 +88,11 @@ namespace Adoracion.App
                 {
                     playlist = provider.GetRequiredService<PlaylistViewModel>();
                     mainWindow.Playlist.DataContext = playlist;
-                    mainWindow.AttachPlaylistFiles(new PlaylistFileViewModel(
-                        provider.GetRequiredService<PlaylistSession>(),
-                        provider.GetRequiredService<IPlaylistStore>(),
-                        provider.GetRequiredService<IDialogService>(),
-                        playlist.Refresh));
+                    mainWindow.WirePlaylist(playlist);
+                    if (playlist.Files is not null)
+                        mainWindow.AttachPlaylistFiles(playlist.Files);
+                    if (mainWindow.Library?.DataContext is LibraryViewModel library)
+                        library.Enqueue = playlist.Add;
                 }
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
@@ -121,11 +131,26 @@ namespace Adoracion.App
 
                 mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
 
+                mainWindow.UseSettings(() => new SettingsViewModel(provider.GetRequiredService<Translations>()));
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        private static void ApplySavedTheme(System.IServiceProvider provider)
+        {
+            var root = Path.Combine(AppDataLocation.GetDirectory(), "Themes");
+            Directory.CreateDirectory(root);
+            var settings = provider.GetRequiredService<ISettingsStore>();
+            var choice = ThemeSelection.Resolve(
+                settings.GetSetting(SettingKeys.ThemeName, "default"),
+                settings.GetSetting(SettingKeys.ThemeMode, "Dark"),
+                new ThemeCatalog(provider.GetRequiredService<ILoggingService>()).Discover(new[] { root }));
+            var applier = provider.GetRequiredService<IThemeApplier>();
+            if (!applier.Apply(choice).Applied)
+                applier.Apply(new ThemeChoice(ThemeMode.Dark, null));
         }
 
         private static void PlaceOperator(MainWindow window, System.IServiceProvider provider)

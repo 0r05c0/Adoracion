@@ -1,0 +1,182 @@
+# Themes
+
+Adoracion can wear a theme the way old Winamp could wear a skin. A theme changes colors, sizes, corner radius, icons, and where buttons and panels sit. You do not need to be a developer to make one. You copy a file, change the lines you care about, and delete the rest.
+
+Install a theme only from a source you trust. A theme is a XAML file. The app loads it from your own themes folder and can create the controls that file names. The app never downloads a theme for you.
+
+## Where themes live
+
+User themes sit next to the app's settings database, in a `Themes` folder:
+
+- Windows: `%LOCALAPPDATA%\Adoracion\Themes`
+- Linux: `~/.local/share/Adoracion/Themes`
+- Flatpak: the sandbox's local application data, usually `~/.var/app/<app id>/data/Adoracion/Themes`
+
+Each theme is its own folder. Put one `.axaml` file in that folder for each mode the theme supports (Dark, Light, or both). The app creates the `Themes` folder the first time it starts. Story 31 adds an **Open themes folder** button on the settings page. That button creates the folder if it is missing and opens it in the file manager.
+
+The built-in files live in the repository, not in that folder:
+
+- `src/Adoracion.App/Themes/DarkTheme.axaml` is the complete base. It is always loaded.
+- `src/Adoracion.App/Themes/LightTheme.axaml` replaces the palette for light mode.
+- `src/Adoracion.App/Themes/Icons.axaml` holds the default icon shapes.
+- `docs/themes/examples/CompactVertical/CompactVertical.axaml` is a sample skin. It is not installed for you.
+
+The app loads Fluent, then the icons, then `DarkTheme.axaml`, then one override. Anything the override leaves out stays as it is in the base.
+
+## How to start
+
+1. Copy `DarkTheme.axaml` into a new folder under your themes folder. Name the file however you like, as long as it ends in `.axaml`.
+2. Change the three metadata lines. Keep each value on one line, in this form: `<x:String x:Key="ThemeName">My Theme</x:String>`.
+   - `ThemeName` is the name you will pick in settings.
+   - `ThemeAuthor` is your name. If you delete it, the app shows Unknown.
+   - `ThemeMode` is `Dark` or `Light`.
+3. Delete every section you do not want to change. A missing key falls back to the dark base.
+4. Restart is not required after story 27. Choosing the theme applies it. Until the picker lands in story 31, a test or a saved setting named `ThemeName` and `ThemeMode` selects it.
+
+Changing a color in section 2 recolors the app. The brushes in section 3 follow those colors, so you do not copy section 3 unless you want a brush that does not follow the palette. The audience gradient `DisplayInfoBackground` is one of those.
+
+Avalonia 12 does not allow a `ControlTheme` as a direct child of the root `<Styles>`. Put layout templates in `<Styles.Resources>`, as the sample skin does.
+
+## Section 2 — palette
+
+These are the colors. Change one to recolor everything that uses it.
+
+| Key | What it changes |
+| --- | --- |
+| `Palette_Primary` | Buttons, the current row, selected settings, the word Adoracion |
+| `Palette_OnPrimary` | Text and icons that sit on a primary button |
+| `Palette_Background` | The window background |
+| `Palette_Surface` | Panels and rows |
+| `Palette_Hover` | The color under the pointer |
+| `Palette_Border` | Outlines |
+| `Palette_TextStrong` | Main text |
+| `Palette_TextSoft` | Secondary text |
+| `Palette_TextFaint` | Captions and empty-state text |
+| `Palette_Danger` | Delete and close |
+| `Palette_MissingBackground` | A playlist row whose file is missing |
+| `Palette_MissingForeground` | The text on that missing row |
+
+## Section 3 — names used by the windows
+
+Views use these names, not the palette names. Each brush follows the palette, except the gradient.
+
+| Key | Follows | Where it shows |
+| --- | --- | --- |
+| `AppBackground` | `Palette_Background` | Operator window, settings page |
+| `PanelBackground` | `Palette_Surface` | Cards, menus, the settings sidebar |
+| `ItemBackground` | `Palette_Surface` | List rows |
+| `HoverBackground` | `Palette_Hover` | Pointer over a row or button |
+| `Primary` | `Palette_Primary` | Primary buttons and accents |
+| `OnPrimary` | `Palette_OnPrimary` | Content on a primary button |
+| `TextPrimary` | `Palette_TextStrong` | Titles and row names |
+| `TextSecondary` | `Palette_TextSoft` | Subtitles |
+| `TextMuted` | `Palette_TextFaint` | Status and empty text |
+| `BorderColor` | `Palette_Border` | Outlines |
+| `Danger` | `Palette_Danger` | Destructive buttons |
+| `MissingBackground` | `Palette_MissingBackground` | Missing playlist rows |
+| `MissingForeground` | `Palette_MissingForeground` | Text on those rows |
+| `DisplayInfoBackground` | a gradient, not the palette | Audience display info. Dark runs `#02003A` to `#00000e`. Light runs `#000000` to `#026957`. |
+| `PrimaryColor` | the primary color, for animation | Motion that needs a color rather than a brush |
+| `OnPrimaryColor` | the on-primary color | The same, for content on primary |
+| `TextSecondaryColor` | the soft text color | The same, for secondary text |
+
+## Section 4 — sizes and shapes
+
+| Key | What it changes |
+| --- | --- |
+| `Size_PlayerControl` | Previous, stop, and next |
+| `Size_LargeButton` | Play and pause |
+| `Size_MiniButton` | Small icon buttons, including the title bar |
+| `Size_PillButton_Height` | Pill buttons and the crossfade and shuffle switches |
+| `Size_PlayIcon` | The icon inside play and pause |
+| `Size_Icon` | Every other icon |
+| `Size_TitleBar_Height` | The operator title bar |
+| `Size_Sidebar_Width` | The settings sidebar |
+| `Radius_Small` | Rows and menu items |
+| `Radius_Control` | Text boxes, combo boxes, and tabs |
+| `Radius_Card` | Cards, the splash, and panels |
+| `Radius_Pill` | Pill buttons |
+| `Spacing_Panel` | Padding inside a panel |
+| `FontSize_Title` | Page and splash titles |
+| `FontSize_Body` | Ordinary text |
+| `FontSize_Caption` | Captions and column headers |
+
+## Section 5 — control classes
+
+A window asks for a look by adding a class, for example `Classes="pill"`. You can restyle the class in your theme. Hover, pressed, disabled, checked, and selected states use the same class with `:pointerover`, `:pressed`, `:disabled`, `:checked`, or `:selected`.
+
+| Class or control | Where it appears |
+| --- | --- |
+| `Button.round-large` | Play and pause |
+| `Button.player-control` | Previous, stop, and next |
+| `Button.pill` and `ToggleButton.pill` | Clear, crossfade, shuffle, and other pills |
+| `Button.icon` | Icon buttons such as settings, open, and save |
+| `Button.icon.danger` | Close and delete |
+| `Slider.flat` | The seek bar and the volume slider |
+| `TextBox.search` | Library search |
+| `ComboBox` and `ComboBoxItem` | The display picker |
+| `TabItem` | Tab headers |
+| `ScrollBar` | Every list |
+| `ContextMenu` and `MenuItem` | Row menus |
+| `ToggleSwitch` | Settings switches |
+| `ListBoxItem.playlist` | A playlist row. Add `current` on the row that is playing |
+| `ListBoxItem.sidebar` | A library row |
+| `ListBoxItem.preview` | A short row in a dialog |
+| `ListBoxItem.settings-nav` | A settings page in the sidebar |
+| `Border.column-header` and `TextBlock.column-header` | Playlist column titles |
+| `Border.card` | The splash card and settings cards |
+| `Border.panel` | The library and playlist panels |
+| `Border.playlist-row.missing` | A playlist row whose file is missing |
+| `TextBlock.title` | Page and splash titles |
+| `TextBlock.subtitle` | The line under a page title |
+| `TextBlock.muted` | Status lines and empty states |
+| `HyperlinkButton` | Links in settings |
+| `PathIcon` | Every icon |
+
+## Skinnable controls
+
+These controls have no layout of their own. The theme's `ControlTheme` decides where the parts sit. The theme key is the control name plus `Theme`, and the window binds it with `Theme="{DynamicResource TransportBarTheme}"`. A part name starts with `PART_`. You may leave a part out. The control ignores a missing part.
+
+Bindings use the names below. Renaming one breaks skins that already use it.
+
+| Control | Theme key | Parts | Names a skin can bind |
+| --- | --- | --- | --- |
+| `SplashCard` | `SplashCardTheme` | `PART_Logo`, `PART_Title`, `PART_Status`, `PART_Progress` | `StatusText`, `IsBusy` |
+| `OperatorLayout` | `OperatorLayoutTheme` | `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, `PART_TransportSlot` | `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent` |
+| `TitleBar` | `TitleBarTheme` | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, `OpenSettingsCommand`, `Screens` |
+| `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `Volume`, `IsMuted`, `ToggleMuteCommand`. Previous and next are `PreviousCommand` and `NextCommand` on the control. |
+| `PlaylistToolbar` | `PlaylistToolbarTheme` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | `TitleText`, `OpenPlaylistCommand`, `SavePlaylistCommand`, `OpenTip`, `SaveTip`, `IsCrossfadeOn`, `CrossfadeText`, `CrossfadeTip`, `IsShuffleOn`, `ShuffleText`, `ShuffleTip`, `ClearCommand`, `ClearText`, `ClearTip` |
+| `SettingsShell` | `SettingsShellTheme` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage`, `SettingsCaption`. A page has `Title` and `IconKey`. The placeholder page has `Title` and `Description`. |
+
+This sample stacks play above stop. The same idea moves any other part: put the named parts in the order and place you want.
+
+```xml
+<ControlTheme x:Key="TransportBarTheme" TargetType="controls:TransportBar">
+  <Setter Property="Template">
+    <ControlTemplate>
+      <StackPanel>
+        <Button Name="PART_PlayPause" Command="{Binding TogglePlayPauseCommand}"/>
+        <Button Name="PART_Stop" Command="{Binding StopCommand}"/>
+      </StackPanel>
+    </ControlTemplate>
+  </Setter>
+</ControlTheme>
+```
+
+`docs/themes/examples/CompactVertical/CompactVertical.axaml` does that, puts the playlist on the left, and turns the primary color green.
+
+The control types need this namespace on the root when the file is loaded from your themes folder:
+
+`xmlns:controls="clr-namespace:Adoracion.App.Controls;assembly=Adoracion.App"`
+
+## Icons
+
+`Icons.axaml` holds one `StreamGeometry` per icon. A theme replaces an icon by defining the same key again.
+
+```xml
+<StreamGeometry x:Key="PlayArrowIcon">M8,5 L19,12 L8,19 Z</StreamGeometry>
+```
+
+The keys are `AppIcon`, `DesktopWindowsIcon`, `ExpandMoreIcon`, `MonitorIcon`, `LayoutIcon`, `SettingsIcon`, `MinimizeIcon`, `MaximizeIcon`, `CloseIcon`, `SkipPreviousIcon`, `PlayArrowIcon`, `StopIcon`, `SkipNextIcon`, `VolumeDownIcon`, `VolumeUpIcon`, `VolumeMuteIcon`, `PauseIcon`, `FolderIcon`, `LanguageIcon`, `PaletteIcon`, `InfoIcon`, `DeleteIcon`, `AddIcon`, `LightModeIcon`, `DarkModeIcon`, `SearchIcon`, `SaveIcon`, `UpdateIcon`, `FolderOpenIcon`, `MusicNoteIcon`, `StarFilledIcon`, `StarOutlineIcon`, `USBIcon`, `ImageIcon`, `QuestionMarkIcon`, `ClapperboardIcon`, and `ContrastIcon`.
+
+Windows draw them with `<PathIcon Data="{DynamicResource PlayArrowIcon}"/>`.

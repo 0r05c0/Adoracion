@@ -49,11 +49,15 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 27b: player layout. It fills the remaining control styles and rebuilds the operator window from skinnable controls. Then 27c (settings layout). The reference screenshots are in `docs/reference/`.
+Story 28: settings general. Language, logging, crossfade, and the media engine on the settings page from story 27c. Story 31 is the theme picker. It is not part of story 27.
+
+Story 27 landed: light and dark apply at startup, user themes are found by their metadata, and a skin can move the transport. A theme that fails to load shows an error and leaves the dark base in place. The author guide is `docs/themes.md`.
+
+Story 27c landed: `SettingsShell` with seven placeholder pages, `ContrastIcon`, and one settings window opened from the title bar. A second click focuses the open window.
+
+Story 27b landed: the operator window is an `OperatorLayout` with a custom title bar, library, playlist toolbar, and transport. Control styles for those parts live in `DarkTheme.axaml`. Mute restores the volume. Previous and next play the moved row.
 
 Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus the splash styles and `SplashCardTheme`, and a splash window that is not shown at startup. A palette override recolors the `Primary` brush.
-
-Story 27 (themes and user skins) waits until 27a, 27b, and 27c land. Then the saved theme name and mode are applied when the app starts, and user themes load from app data.
 
 ## Landed
 
@@ -83,3 +87,7 @@ Story 27 (themes and user skins) waits until 27a, 27b, and 27c land. Then the sa
 - Story 24: audience output. An image path shows the image state. A video path shows the video state. A missing image returns to idle. A fade starts and then completes on the next image. Stopping video returns to idle. The view model does not reference an engine.
 - Story 25: projector placement. One screen is shared. Two screens put the audience on the saved id, or on the non-primary screen when that id is missing. A display change re-runs selection. The operator window targets the other screen. Maximize fills the work area.
 - Story 26: audience overlay. Appearance keys fall back when a number is invalid. The idle background shows only when it is enabled and the file exists. Empty text uses the fallback verse. Mouse move shows the controls, and the scheduler hides them. Play/pause and the space key reach the transport.
+- Story 27a: dark theme, the 36 icons, and a splash card that is not shown at startup.
+- Story 27b: the operator window is built from skinnable title bar, library, playlist, and transport controls.
+- Story 27c: the settings window lists seven placeholder pages and opens once from the title bar.
+- Story 27: light theme, user-theme discovery, and applying the saved theme at startup. A broken theme shows an error and stays on the dark base.

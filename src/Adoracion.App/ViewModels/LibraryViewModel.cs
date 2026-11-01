@@ -22,6 +22,7 @@ using Adoracion.App.Services;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
+using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 
 namespace Adoracion.App.ViewModels;
@@ -51,6 +52,7 @@ public partial class LibraryViewModel : ObservableObject
     private readonly string? _legacyFolder;
     private readonly IReadOnlyList<string> _configuredFolders;
     private readonly LibraryTab _favoritesTab;
+    private readonly Translations? _translations;
 
     /// <summary>
     /// Creates the library and loads the hymns folder.
@@ -63,6 +65,7 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="musicRoot">The user's Music directory. Tests pass a temporary root.</param>
     /// <param name="legacyFolder">The legacy Hymns folder, or null.</param>
     /// <param name="configuredFolders">Folders the add-tab button can open.</param>
+    /// <param name="translations">Tab and search text. Tests omit it.</param>
     public LibraryViewModel(
         IPlaybackService playback,
         IFavoriteStore favorites,
@@ -71,7 +74,8 @@ public partial class LibraryViewModel : ObservableObject
         HymnLibraryScanner scanner,
         string musicRoot,
         string? legacyFolder,
-        IReadOnlyList<string> configuredFolders)
+        IReadOnlyList<string> configuredFolders,
+        Translations? translations = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _favorites = favorites ?? throw new ArgumentNullException(nameof(favorites));
@@ -82,13 +86,69 @@ public partial class LibraryViewModel : ObservableObject
         _musicRoot = musicRoot;
         _legacyFolder = legacyFolder;
         _configuredFolders = configuredFolders ?? Array.Empty<string>();
+        _translations = translations;
 
         var hymnsPath = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
         var hymns = MarkFavorites(_scanner.Scan(new[] { hymnsPath }));
-        Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, hymns, canClose: false));
-        _favoritesTab = new LibraryTab(FavoritesTitle, folder: null, hymns.Where(file => file.IsFavorite), canClose: false);
+        Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, hymns, canClose: false)
+        {
+            DisplayTitle = translations?.GetString("Tab_Hymns", "Hymns") ?? "Hymns"
+        });
+        _favoritesTab = new LibraryTab(FavoritesTitle, folder: null, hymns.Where(file => file.IsFavorite), canClose: false)
+        {
+            DisplayTitle = translations?.GetString("Tab_Favorites", "Favorites") ?? "Favorites"
+        };
         Tabs.Add(_favoritesTab);
+        Tabs.Add(new LibraryTab("USB", folder: null, Array.Empty<MediaFile>(), canClose: false)
+        {
+            DisplayTitle = translations?.GetString("Tab_USB", "USB") ?? "USB"
+        });
         SelectedTab = Tabs[0];
+        SearchPlaceholder = translations?.GetString("Placeholder_SearchLibrary", "Search library...") ?? "Search library...";
+        EmptyLibraryText = translations?.GetString("Label_LibraryEmpty", "No media files found in this folder.") ?? "No media files found in this folder.";
+        EmptyFavoritesText = translations?.GetString("Label_FavoritesEmpty", "Your favorites list is empty.") ?? "Your favorites list is empty.";
+    }
+
+    /// <summary>Gets the search box placeholder.</summary>
+    public string SearchPlaceholder { get; }
+
+    /// <summary>Gets the empty text for a folder tab.</summary>
+    public string EmptyLibraryText { get; }
+
+    /// <summary>Gets the empty text for the favorites tab.</summary>
+    public string EmptyFavoritesText { get; }
+
+    /// <summary>Gets whether the visible list has no rows.</summary>
+    public bool IsEmpty => Visible.Count == 0;
+
+    /// <summary>Gets the empty text for the selected tab.</summary>
+    public string VisibleEmptyText =>
+        ReferenceEquals(SelectedTab, _favoritesTab) ? EmptyFavoritesText : EmptyLibraryText;
+
+    /// <summary>Gets the add-to-playlist tooltip.</summary>
+    public string AddToPlaylistTip =>
+        _translations?.GetString("Tooltip_AddToPlaylist", "Add to Playlist") ?? "Add to Playlist";
+
+    /// <summary>
+    /// Receives a library row for the playlist. The operator window sets this.
+    /// </summary>
+    public Action<MediaFile>? Enqueue { get; set; }
+
+    /// <summary>
+    /// Clears the search box.
+    /// </summary>
+    [RelayCommand]
+    private void ClearSearch() => Search = string.Empty;
+
+    /// <summary>
+    /// Sends the row to the playlist.
+    /// </summary>
+    /// <param name="file">The library row.</param>
+    [RelayCommand]
+    private void AddToPlaylist(MediaFile? file)
+    {
+        if (file is not null)
+            Enqueue?.Invoke(file);
     }
 
     /// <summary>
@@ -230,7 +290,11 @@ public partial class LibraryViewModel : ObservableObject
 
     partial void OnSearchChanged(string value) => RefreshVisible();
 
-    partial void OnSelectedTabChanged(LibraryTab? value) => RefreshVisible();
+    partial void OnSelectedTabChanged(LibraryTab? value)
+    {
+        RefreshVisible();
+        OnPropertyChanged(nameof(VisibleEmptyText));
+    }
 
     private List<MediaFile> MarkFavorites(IReadOnlyList<MediaFile> files)
     {
@@ -268,7 +332,10 @@ public partial class LibraryViewModel : ObservableObject
     {
         Visible.Clear();
         if (SelectedTab is null)
+        {
+            OnPropertyChanged(nameof(IsEmpty));
             return;
+        }
 
         foreach (var file in SelectedTab.Files)
         {
@@ -278,6 +345,8 @@ public partial class LibraryViewModel : ObservableObject
                 Visible.Add(file);
             }
         }
+
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     private bool IsOpen(string folder) =>

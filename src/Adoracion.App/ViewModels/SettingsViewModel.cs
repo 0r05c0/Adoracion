@@ -1,0 +1,76 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Adoracion.Core.Localization;
+
+namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// The settings sidebar and the page it shows. Pages stay placeholders until later stories.
+/// </summary>
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly Translations? _translations;
+
+    /// <summary>
+    /// Creates the seven pages and selects the first.
+    /// </summary>
+    /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
+    public SettingsViewModel(Translations? translations = null)
+    {
+        _translations = translations;
+        Pages = new ObservableCollection<SettingsPage>
+        {
+            Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
+            Page("language", "Nav_Language", "Language", "LanguageIcon"),
+            Page("screen", "Nav_ScreenSelection", "Screen Selection", "MonitorIcon"),
+            Page("appearance", "Nav_Appearance", "Appearance", "ContrastIcon"),
+            Page("text", "Nav_TextWallpaper", "Text & Wallpaper", "PaletteIcon"),
+            Page("updates", "Nav_Updates", "Updates", "UpdateIcon"),
+            Page("about", "Nav_About", "About", "InfoIcon")
+        };
+        SettingsCaption = Text("Label_Settings_Title", "SETTINGS");
+        WindowTitle = Text("Title_Settings", "Settings");
+        SelectedPage = Pages[0];
+    }
+
+    /// <summary>Gets the sidebar pages in display order.</summary>
+    public ObservableCollection<SettingsPage> Pages { get; }
+
+    /// <summary>Gets the small caption above the page list.</summary>
+    public string SettingsCaption { get; }
+
+    /// <summary>Gets the window title.</summary>
+    public string WindowTitle { get; }
+
+    /// <summary>Gets or sets the selected sidebar page.</summary>
+    [ObservableProperty]
+    private SettingsPage? _selectedPage;
+
+    /// <summary>Gets the view model shown in the content area.</summary>
+    [ObservableProperty]
+    private object? _currentPage;
+
+    partial void OnSelectedPageChanged(SettingsPage? value)
+    {
+        CurrentPage = value is null
+            ? null
+            : new PlaceholderPageViewModel(value.Title, Text("Label_ComingSoon", "Coming soon"));
+    }
+
+    private SettingsPage Page(string id, string titleKey, string fallback, string iconKey) =>
+        new(id, titleKey, iconKey, Text(titleKey, fallback));
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+}

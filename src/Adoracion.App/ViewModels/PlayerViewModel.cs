@@ -72,6 +72,48 @@ namespace Adoracion.App.ViewModels
         public bool IsPlaying => _playbackService.IsPlaying;
 
         private int _volume = 80;
+        private int _volumeBeforeMute = 80;
+
+        /// <summary>
+        /// Gets or sets whether playback is silenced. Unmute restores the volume from before the mute.
+        /// </summary>
+        [ObservableProperty]
+        private bool _isMuted;
+
+        /// <summary>
+        /// Gets whether the volume icon should be the quieter speaker. Mute uses its own icon.
+        /// </summary>
+        public bool IsQuiet => !IsMuted && Volume < 50;
+
+        /// <summary>
+        /// Gets whether the volume icon should be the louder speaker.
+        /// </summary>
+        public bool IsLoud => !IsMuted && Volume >= 50;
+
+        /// <summary>
+        /// Silences playback, or restores the volume from before the mute.
+        /// </summary>
+        [RelayCommand]
+        private void ToggleMute()
+        {
+            if (IsMuted)
+            {
+                IsMuted = false;
+                Volume = _volumeBeforeMute == 0 ? 80 : _volumeBeforeMute;
+            }
+            else
+            {
+                _volumeBeforeMute = Volume == 0 ? 80 : Volume;
+                IsMuted = true;
+                Volume = 0;
+            }
+        }
+
+        partial void OnIsMutedChanged(bool value)
+        {
+            OnPropertyChanged(nameof(IsQuiet));
+            OnPropertyChanged(nameof(IsLoud));
+        }
 
         /// <summary>
         /// Gets or sets the volume, clamped to the range the playback port accepts.
@@ -83,7 +125,11 @@ namespace Adoracion.App.ViewModels
             {
                 var clamped = Math.Clamp(value, MinimumVolume, MaximumVolume);
                 if (SetProperty(ref _volume, clamped))
+                {
                     _playbackService.SetVolume(clamped);
+                    OnPropertyChanged(nameof(IsQuiet));
+                    OnPropertyChanged(nameof(IsLoud));
+                }
             }
         }
 

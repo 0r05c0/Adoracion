@@ -12,6 +12,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Views;
 
@@ -26,6 +27,18 @@ public partial class PlaylistView : UserControl
     public PlaylistView()
     {
         InitializeComponent();
+        if (PlaylistItems is not null)
+            PlaylistItems.ContainerPrepared += OnRowPrepared;
+    }
+
+    private static void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is not ListBoxItem item || sender is not ListBox list)
+            return;
+
+        var row = e.Index >= 0 && e.Index < list.ItemCount ? list.Items[e.Index] : null;
+        item.Classes.Set("playlist", true);
+        item.Classes.Set("current", row is PlaylistItem current && current.IsCurrent);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

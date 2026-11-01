@@ -13,8 +13,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
 using Adoracion.Core.Interfaces;
@@ -37,13 +39,13 @@ public class OperatorShellTests
         var window = new MainWindow { DataContext = viewModel };
         window.Show();
 
-        Assert.NotNull(window.FindControl<Control>("LibraryRegion"));
-        Assert.NotNull(window.FindControl<Control>("PlaylistRegion"));
-        Assert.NotNull(window.FindControl<Control>("TransportRegion"));
+        var names = window.GetVisualDescendants().OfType<Control>().Select(control => control.Name).ToArray();
+        Assert.Contains("PART_LibrarySlot", names);
+        Assert.Contains("PART_PlaylistSlot", names);
+        Assert.Contains("PART_TransportSlot", names);
         Assert.NotNull(window.Preview);
 
-        var play = window.FindControl<Button>("PlayButton");
-        Assert.NotNull(play);
+        var play = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PART_PlayPause");
         Assert.Same(viewModel.TogglePlayPauseCommand, play.Command);
         window.Close();
     }

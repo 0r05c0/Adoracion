@@ -47,6 +47,11 @@ public sealed class PlaylistSession
         _nowPlayingIndex >= 0 && _nowPlayingIndex < _items.Count ? _items[_nowPlayingIndex] : null;
 
     /// <summary>
+    /// Gets or sets whether the next track is chosen at random.
+    /// </summary>
+    public bool ShuffleEnabled { get; set; }
+
+    /// <summary>
     /// Inserts <paramref name="file"/> at <paramref name="index"/>, or at the end when the index is past the list.
     /// </summary>
     /// <param name="file">The file to add.</param>

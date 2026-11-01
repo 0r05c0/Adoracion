@@ -530,6 +530,9 @@
                                 <DataTemplate DataType="vm:GeneralSettingsViewModel">
                                     <views:GeneralSettingsView/>
                                 </DataTemplate>
+                                <DataTemplate DataType="vm:FoldersSettingsViewModel">
+                                    <views:FoldersSettingsView/>
+                                </DataTemplate>
                             </ContentControl.DataTemplates>
                         </ContentControl>
                     </Border>

@@ -1,0 +1,186 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Adoracion.App.Services;
+using Adoracion.App.ViewModels;
+using Adoracion.Core.Library;
+using Adoracion.Core.Media;
+using Adoracion.Core.Settings;
+using Adoracion.Core.Tests.Fakes;
+
+namespace Adoracion.Core.Tests;
+
+/// <summary>
+/// The folders page keeps the hymns row and caps extra folders at three.
+/// </summary>
+public class FoldersSettingsViewModelTests
+{
+    /// <summary>
+    /// Removing the hymns row leaves it in place and writes nothing.
+    /// </summary>
+    [Fact]
+    public void Delete_of_the_default_row_does_nothing()
+    {
+        using var library = TempFolders.Create();
+        var page = library.Page;
+
+        page.RemoveCommand.Execute(page.Folders[0]);
+
+        Assert.Single(page.Folders);
+        Assert.False(page.Folders[0].CanDelete);
+        Assert.Equal(library.Hymns, page.Folders[0].Path);
+        Assert.Empty(MediaFolderList.Read(library.Store));
+        Assert.Empty(library.Dialogs.Alerts);
+    }
+
+    /// <summary>
+    /// A removed extra folder leaves the store and the next scan.
+    /// </summary>
+    [Fact]
+    public async Task Delete_of_a_user_folder_removes_it_from_the_next_scan()
+    {
+        using var library = TempFolders.Create();
+        var page = library.Page;
+        await page.AddCommand.ExecuteAsync(library.Extra);
+
+        var scanner = new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true));
+        Assert.Contains(scanner.Scan(page.ScanRoots), file => file.Name == "choir.mp3");
+
+        page.RemoveCommand.Execute(page.Folders.Single(row => row.CanDelete));
+
+        Assert.Single(page.Folders);
+        Assert.Empty(MediaFolderList.Read(library.Store));
+        var next = scanner.Scan(page.ScanRoots);
+        Assert.Contains(next, file => file.Name == "hymn.mp3");
+        Assert.DoesNotContain(next, file => file.Name == "choir.mp3");
+    }
+
+    /// <summary>
+    /// Extra folders are accepted until three exist. The fourth shows a dialog. The hymns row is not counted.
+    /// </summary>
+    [Fact]
+    public async Task Add_is_accepted_until_three_user_folders_and_then_refused()
+    {
+        using var library = TempFolders.Create();
+        var page = library.Page;
+        var folders = new[]
+        {
+            library.Extra,
+            Path.Combine(library.Root, "two"),
+            Path.Combine(library.Root, "three"),
+            Path.Combine(library.Root, "four")
+        };
+
+        await page.AddCommand.ExecuteAsync(folders[0]);
+        await page.AddCommand.ExecuteAsync(folders[1]);
+        await page.AddCommand.ExecuteAsync(folders[2]);
+
+        Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
+        Assert.Equal(4, page.Folders.Count);
+        Assert.Empty(library.Dialogs.Alerts);
+        Assert.Equal(folders.Take(3), MediaFolderList.Read(library.Store));
+
+        await page.AddCommand.ExecuteAsync(folders[3]);
+
+        Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
+        Assert.Equal(new[] { FoldersSettingsViewModel.MaxFoldersMessage }, library.Dialogs.Alerts);
+        Assert.DoesNotContain(folders[3], MediaFolderList.Read(library.Store));
+    }
+
+    /// <summary>
+    /// A legacy hymns folder that wins story 7 is the row the operator sees, and it still cannot be removed.
+    /// </summary>
+    [Fact]
+    public void Legacy_hymns_folder_is_the_fixed_row()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "adoracion-legacy-" + Guid.NewGuid().ToString("N"));
+        var music = Path.Combine(root, "Music");
+        var legacy = Path.Combine(root, "Hymns");
+        Directory.CreateDirectory(legacy);
+        File.WriteAllBytes(Path.Combine(legacy, "old.mp3"), []);
+        try
+        {
+            var resolved = new HymnLibraryLocation().Resolve(music, legacy, _ => true);
+            var page = new FoldersSettingsViewModel(new FakeSettingsStore(), new RecordingDialogs(), resolved);
+
+            Assert.Equal(legacy, page.Folders[0].Path);
+            Assert.False(page.Folders[0].CanDelete);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private sealed class TempFolders : IDisposable
+    {
+        private TempFolders(string root, string hymns, string extra, FakeSettingsStore store, RecordingDialogs dialogs)
+        {
+            Root = root;
+            Hymns = hymns;
+            Extra = extra;
+            Store = store;
+            Dialogs = dialogs;
+            Page = new FoldersSettingsViewModel(store, dialogs, hymns);
+        }
+
+        public string Root { get; }
+
+        public string Hymns { get; }
+
+        public string Extra { get; }
+
+        public FakeSettingsStore Store { get; }
+
+        public RecordingDialogs Dialogs { get; }
+
+        public FoldersSettingsViewModel Page { get; }
+
+        public static TempFolders Create()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "adoracion-folders-" + Guid.NewGuid().ToString("N"));
+            var hymns = Path.Combine(root, "Adoracion");
+            var extra = Path.Combine(root, "Choir");
+            Directory.CreateDirectory(hymns);
+            Directory.CreateDirectory(extra);
+            File.WriteAllBytes(Path.Combine(hymns, "hymn.mp3"), []);
+            File.WriteAllBytes(Path.Combine(extra, "choir.mp3"), []);
+            return new TempFolders(root, hymns, extra, new FakeSettingsStore(), new RecordingDialogs());
+        }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Root))
+                Directory.Delete(Root, recursive: true);
+        }
+    }
+
+    private sealed class RecordingDialogs : IDialogService
+    {
+        public List<string> Alerts { get; } = [];
+
+        public Task<DialogOutcome> ConfirmAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+
+        public Task<DialogOutcome> AlertAsync(string message, string title)
+        {
+            Alerts.Add(message);
+            return Task.FromResult(DialogOutcome.Accept);
+        }
+
+        public Task<DialogOutcome> ShowErrorAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+    }
+}

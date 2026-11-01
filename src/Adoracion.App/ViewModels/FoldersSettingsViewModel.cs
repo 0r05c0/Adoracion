@@ -1,0 +1,182 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Adoracion.App.Services;
+using Adoracion.Core.Library;
+using Adoracion.Core.Localization;
+using Adoracion.Core.Settings;
+
+namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// One folder row. The hymns folder cannot be deleted.
+/// </summary>
+public sealed class MediaFolderRow
+{
+    /// <summary>
+    /// Creates a row.
+    /// </summary>
+    /// <param name="path">The full folder path.</param>
+    /// <param name="canDelete">False for the hymns folder.</param>
+    public MediaFolderRow(string path, bool canDelete)
+    {
+        Path = path;
+        CanDelete = canDelete;
+    }
+
+    /// <summary>Gets the full folder path.</summary>
+    public string Path { get; }
+
+    /// <summary>Gets whether the row can be removed.</summary>
+    public bool CanDelete { get; }
+}
+
+/// <summary>
+/// The hymns folder plus up to three extra media folders.
+/// </summary>
+public partial class FoldersSettingsViewModel : ObservableObject
+{
+    /// <summary>Gets the most extra folders an operator can add. The hymns row is not counted.</summary>
+    public const int MaxUserFolders = 3;
+
+    /// <summary>Gets the English notice shown when a fourth extra folder is refused.</summary>
+    public const string MaxFoldersMessage = "You can add a maximum of 3 media folders.";
+
+    private readonly ISettingsStore _settings;
+    private readonly IDialogService _dialogs;
+    private readonly Translations? _translations;
+    private readonly MediaPathComparer _paths;
+    private readonly string _maxMessage;
+
+    /// <summary>
+    /// Creates the page and loads the saved extra folders.
+    /// </summary>
+    /// <param name="settings">Persists the extra folders.</param>
+    /// <param name="dialogs">Refuses a fourth extra folder.</param>
+    /// <param name="hymnsFolder">The hymns folder from story 7. This row cannot be deleted.</param>
+    /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
+    public FoldersSettingsViewModel(
+        ISettingsStore settings,
+        IDialogService dialogs,
+        string hymnsFolder,
+        Translations? translations = null)
+    {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
+        if (string.IsNullOrWhiteSpace(hymnsFolder))
+            throw new ArgumentException("The hymns folder is required.", nameof(hymnsFolder));
+
+        _translations = translations;
+        _paths = MediaPathComparer.ForCurrentSystem();
+        Title = Text("Section_MediaFolders_Title", "Media Folders");
+        Description = Text("Section_MediaFolders_Description", "Manage where Adoracion looks for your content.");
+        AddText = Text("Button_AddFolder", "Add Folder");
+        RemoveText = Text("Button_RemoveFolder", "Remove");
+        _maxMessage = Text("Tooltip_MaxFoldersReached", MaxFoldersMessage);
+        Folders = new ObservableCollection<MediaFolderRow> { new(hymnsFolder, canDelete: false) };
+        foreach (var path in MediaFolderList.Read(_settings))
+        {
+            if (UserCount >= MaxUserFolders || Contains(path))
+                continue;
+
+            Folders.Add(new MediaFolderRow(path, canDelete: true));
+        }
+    }
+
+    /// <summary>Gets the page title.</summary>
+    public string Title { get; }
+
+    /// <summary>Gets the page description.</summary>
+    public string Description { get; }
+
+    /// <summary>Gets the add-button text.</summary>
+    public string AddText { get; }
+
+    /// <summary>Gets the remove-button text.</summary>
+    public string RemoveText { get; }
+
+    /// <summary>Gets the notice shown when the extra-folder cap is reached.</summary>
+    public string MaxFoldersTip => CanAdd ? string.Empty : _maxMessage;
+
+    /// <summary>Gets whether another extra folder can be added.</summary>
+    public bool CanAdd => UserCount < MaxUserFolders;
+
+    /// <summary>Gets the hymns folder and the extra folders, in scan order.</summary>
+    public IReadOnlyList<string> ScanRoots => Folders.Select(row => row.Path).ToArray();
+
+    /// <summary>Gets the folder rows. The first row is the hymns folder.</summary>
+    public ObservableCollection<MediaFolderRow> Folders { get; }
+
+    /// <summary>Gets or sets the path typed into the add box.</summary>
+    [ObservableProperty]
+    private string _draftPath = string.Empty;
+
+    /// <summary>
+    /// Adds an extra folder. A fourth extra folder is refused with a dialog.
+    /// </summary>
+    /// <param name="path">The folder to add. The draft box is used when this is empty.</param>
+    [RelayCommand]
+    private async Task Add(string? path)
+    {
+        if (!CanAdd)
+        {
+            await _dialogs.AlertAsync(_maxMessage, Title);
+            OnPropertyChanged(nameof(MaxFoldersTip));
+            return;
+        }
+
+        var folder = string.IsNullOrWhiteSpace(path) ? DraftPath : path;
+        if (string.IsNullOrWhiteSpace(folder))
+            return;
+
+        folder = folder.Trim();
+        if (Contains(folder))
+            return;
+
+        Folders.Add(new MediaFolderRow(folder, canDelete: true));
+        DraftPath = string.Empty;
+        Persist();
+        OnPropertyChanged(nameof(CanAdd));
+        OnPropertyChanged(nameof(MaxFoldersTip));
+    }
+
+    /// <summary>
+    /// Removes an extra folder. The hymns row stays.
+    /// </summary>
+    /// <param name="row">The row to remove.</param>
+    [RelayCommand]
+    private void Remove(MediaFolderRow? row)
+    {
+        if (row is null || !row.CanDelete || !Folders.Remove(row))
+            return;
+
+        Persist();
+        OnPropertyChanged(nameof(CanAdd));
+        OnPropertyChanged(nameof(MaxFoldersTip));
+    }
+
+    private int UserCount => Folders.Count(row => row.CanDelete);
+
+    private bool Contains(string path) => Folders.Any(row => _paths.Equals(row.Path, path));
+
+    private void Persist() =>
+        MediaFolderList.Write(_settings, Folders.Where(row => row.CanDelete).Select(row => row.Path).ToArray());
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+}

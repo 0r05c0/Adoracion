@@ -5,6 +5,7 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 ## MIT
 
 - Avalonia 12.0.4 — https://github.com/AvaloniaUI/Avalonia
+- Avalonia.Markup.Xaml.Loader 12.0.4 — https://github.com/AvaloniaUI/Avalonia
 - Avalonia.Desktop 12.0.4 — https://github.com/AvaloniaUI/Avalonia
 - Avalonia.Fonts.Inter 12.0.4 — https://github.com/AvaloniaUI/Avalonia
 - Avalonia.Headless 12.0.4 — https://github.com/AvaloniaUI/Avalonia

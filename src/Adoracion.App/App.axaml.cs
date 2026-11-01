@@ -15,6 +15,7 @@ using Adoracion.Core.Playlists;
 using Adoracion.Core.Displays;
 using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
+using Adoracion.Core.Localization;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -54,7 +55,8 @@ namespace Adoracion.App
                     provider.GetRequiredService<HymnLibraryScanner>(),
                     music,
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
-                    Array.Empty<string>());
+                    Array.Empty<string>(),
+                    provider.GetRequiredService<Translations>());
             });
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();
@@ -78,11 +80,11 @@ namespace Adoracion.App
                 {
                     playlist = provider.GetRequiredService<PlaylistViewModel>();
                     mainWindow.Playlist.DataContext = playlist;
-                    mainWindow.AttachPlaylistFiles(new PlaylistFileViewModel(
-                        provider.GetRequiredService<PlaylistSession>(),
-                        provider.GetRequiredService<IPlaylistStore>(),
-                        provider.GetRequiredService<IDialogService>(),
-                        playlist.Refresh));
+                    mainWindow.WirePlaylist(playlist);
+                    if (playlist.Files is not null)
+                        mainWindow.AttachPlaylistFiles(playlist.Files);
+                    if (mainWindow.Library?.DataContext is LibraryViewModel library)
+                        library.Enqueue = playlist.Add;
                 }
 
                 var playback = provider.GetRequiredService<IPlaybackService>();

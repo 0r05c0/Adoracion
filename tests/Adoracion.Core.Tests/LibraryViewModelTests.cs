@@ -85,6 +85,22 @@ public class LibraryViewModelTests
     }
 
     /// <summary>
+    /// The add button sends the row to the playlist.
+    /// </summary>
+    [Fact]
+    public void Add_to_playlist_sends_the_row()
+    {
+        using var library = TempLibrary.Create();
+        var file = library.ViewModel.Visible[0];
+        object? sent = null;
+        library.ViewModel.Enqueue = row => sent = row;
+
+        library.ViewModel.AddToPlaylistCommand.Execute(file);
+
+        Assert.Same(file, sent);
+    }
+
+    /// <summary>
     /// Add opens one configured folder. A second add does nothing. Close removes it. Hymns stays.
     /// </summary>
     [Fact]

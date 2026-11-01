@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
 
 namespace Adoracion.App.ViewModels;
@@ -52,4 +53,23 @@ public sealed class PlaylistItem
     /// Gets a value indicating whether this row is the one playing.
     /// </summary>
     public bool IsCurrent => Entry.File.IsNowPlaying;
+
+    /// <summary>
+    /// Gets the formatted length from the duration probe.
+    /// </summary>
+    public string DurationText => Entry.File.Duration ?? string.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the file is missing.
+    /// </summary>
+    public bool IsMissing => Entry.File.IsMissing;
+
+    /// <summary>Gets whether the row is audio.</summary>
+    public bool IsAudio => Entry.File.Type == MediaType.Audio;
+
+    /// <summary>Gets whether the row is video.</summary>
+    public bool IsVideo => Entry.File.Type == MediaType.Video;
+
+    /// <summary>Gets whether the row is an image.</summary>
+    public bool IsImage => Entry.File.Type == MediaType.Image;
 }

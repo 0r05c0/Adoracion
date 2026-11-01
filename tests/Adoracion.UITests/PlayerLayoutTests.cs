@@ -1,0 +1,202 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Adoracion.App.Controls;
+using Adoracion.App.Services;
+using Adoracion.App.ViewModels;
+using Adoracion.App.Views;
+using Adoracion.Core.Interfaces;
+using Adoracion.Core.Media;
+using Adoracion.Core.Playlists;
+
+namespace Adoracion.UITests;
+
+/// <summary>
+/// The player layout comes from the theme, and views do not carry their own colors.
+/// </summary>
+public class PlayerLayoutTests
+{
+    /// <summary>
+    /// Views have no hex colors, inline geometry, local styles, or static theme resources.
+    /// </summary>
+    [AvaloniaFact]
+    public void Views_follow_the_theme_rules()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src", "Adoracion.App", "Views")))
+            root = root.Parent;
+
+        Assert.NotNull(root);
+        var patterns = new[]
+        {
+            new Regex("#[0-9A-Fa-f]{3,8}", RegexOptions.CultureInvariant),
+            new Regex("Data=\"[Mm]", RegexOptions.CultureInvariant),
+            new Regex("<Style", RegexOptions.CultureInvariant),
+            new Regex("\\.Styles>", RegexOptions.CultureInvariant),
+            new Regex("StaticResource (?!\\w+Converter)", RegexOptions.CultureInvariant)
+        };
+        foreach (var file in Directory.GetFiles(Path.Combine(root.FullName, "src", "Adoracion.App", "Views"), "*.axaml"))
+        {
+            var lines = File.ReadAllLines(file);
+            for (var index = 0; index < lines.Length; index++)
+            {
+                foreach (var pattern in patterns)
+                    Assert.False(pattern.IsMatch(lines[index]), $"{Path.GetFileName(file)}:{index + 1} {lines[index].Trim()}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The operator window exposes every named part, and play is bound.
+    /// </summary>
+    [AvaloniaFact]
+    public void Operator_parts_exist()
+    {
+        var window = new MainWindow();
+        window.Show();
+        var names = window.GetVisualDescendants().OfType<Control>().Select(control => control.Name).ToHashSet();
+        foreach (var part in new[]
+                 {
+                     "PART_TitleBarSlot", "PART_LibrarySlot", "PART_PlaylistSlot", "PART_TransportSlot",
+                     "PART_DragArea", "PART_Logo", "PART_DisplayPicker", "PART_Settings", "PART_Minimize",
+                     "PART_Maximize", "PART_Close", "PART_Seek", "PART_Preview", "PART_Previous",
+                     "PART_PlayPause", "PART_Stop", "PART_Next", "PART_Volume", "PART_Mute",
+                     "PART_Title", "PART_Open", "PART_Save", "PART_Crossfade", "PART_Shuffle", "PART_Clear"
+                 })
+        {
+            Assert.Contains(part, names);
+        }
+
+        window.Close();
+    }
+
+    /// <summary>
+    /// The empty state shows only when the playlist has no rows.
+    /// </summary>
+    [AvaloniaFact]
+    public void Empty_playlist_shows_the_empty_state()
+    {
+        var session = new PlaylistSession();
+        var viewModel = new PlaylistViewModel(session, new IdlePlayback(), new IdleDialog());
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 320 };
+        window.Show();
+
+        var empty = view.FindControl<Control>("PlaylistEmpty");
+        Assert.NotNull(empty);
+        Assert.True(empty.IsVisible);
+
+        session.Insert(new MediaFile { Name = "Holy", FilePath = "holy.mp3" });
+        viewModel.Refresh();
+        Assert.False(empty.IsVisible);
+        window.Close();
+    }
+
+    /// <summary>
+    /// Replacing TransportBarTheme moves the stop button in front of play.
+    /// </summary>
+    [AvaloniaFact]
+    public void Theme_decides_transport_button_order()
+    {
+        var template = new FuncControlTemplate<TransportBar>((_, scope) =>
+        {
+            var stop = new Button { Name = "PART_Stop", Width = 40, Height = 24 };
+            var play = new Button { Name = "PART_PlayPause", Width = 40, Height = 24 };
+            scope.Register("PART_Stop", stop);
+            scope.Register("PART_PlayPause", play);
+            return new StackPanel
+            {
+                Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Children = { stop, play }
+            };
+        });
+        var theme = new ControlTheme(typeof(TransportBar));
+        theme.Setters.Add(new Setter(TemplatedControl.TemplateProperty, template));
+        var overlay = new Styles();
+        overlay.Resources["TransportBarTheme"] = theme;
+        Application.Current!.Styles.Add(overlay);
+        try
+        {
+            Assert.True(Application.Current.TryGetResource("TransportBarTheme", null, out var resource));
+            var bar = new TransportBar { Theme = (ControlTheme)resource!, Width = 200, Height = 40 };
+            var window = new Window { Content = bar, Width = 240, Height = 80 };
+            window.Show();
+            var stop = bar.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PART_Stop");
+            var play = bar.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PART_PlayPause");
+            Assert.True(stop.Bounds.X < play.Bounds.X);
+            window.Close();
+        }
+        finally
+        {
+            Application.Current.Styles.Remove(overlay);
+        }
+    }
+
+    private sealed class IdlePlayback : IPlaybackService
+    {
+        public bool IsPlaying => false;
+
+        public event EventHandler? PlaybackStateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public Task PlayAsync(string filePath, CancellationToken token = default) => Task.CompletedTask;
+
+        public void TogglePlayPause()
+        {
+        }
+
+        public void Stop()
+        {
+        }
+
+        public void SetVolume(int volume)
+        {
+        }
+
+        public long GetTime() => 0;
+
+        public void SetTime(long time)
+        {
+        }
+
+        public long GetDuration() => 0;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class IdleDialog : IDialogService
+    {
+        public Task<DialogOutcome> ConfirmAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+
+        public Task<DialogOutcome> AlertAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+
+        public Task<DialogOutcome> ShowErrorAsync(string message, string title) => Task.FromResult(DialogOutcome.Accept);
+    }
+}

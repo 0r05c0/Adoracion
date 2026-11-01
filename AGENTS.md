@@ -22,6 +22,15 @@ CUPID is the design rule: one job, constructor injection, and domain names. No n
 
 Shared services are singletons. View models are transient. Only `App.axaml.cs` resolves the container.
 
+## Themes
+
+The app is skinnable: a theme can change colors, sizes, shapes, icons, and the position of buttons and panels. The full contract is "Themes and skins" in [docs/avalonia-migration-stories.md](docs/avalonia-migration-stories.md).
+
+- `src/Adoracion.App/Themes/DarkTheme.axaml` is the complete base theme and the starting point for new themes. Keep it readable: six numbered sections, a banner on each, and one author hint per section.
+- Views use theme keys through `{DynamicResource}`. No hex colors, inline geometry, or `<Style>` blocks in views. Icons come from `Themes/Icons.axaml` by key.
+- A new visual region is a lookless `TemplatedControl` with a `ControlTheme` in `DarkTheme.axaml`. Renaming a view-model member that a template binds to breaks user skins, so update `docs/themes.md` in the same pull request.
+- User themes load only from the app-data `Themes` folder. Never download themes.
+
 ## License
 
 The app is GPL-3.0-or-later. A pull request that adds a package also adds it to `THIRD-PARTY-NOTICES.md`. Do not add GPL-only binaries, such as the GPL libvlc build.

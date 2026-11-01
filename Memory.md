@@ -49,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 30: settings text and wallpaper. Editors for the audience text, colors, shadow, and background. A bad color is refused. Then story 31, display and theme.
+Story 31: settings display and theme. The screen page and the appearance page (theme cards, not the text page).
+
+Story 30 landed: the text and wallpaper page edits the audience appearance keys. Save writes the store the audience reads. A color that is not hex is refused and the previous value stays.
 
 Story 29 landed: the folders page lists the hymns folder as a fixed row and stores up to three extra folders. A fourth folder shows a dialog. A deleted folder is left out of the next scan.
 
@@ -97,3 +99,4 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 27: light theme, user-theme discovery, and applying the saved theme at startup. A broken theme shows an error and stays on the dark base.
 - Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice.
 - Story 29: media folders. The hymns folder is a fixed row. Up to three extra folders are stored, and a fourth is refused with a dialog. A deleted folder is left out of the next scan.
+- Story 30: text and wallpaper. The page edits audience text, position, size, colors, shadow, and the background path. Save writes those keys. A color that is not hex is refused.

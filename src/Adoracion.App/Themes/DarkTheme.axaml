@@ -533,6 +533,9 @@
                                 <DataTemplate DataType="vm:FoldersSettingsViewModel">
                                     <views:FoldersSettingsView/>
                                 </DataTemplate>
+                                <DataTemplate DataType="vm:TextWallpaperViewModel">
+                                    <views:TextWallpaperView/>
+                                </DataTemplate>
                             </ContentControl.DataTemplates>
                         </ContentControl>
                     </Border>

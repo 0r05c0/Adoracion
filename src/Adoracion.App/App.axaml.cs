@@ -46,10 +46,7 @@ namespace Adoracion.App
             services.AddSingleton(_ => new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()));
             services.AddTransient(provider =>
             {
-                var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
-                if (string.IsNullOrWhiteSpace(music))
-                    music = Path.Combine(Path.GetTempPath(), "Adoracion");
-
+                var music = MusicRoot();
                 return new LibraryViewModel(
                     provider.GetRequiredService<IPlaybackService>(),
                     provider.GetRequiredService<IFavoriteStore>(),
@@ -59,7 +56,8 @@ namespace Adoracion.App
                     music,
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
                     Array.Empty<string>(),
-                    provider.GetRequiredService<Translations>());
+                    provider.GetRequiredService<Translations>(),
+                    MediaFolderList.Read(provider.GetRequiredService<ISettingsStore>()));
             });
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();
@@ -136,19 +134,36 @@ namespace Adoracion.App
                 {
                     var translations = provider.GetRequiredService<Translations>();
                     var settings = provider.GetRequiredService<ISettingsStore>();
+                    var hymns = new HymnLibraryLocation().Resolve(
+                        MusicRoot(),
+                        HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
+                        _ => true);
                     return new SettingsViewModel(
                         translations,
                         new GeneralSettingsViewModel(
                             settings,
                             translations,
                             provider.GetRequiredService<IEngineAvailability>().IsLibVlcAvailable,
-                            EngineHost()));
+                            EngineHost()),
+                        new FoldersSettingsViewModel(
+                            settings,
+                            provider.GetRequiredService<IDialogService>(),
+                            hymns,
+                            translations));
                 });
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        private static string MusicRoot()
+        {
+            var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+            return string.IsNullOrWhiteSpace(music)
+                ? Path.Combine(Path.GetTempPath(), "Adoracion")
+                : music;
         }
 
         private static EnginePlatform EngineHost()

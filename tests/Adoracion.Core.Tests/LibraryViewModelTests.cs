@@ -40,6 +40,18 @@ public class LibraryViewModelTests
     }
 
     /// <summary>
+    /// An extra folder saved in settings is included in the hymns scan. The add-tab list is separate.
+    /// </summary>
+    [Fact]
+    public void Saved_media_folder_is_included_in_the_hymns_scan()
+    {
+        using var library = TempLibrary.Create(includeSavedFolder: true);
+
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Equal(3, library.ViewModel.Visible.Count);
+    }
+
+    /// <summary>
     /// Play asks the playback port for the row. Reveal asks for a file or a folder.
     /// </summary>
     [Fact]
@@ -152,7 +164,7 @@ public class LibraryViewModelTests
 
         public string HymnsFolder { get; }
 
-        public static TempLibrary Create()
+        public static TempLibrary Create(bool includeSavedFolder = false)
         {
             var root = Path.Combine(Path.GetTempPath(), "adoracion-library-" + Guid.NewGuid().ToString("N"));
             var hymns = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
@@ -174,7 +186,8 @@ public class LibraryViewModelTests
                 new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true)),
                 root,
                 legacyFolder: null,
-                configuredFolders: new[] { extra });
+                configuredFolders: new[] { extra },
+                mediaFolders: includeSavedFolder ? new[] { extra } : null);
 
             return new TempLibrary(root, viewModel, playback, reveal, favorites, extra);
         }

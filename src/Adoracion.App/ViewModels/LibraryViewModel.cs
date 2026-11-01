@@ -66,6 +66,7 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="legacyFolder">The legacy Hymns folder, or null.</param>
     /// <param name="configuredFolders">Folders the add-tab button can open.</param>
     /// <param name="translations">Tab and search text. Tests omit it.</param>
+    /// <param name="mediaFolders">Extra folders from settings. They are scanned with the hymns folder.</param>
     public LibraryViewModel(
         IPlaybackService playback,
         IFavoriteStore favorites,
@@ -75,7 +76,8 @@ public partial class LibraryViewModel : ObservableObject
         string musicRoot,
         string? legacyFolder,
         IReadOnlyList<string> configuredFolders,
-        Translations? translations = null)
+        Translations? translations = null,
+        IReadOnlyList<string>? mediaFolders = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _favorites = favorites ?? throw new ArgumentNullException(nameof(favorites));
@@ -89,7 +91,19 @@ public partial class LibraryViewModel : ObservableObject
         _translations = translations;
 
         var hymnsPath = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
-        var hymns = MarkFavorites(_scanner.Scan(new[] { hymnsPath }));
+        var roots = new List<string> { hymnsPath };
+        if (mediaFolders is not null)
+        {
+            foreach (var folder in mediaFolders)
+            {
+                if (string.IsNullOrWhiteSpace(folder) || _paths.Equals(folder, hymnsPath))
+                    continue;
+
+                roots.Add(folder);
+            }
+        }
+
+        var hymns = MarkFavorites(_scanner.Scan(roots));
         Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, hymns, canClose: false)
         {
             DisplayTitle = translations?.GetString("Tab_Hymns", "Hymns") ?? "Hymns"

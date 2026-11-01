@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.FoldersSettingsView"
+             x:DataType="vm:FoldersSettingsViewModel">
+    <StackPanel Spacing="12" MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Classes="title" Text="{Binding Title}"/>
+        <TextBlock Classes="subtitle" Text="{Binding Description}"/>
+        <ItemsControl ItemsSource="{Binding Folders}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MediaFolderRow">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                        <TextBlock Text="{Binding Path}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Classes="pill" Content="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).RemoveText}" Command="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanDelete}" Margin="8,0,0,0"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox Text="{Binding DraftPath, Mode=TwoWay}" MinWidth="360" PlaceholderText="{Binding AddText}"/>
+            <Button Classes="pill" Content="{Binding AddText}" Command="{Binding AddCommand}" ToolTip.Tip="{Binding MaxFoldersTip}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

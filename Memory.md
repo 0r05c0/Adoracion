@@ -49,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 29: settings folders. The hymns folder is a fixed row, and up to three extra media folders can be added. Then story 30, the text and wallpaper page.
+Story 30: settings text and wallpaper. Editors for the audience text, colors, shadow, and background. A bad color is refused. Then story 31, display and theme.
+
+Story 29 landed: the folders page lists the hymns folder as a fixed row and stores up to three extra folders. A fourth folder shows a dialog. A deleted folder is left out of the next scan.
 
 Story 28 landed: the language page edits language, logging, crossfade, and the media engine. Cancel discards the draft. A missing LibVLC shows Native and leaves the saved LibVLC choice stored.
 
@@ -94,3 +96,4 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 27c: the settings window lists seven placeholder pages and opens once from the title bar.
 - Story 27: light theme, user-theme discovery, and applying the saved theme at startup. A broken theme shows an error and stays on the dark base.
 - Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice.
+- Story 29: media folders. The hymns folder is a fixed row. Up to three extra folders are stored, and a fourth is refused with a dialog. A deleted folder is left out of the next scan.

@@ -23,16 +23,22 @@ public partial class SettingsViewModel : ObservableObject
 {
     private readonly Translations? _translations;
     private readonly GeneralSettingsViewModel? _general;
+    private readonly FoldersSettingsViewModel? _folders;
 
     /// <summary>
     /// Creates the seven pages and selects the first.
     /// </summary>
     /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
     /// <param name="general">The language page. Later stories fill the other pages.</param>
-    public SettingsViewModel(Translations? translations = null, GeneralSettingsViewModel? general = null)
+    /// <param name="folders">The media-folders page.</param>
+    public SettingsViewModel(
+        Translations? translations = null,
+        GeneralSettingsViewModel? general = null,
+        FoldersSettingsViewModel? folders = null)
     {
         _translations = translations;
         _general = general;
+        _folders = folders;
         Pages = new ObservableCollection<SettingsPage>
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
@@ -74,6 +80,8 @@ public partial class SettingsViewModel : ObservableObject
 
     private object PageContent(SettingsPage page)
     {
+        if (page.Id == "folders" && _folders is not null)
+            return _folders;
         if (page.Id == "language" && _general is not null)
             return _general;
 

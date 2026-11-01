@@ -28,6 +28,17 @@ namespace Adoracion.App.Views
         public VideoSurface? VideoSurface => _videoSurface;
 
         /// <summary>
+        /// Shows the visualizer bars from the playback port.
+        /// </summary>
+        /// <param name="visualizer">The visualizer view model.</param>
+        public void AttachVisualizer(VisualizerViewModel visualizer)
+        {
+            var host = this.FindControl<VisualizerView>("VisualizerHost");
+            if (host is not null)
+                host.DataContext = visualizer;
+        }
+
+        /// <summary>
         /// Attaches the scripture overlay. Mouse movement shows its controls, and space reaches the transport.
         /// </summary>
         /// <param name="overlay">The overlay view model.</param>

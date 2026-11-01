@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -21,5 +22,19 @@ namespace Adoracion.Core.Interfaces
         long GetTime();
         void SetTime(long time);
         long GetDuration();
+
+        /// <summary>
+        /// Gets the visualizer bars, each from 0 to 1. Stopped playback is empty.
+        /// </summary>
+        IReadOnlyList<double> VisualizerLevels => Array.Empty<double>();
+
+        /// <summary>
+        /// Occurs when <see cref="VisualizerLevels"/> changes. The view model does not read engine audio callbacks.
+        /// </summary>
+        event EventHandler? VisualizerChanged
+        {
+            add { }
+            remove { }
+        }
     }
 }

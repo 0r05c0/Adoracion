@@ -26,6 +26,14 @@ public partial class LibraryView : UserControl
     public LibraryView()
     {
         InitializeComponent();
+        if (LibraryRows is not null)
+            LibraryRows.ContainerPrepared += OnRowPrepared;
+    }
+
+    private static void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is ListBoxItem item)
+            item.Classes.Set("sidebar", true);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

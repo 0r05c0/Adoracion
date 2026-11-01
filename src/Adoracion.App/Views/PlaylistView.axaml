@@ -1,13 +1,44 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             xmlns:controls="clr-namespace:Adoracion.App.Controls"
              x:Class="Adoracion.App.Views.PlaylistView"
              x:DataType="vm:PlaylistViewModel">
-  <ListBox x:Name="PlaylistItems" ItemsSource="{Binding Items}">
-    <ListBox.ItemTemplate>
-      <DataTemplate x:DataType="vm:PlaylistItem">
-        <TextBlock Text="{Binding Title}" />
-      </DataTemplate>
-    </ListBox.ItemTemplate>
-  </ListBox>
+    <DockPanel>
+        <controls:PlaylistToolbar Theme="{DynamicResource PlaylistToolbarTheme}" DockPanel.Dock="Top"/>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="40,2*,Auto,Auto,Auto" Margin="0,0,0,4">
+            <Border Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnIndex}"/></Border>
+            <Border Grid.Column="1" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnName}"/></Border>
+            <Border Grid.Column="2" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnType}"/></Border>
+            <Border Grid.Column="3" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnDuration}"/></Border>
+            <Border Grid.Column="4" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnActions}"/></Border>
+        </Grid>
+        <Panel>
+            <StackPanel x:Name="PlaylistEmpty" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <PathIcon Data="{DynamicResource MusicNoteIcon}" Width="48" Height="48" Foreground="{DynamicResource TextMuted}"/>
+                <TextBlock Classes="muted" Text="{Binding EmptyText}" HorizontalAlignment="Center"/>
+            </StackPanel>
+            <ListBox x:Name="PlaylistItems" Classes="playlist" ItemsSource="{Binding Items}" IsVisible="{Binding !IsEmpty}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlaylistItem">
+                        <Border Classes="playlist-row" Classes.missing="{Binding IsMissing}">
+                            <Grid ColumnDefinitions="40,2*,Auto,Auto,Auto">
+                                <TextBlock Text="{Binding Index}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
+                                <Panel Grid.Column="2">
+                                    <PathIcon Data="{DynamicResource MusicNoteIcon}" IsVisible="{Binding IsAudio}"/>
+                                    <PathIcon Data="{DynamicResource ClapperboardIcon}" IsVisible="{Binding IsVideo}"/>
+                                    <PathIcon Data="{DynamicResource ImageIcon}" IsVisible="{Binding IsImage}"/>
+                                </Panel>
+                                <TextBlock Grid.Column="3" Text="{Binding DurationText}" VerticalAlignment="Center" Margin="8,0"/>
+                                <Button Grid.Column="4" Classes="icon danger" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveTip}">
+                                    <PathIcon Data="{DynamicResource DeleteIcon}"/>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Panel>
+    </DockPanel>
 </UserControl>

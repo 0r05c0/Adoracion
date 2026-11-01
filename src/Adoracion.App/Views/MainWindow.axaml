@@ -5,83 +5,24 @@
         xmlns:views="clr-namespace:Adoracion.App.Views"
         x:Class="Adoracion.App.Views.MainWindow"
         x:DataType="vm:PlayerViewModel"
-        Title="Adoracion Media Player"
+        Title="Adoracion"
         Width="1100" Height="720"
-        WindowStartupLocation="CenterScreen">
-
-  <Grid ColumnDefinitions="320,*" RowDefinitions="*,Auto">
-    <Border x:Name="LibraryRegion" Grid.Row="0" Grid.Column="0" BorderBrush="#3525252D" BorderThickness="0,0,1,0">
-      <views:LibraryView x:Name="Library" />
-    </Border>
-
-    <Grid Grid.Row="0" Grid.Column="1" RowDefinitions="*,*">
-      <controls:VideoSurface x:Name="PreviewSurface" Grid.Row="0" />
-      <Border x:Name="PlaylistRegion" Grid.Row="1" BorderBrush="#3525252D" BorderThickness="0,1,0,0">
-        <views:PlaylistView x:Name="Playlist" />
-      </Border>
-    </Grid>
-
-    <Border x:Name="TransportRegion" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Background="#EE16161A" BorderBrush="#3525252D" BorderThickness="0,1,0,0" Padding="20,15">
-      <Grid RowDefinitions="Auto,Auto">
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
-          <TextBlock Grid.Column="0" Text="{Binding CurrentTimeText}" Foreground="#B0B0C0" VerticalAlignment="Center" FontSize="12" Width="50" TextAlignment="Right"/>
-          <Slider Grid.Column="1" Minimum="0" Maximum="{Binding DurationMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}" Margin="15,0" VerticalAlignment="Center" Height="24" Foreground="#7C4DFF" />
-          <TextBlock Grid.Column="2" Text="{Binding DurationText}" Foreground="#B0B0C0" VerticalAlignment="Center" FontSize="12" Width="50" TextAlignment="Left"/>
-        </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*">
-          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Left">
-            <Button Content="Open File" Command="{Binding OpenFileAndPlayCommand}" Classes="ActionBtn" />
-            <TextBlock Text="{Binding MediaPath}" Foreground="#808090" VerticalAlignment="Center" FontSize="11" MaxWidth="250" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" ToolTip.Tip="{Binding MediaPath}" />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
-            <Button Command="{Binding StopCommand}" Width="40" Height="40" CornerRadius="20" Classes="ControlBtn" ToolTip.Tip="Stop">
-              <Path Data="M 12,12 H 28 V 28 H 12 Z" Fill="White" Width="14" Height="14" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Button>
-            <Button x:Name="PlayButton" Command="{Binding TogglePlayPauseCommand}" Width="48" Height="48" CornerRadius="24" Classes="ControlBtn PrimaryBtn" ToolTip.Tip="Play/Pause">
-              <Panel>
-                <Path Data="M 12,10 L 28,20 L 12,30 Z" Fill="White" Width="16" Height="16" Stretch="Uniform" IsVisible="{Binding !IsPlaying}" Margin="4,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Path Data="M 10,10 H 16 V 30 H 10 Z M 24,10 H 30 V 30 H 24 Z" Fill="White" Width="14" Height="14" Stretch="Uniform" IsVisible="{Binding IsPlaying}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Panel>
-            </Button>
-          </StackPanel>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Right">
-            <Slider Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="100" VerticalAlignment="Center" Margin="5,0" Foreground="#7C4DFF"/>
-            <TextBlock Text="{Binding Volume, StringFormat='{}{0}%'}" Foreground="#9090A0" VerticalAlignment="Center" FontSize="11" Width="30" TextAlignment="Right"/>
-          </StackPanel>
-        </Grid>
-      </Grid>
-    </Border>
-  </Grid>
-
-  <Window.Styles>
-    <Style Selector="Button.ActionBtn">
-      <Setter Property="Background" Value="#1E1E24"/>
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="BorderBrush" Value="#2F2F3D"/>
-      <Setter Property="Padding" Value="14,8"/>
-      <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="FontWeight" Value="Medium"/>
-    </Style>
-    <Style Selector="Button.ActionBtn:pointerover">
-      <Setter Property="Background" Value="#2A2A35"/>
-      <Setter Property="BorderBrush" Value="#4F4F6D"/>
-    </Style>
-    <Style Selector="Button.ControlBtn">
-      <Setter Property="Background" Value="#22222A"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="Button.ControlBtn:pointerover">
-      <Setter Property="Background" Value="#32323E"/>
-    </Style>
-    <Style Selector="Button.PrimaryBtn">
-      <Setter Property="Background" Value="#6200EE"/>
-    </Style>
-    <Style Selector="Button.PrimaryBtn:pointerover">
-      <Setter Property="Background" Value="#7C4DFF"/>
-    </Style>
-  </Window.Styles>
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackground}"
+        ExtendClientAreaToDecorationsHint="True"
+        WindowDecorations="None">
+    <controls:OperatorLayout Theme="{DynamicResource OperatorLayoutTheme}">
+        <controls:OperatorLayout.TitleBarContent>
+            <controls:TitleBar x:Name="TitleBar" Theme="{DynamicResource TitleBarTheme}"/>
+        </controls:OperatorLayout.TitleBarContent>
+        <controls:OperatorLayout.LibraryContent>
+            <views:LibraryView x:Name="Library"/>
+        </controls:OperatorLayout.LibraryContent>
+        <controls:OperatorLayout.PlaylistContent>
+            <views:PlaylistView x:Name="Playlist"/>
+        </controls:OperatorLayout.PlaylistContent>
+        <controls:OperatorLayout.TransportContent>
+            <controls:TransportBar x:Name="Transport" Theme="{DynamicResource TransportBarTheme}"/>
+        </controls:OperatorLayout.TransportContent>
+    </controls:OperatorLayout>
 </Window>

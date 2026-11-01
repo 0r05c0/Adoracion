@@ -30,10 +30,16 @@ public sealed class LibraryTab
     public LibraryTab(string title, string? folder, IEnumerable<MediaFile> files, bool canClose)
     {
         Title = title;
+        DisplayTitle = title;
         Folder = folder;
         CanClose = canClose;
         Files = new List<MediaFile>(files);
     }
+
+    /// <summary>
+    /// Gets or sets the label shown on the tab. It can be a translation of <see cref="Title"/>.
+    /// </summary>
+    public string DisplayTitle { get; set; }
 
     /// <summary>
     /// Gets the label.
@@ -54,4 +60,9 @@ public sealed class LibraryTab
     /// Gets a value indicating whether the operator can close this tab.
     /// </summary>
     public bool CanClose { get; }
+
+    /// <summary>
+    /// Gets whether this tab is the USB tab, which shows an icon instead of a title.
+    /// </summary>
+    public bool IsUsb => Title == "USB";
 }

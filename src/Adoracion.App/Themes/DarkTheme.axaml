@@ -110,6 +110,240 @@
         <Setter Property="Width" Value="{DynamicResource Size_Icon}"/>
         <Setter Property="Height" Value="{DynamicResource Size_Icon}"/>
     </Style>
+    <Style Selector="Button.round-large">
+        <Setter Property="Width" Value="{DynamicResource Size_LargeButton}"/>
+        <Setter Property="Height" Value="{DynamicResource Size_LargeButton}"/>
+        <Setter Property="CornerRadius" Value="32"/>
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.round-large:pointerover">
+        <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button.round-large:pressed">
+        <Setter Property="Opacity" Value="0.8"/>
+    </Style>
+    <Style Selector="Button.round-large:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="Button.player-control">
+        <Setter Property="Width" Value="{DynamicResource Size_PlayerControl}"/>
+        <Setter Property="Height" Value="{DynamicResource Size_PlayerControl}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.player-control:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="Button.player-control:pressed">
+        <Setter Property="Opacity" Value="0.8"/>
+    </Style>
+    <Style Selector="Button.player-control:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="Button.pill">
+        <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="14,0"/>
+    </Style>
+    <Style Selector="Button.pill:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="Button.pill:pressed">
+        <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+    <Style Selector="Button.pill:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="ToggleButton.pill">
+        <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="14,0"/>
+    </Style>
+    <Style Selector="ToggleButton.pill:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ToggleButton.pill:checked">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="ToggleButton.pill:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="Button.icon">
+        <Setter Property="Width" Value="{DynamicResource Size_MiniButton}"/>
+        <Setter Property="Height" Value="{DynamicResource Size_MiniButton}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Button.icon:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="Button.icon:pressed">
+        <Setter Property="Opacity" Value="0.8"/>
+    </Style>
+    <Style Selector="Button.icon:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="Button.icon.danger:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Danger}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="Slider.flat">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+        <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="TextBox.search">
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="Padding" Value="28,6,28,6"/>
+        <Setter Property="MinHeight" Value="32"/>
+    </Style>
+    <Style Selector="TextBox.search:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+    <Style Selector="TextBox.search:focus">
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="TextBox:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="MinHeight" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="Padding" Value="10,0"/>
+    </Style>
+    <Style Selector="ComboBox:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="TabItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+    </Style>
+    <Style Selector="TabItem:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="TabItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,2"/>
+    </Style>
+    <Style Selector="TabItem:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="ScrollBar">
+        <Setter Property="Width" Value="8"/>
+    </Style>
+    <Style Selector="ContextMenu">
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
+    </Style>
+    <Style Selector="MenuItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ToggleSwitch:checked">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.playlist">
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.playlist:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ListBoxItem.playlist.current">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="3,0,0,0"/>
+    </Style>
+    <Style Selector="ListBoxItem.sidebar">
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBoxItem.sidebar:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ListBoxItem.preview">
+        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Caption}"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav">
+        <Setter Property="Padding" Value="12,10"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav:selected">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="Border.column-header">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Padding" Value="8,6"/>
+    </Style>
+    <Style Selector="TextBlock.column-header">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Caption}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="Border.panel">
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
+        <Setter Property="Padding" Value="{DynamicResource Spacing_Panel}"/>
+    </Style>
+    <Style Selector="Border.playlist-row.missing">
+        <Setter Property="Background" Value="{DynamicResource MissingBackground}"/>
+    </Style>
+    <Style Selector="Border.playlist-row.missing TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource MissingForeground}"/>
+    </Style>
+    <Style Selector="TextBlock.subtitle">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+    <Style Selector="HyperlinkButton">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="HyperlinkButton:pointerover">
+        <Setter Property="Opacity" Value="0.8"/>
+    </Style>
 
     <!-- ############################################################################### -->
     <!-- #                          6. LAYOUT TEMPLATES                                # -->
@@ -151,6 +385,112 @@
                                      Height="4"/>
                     </StackPanel>
                 </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="OperatorLayoutTheme" TargetType="controls:OperatorLayout">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="2*,3*">
+                    <ContentPresenter Name="PART_TitleBarSlot" Grid.ColumnSpan="2" Content="{TemplateBinding TitleBarContent}"/>
+                    <ContentPresenter Name="PART_LibrarySlot" Grid.Row="1" Content="{TemplateBinding LibraryContent}"/>
+                    <Border Grid.Row="1" Grid.Column="1" Classes="panel" BorderBrush="{DynamicResource Primary}" BorderThickness="1" Margin="8">
+                        <ContentPresenter Name="PART_PlaylistSlot" Content="{TemplateBinding PlaylistContent}"/>
+                    </Border>
+                    <ContentPresenter Name="PART_TransportSlot" Grid.Row="2" Grid.ColumnSpan="2" Content="{TemplateBinding TransportContent}"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="TitleBarTheme" TargetType="controls:TitleBar">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Height="{DynamicResource Size_TitleBar_Height}" Padding="12,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <PathIcon Name="PART_Logo" Data="{DynamicResource AppIcon}" Foreground="{DynamicResource Primary}" Width="22" Height="22"/>
+                            <TextBlock Text="Adoracion" Foreground="{DynamicResource Primary}" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Border Name="PART_DragArea" Grid.Column="1" Background="Transparent"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <ComboBox Name="PART_DisplayPicker" ItemsSource="{TemplateBinding Screens}" MinWidth="140"/>
+                            <Button Name="PART_Settings" Classes="icon" Command="{TemplateBinding OpenSettingsCommand}" ToolTip.Tip="Settings">
+                                <PathIcon Data="{DynamicResource SettingsIcon}"/>
+                            </Button>
+                            <Button Name="PART_Minimize" Classes="icon" Command="{TemplateBinding MinimizeCommand}">
+                                <PathIcon Data="{DynamicResource MinimizeIcon}"/>
+                            </Button>
+                            <Button Name="PART_Maximize" Classes="icon" Command="{TemplateBinding MaximizeCommand}">
+                                <PathIcon Data="{DynamicResource MaximizeIcon}"/>
+                            </Button>
+                            <Button Name="PART_Close" Classes="icon danger" Command="{TemplateBinding CloseCommand}">
+                                <PathIcon Data="{DynamicResource CloseIcon}"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="TransportBarTheme" TargetType="controls:TransportBar">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid RowDefinitions="Auto,Auto" Margin="16,8" x:DataType="vm:PlayerViewModel">
+                    <Slider Name="PART_Seek" Classes="flat" Grid.Row="0" Minimum="0" Maximum="{Binding DurationMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0">
+                        <Border Name="PART_Preview" Classes="card" Width="100" Height="56">
+                            <controls:VideoSurface Name="PreviewSurface"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" VerticalAlignment="Center">
+                            <Button Name="PART_Previous" Classes="player-control" Command="{TemplateBinding PreviousCommand}">
+                                <PathIcon Data="{DynamicResource SkipPreviousIcon}" Foreground="{DynamicResource TextPrimary}"/>
+                            </Button>
+                            <Button Name="PART_PlayPause" Classes="round-large" Command="{Binding TogglePlayPauseCommand}">
+                                <Panel>
+                                    <PathIcon Data="{DynamicResource PlayArrowIcon}" Foreground="{DynamicResource OnPrimary}" Width="24" Height="24" IsVisible="{Binding !IsPlaying}"/>
+                                    <PathIcon Data="{DynamicResource PauseIcon}" Foreground="{DynamicResource OnPrimary}" Width="24" Height="24" IsVisible="{Binding IsPlaying}"/>
+                                </Panel>
+                            </Button>
+                            <Button Name="PART_Stop" Classes="player-control" Command="{Binding StopCommand}">
+                                <PathIcon Data="{DynamicResource StopIcon}" Foreground="{DynamicResource TextPrimary}"/>
+                            </Button>
+                            <Button Name="PART_Next" Classes="player-control" Command="{TemplateBinding NextCommand}">
+                                <PathIcon Data="{DynamicResource SkipNextIcon}" Foreground="{DynamicResource TextPrimary}"/>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Name="PART_Mute" Classes="icon" Command="{Binding ToggleMuteCommand}">
+                                <Panel>
+                                    <PathIcon Data="{DynamicResource VolumeMuteIcon}" IsVisible="{Binding IsMuted}"/>
+                                    <PathIcon Data="{DynamicResource VolumeDownIcon}" IsVisible="{Binding IsQuiet}"/>
+                                    <PathIcon Data="{DynamicResource VolumeUpIcon}" IsVisible="{Binding IsLoud}"/>
+                                </Panel>
+                            </Button>
+                            <Slider Name="PART_Volume" Classes="flat" Width="100" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="PlaylistToolbarTheme" TargetType="controls:PlaylistToolbar">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8" x:DataType="vm:PlaylistViewModel">
+                    <StackPanel Name="PART_Title" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <PathIcon Data="{DynamicResource MusicNoteIcon}" Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock Text="{Binding TitleText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Name="PART_Open" Grid.Column="1" Classes="icon" Command="{Binding OpenPlaylistCommand}" ToolTip.Tip="{Binding OpenTip}">
+                        <PathIcon Data="{DynamicResource FolderOpenIcon}"/>
+                    </Button>
+                    <Button Name="PART_Save" Grid.Column="2" Classes="icon" Command="{Binding SavePlaylistCommand}" ToolTip.Tip="{Binding SaveTip}">
+                        <PathIcon Data="{DynamicResource SaveIcon}"/>
+                    </Button>
+                    <ToggleButton Name="PART_Crossfade" Grid.Column="4" Classes="pill" Content="{Binding CrossfadeText}" IsChecked="{Binding IsCrossfadeOn, Mode=TwoWay}" ToolTip.Tip="{Binding CrossfadeTip}" Margin="4,0"/>
+                    <ToggleButton Name="PART_Shuffle" Grid.Column="5" Classes="pill" Content="{Binding ShuffleText}" IsChecked="{Binding IsShuffleOn, Mode=TwoWay}" ToolTip.Tip="{Binding ShuffleTip}" Margin="4,0"/>
+                    <Button Name="PART_Clear" Grid.Column="6" Classes="pill" Content="{Binding ClearText}" Command="{Binding ClearCommand}" ToolTip.Tip="{Binding ClearTip}" Margin="4,0"/>
+                </Grid>
             </ControlTemplate>
         </Setter>
     </ControlTheme>

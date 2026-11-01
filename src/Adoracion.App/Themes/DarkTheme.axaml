@@ -494,6 +494,45 @@
             </ControlTemplate>
         </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="SettingsShellTheme" TargetType="controls:SettingsShell">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*" x:DataType="vm:SettingsViewModel">
+                    <Border Width="{DynamicResource Size_Sidebar_Width}" Background="{DynamicResource PanelBackground}" Padding="16,20">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,20">
+                            <PathIcon Data="{DynamicResource AppIcon}" Width="22" Height="22" Foreground="{DynamicResource Primary}"/>
+                            <TextBlock Text="Adoracion" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}"/>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding SettingsCaption}" Margin="4,0,0,8"/>
+                        <ListBox Name="PART_Sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage, Mode=TwoWay}" Background="Transparent">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SettingsPage">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" Foreground="{DynamicResource TextSecondary}"/>
+                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    </Border>
+                    <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource AppBackground}" Padding="28,24">
+                        <ContentControl Content="{Binding CurrentPage}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:PlaceholderPageViewModel">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Classes="title" Text="{Binding Title}"/>
+                                        <TextBlock Classes="subtitle" Text="{Binding Description}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                    </Border>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
         </Styles.Resources>
     </Styles>
 </Styles>

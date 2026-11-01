@@ -28,6 +28,8 @@ namespace Adoracion.App.Views
         // keeping the parameterless constructor available for the XAML designer.
         private FilePickerService? _filePickerService;
         private PlaylistFileViewModel? _playlistFiles;
+        private SettingsWindow? _settings;
+        private Func<SettingsViewModel>? _createSettings;
         private bool _workAreaFilled;
 
         public MainWindow()
@@ -39,6 +41,7 @@ namespace Adoracion.App.Views
                 title.MinimizeCommand = new WindowCommand(() => WindowState = WindowState.Minimized);
                 title.MaximizeCommand = new WindowCommand(ToggleWorkArea);
                 title.CloseCommand = new WindowCommand(Close);
+                title.OpenSettingsCommand = new WindowCommand(OpenSettings);
             }
         }
 
@@ -65,6 +68,12 @@ namespace Adoracion.App.Views
         {
             AvaloniaXamlLoader.Load(this);
         }
+
+        /// <summary>
+        /// Supplies the settings view model, including the saved language.
+        /// </summary>
+        /// <param name="create">Builds the settings view model.</param>
+        public void UseSettings(Func<SettingsViewModel> create) => _createSettings = create;
 
         /// <summary>
         /// Receives Ctrl+S and Ctrl+O for the saved-playlist dialog.
@@ -166,6 +175,22 @@ private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs
 
             WindowPlacement.MoveTo(this, DisplayPlacement.Maximize(screen));
             _workAreaFilled = true;
+        }
+
+        private void OpenSettings()
+        {
+            if (_settings is not null)
+            {
+                _settings.Activate();
+                return;
+            }
+
+            _settings = new SettingsWindow
+            {
+                DataContext = _createSettings?.Invoke() ?? new SettingsViewModel()
+            };
+            _settings.Closed += (_, _) => _settings = null;
+            _settings.Show(this);
         }
 
         private sealed class WindowCommand : ICommand

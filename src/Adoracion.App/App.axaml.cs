@@ -123,6 +123,7 @@ namespace Adoracion.App
 
                 mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
 
+                mainWindow.UseSettings(() => new SettingsViewModel(provider.GetRequiredService<Translations>()));
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }

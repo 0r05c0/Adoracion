@@ -98,6 +98,7 @@ public class SplashThemeTests
     public void Splash_card_has_its_parts()
     {
         var window = new SplashWindow();
+        Assert.NotNull(window);
         window.Show();
         var card = window.FindControl<SplashCard>("Card");
         Assert.NotNull(card);

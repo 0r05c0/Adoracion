@@ -13,8 +13,6 @@ using Adoracion.Core.Media;
 using Adoracion.Infrastructure.Engines;
 using Adoracion.Infrastructure.Services;
 using Adoracion.Infrastructure.Settings;
-using Adoracion.Core.Drives;
-using Adoracion.Infrastructure.Drives;
 
 namespace Adoracion.Infrastructure.DependencyInjection
 {
@@ -35,9 +33,6 @@ namespace Adoracion.Infrastructure.DependencyInjection
             services.AddSingleton<IFavoriteStore>(_ => CreateFavoriteStore());
             services.AddSingleton<IPlaylistStore>(_ => CreatePlaylistStore());
             services.AddSingleton(CreateLocalization);
-            services.AddSingleton<IDriveSource>(_ => OperatingSystem.IsWindows()
-                ? new WindowsDriveSource()
-                : new LinuxDriveSource());
             return services;
         }
 

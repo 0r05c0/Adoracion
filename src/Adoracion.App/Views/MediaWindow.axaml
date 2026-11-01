@@ -2,12 +2,17 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Adoracion.App.Views;assembly=Adoracion.App"
         xmlns:controls="clr-namespace:Adoracion.App.Controls"
+        xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
         x:Class="Adoracion.App.Views.MediaWindow"
+        x:DataType="vm:AudienceViewModel"
         Width="800" Height="600"
         Title="Media Window">
   <Grid>
-    <!-- Both viewers occupy the same space; visibility is toggled at runtime. -->
-<controls:VideoSurface x:Name="VideoSurfaceControl" IsVisible="False"/>
-<local:ImageViewer x:Name="ImgViewer" IsVisible="False"/>
+    <controls:VideoSurface x:Name="VideoSurfaceControl" IsVisible="{Binding IsVideoVisible}"/>
+    <local:ImageViewer x:Name="ImgViewer" IsVisible="{Binding IsImageVisible}"/>
+    <StackPanel x:Name="AudienceOverlay" x:CompileBindings="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24">
+      <TextBlock Text="{Binding Text}" />
+      <Button x:Name="OverlayPlayPause" Content="Play/Pause" Command="{Binding PlayPauseCommand}" IsVisible="{Binding ControlsVisible}" />
+    </StackPanel>
   </Grid>
 </Window>

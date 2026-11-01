@@ -30,6 +30,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     private const int MessageEos = 1;
     private const int MessageError = 2;
     private const int StateChangeFailure = 0;
+    private const int SeekFlush = 1;
 
     private readonly object _gate = new();
     private Thread? _thread;
@@ -214,6 +215,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     {
         var pipeline = IntPtr.Zero;
         var bus = IntPtr.Zero;
+        var sink = IntPtr.Zero;
         try
         {
             gst_init(IntPtr.Zero, IntPtr.Zero);
@@ -231,12 +233,10 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
             }
 
             bus = gst_element_get_bus(pipeline);
-            var sink = gst_bin_get_by_name(pipeline, "videosink");
             var change = gst_element_set_state(pipeline, StatePlaying);
             if (change == StateChangeFailure)
             {
                 Fail(DescribeFailure(PullError(bus)), opened);
-                gst_object_unref(sink);
                 return;
             }
 
@@ -251,47 +251,52 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
             var started = DateTime.UtcNow;
             while (!_stop)
             {
-                var errorText = PullError(bus);
+                var (ended, errorText) = PollBus(bus);
                 if (errorText is not null)
                 {
                     Fail(DescribeFailure(errorText), opened);
-                    gst_object_unref(sink);
                     return;
                 }
 
-                if (PullEos(bus))
+                if (ended)
                 {
                     IsPlaying = false;
                     ReachedEnd = true;
                     PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
-                    gst_object_unref(sink);
                     return;
                 }
 
-                while (_paused && !_stop)
-                    Thread.Sleep(15);
-                if (_stop)
-                    break;
+                if (_paused)
+                {
+                    gst_element_set_state(pipeline, StatePaused);
+                    while (_paused && !_stop)
+                        Thread.Sleep(15);
+                    if (_stop)
+                        break;
+
+                    gst_element_set_state(pipeline, StatePlaying);
+                }
 
                 var seek = Interlocked.Exchange(ref _seekRequest, -1);
                 if (seek >= 0)
-                    gst_element_seek_simple(pipeline, FormatTime, 1, seek * 1_000_000);
+                    gst_element_seek_simple(pipeline, FormatTime, SeekFlush, seek * 1_000_000);
 
-                if (_paused)
-                    gst_element_set_state(pipeline, StatePaused);
-                else
-                    gst_element_set_state(pipeline, StatePlaying);
+                // Playbin adds its video-sink to the playsink bin only after it starts prerolling, so the lookup waits for that.
+                if (sink == IntPtr.Zero)
+                    sink = gst_bin_get_by_name(pipeline, "videosink");
 
-                var sample = gst_app_sink_try_pull_sample(sink, 100_000_000);
+                var sample = sink == IntPtr.Zero ? IntPtr.Zero : gst_app_sink_try_pull_sample(sink, 100_000_000);
                 if (sample == IntPtr.Zero)
                 {
                     if (!_gotFrame && DateTime.UtcNow - started > TimeSpan.FromSeconds(8))
                     {
                         Fail(DescribeFailure("GStreamer produced no frames."), opened);
-                        gst_object_unref(sink);
                         return;
                     }
 
+                    // An appsink at end of stream returns at once, so the loop sleeps until the bus reports the end.
+                    if (sink == IntPtr.Zero || gst_app_sink_is_eos(sink))
+                        Thread.Sleep(15);
                     continue;
                 }
 
@@ -306,8 +311,6 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                     gst_sample_unref(sample);
                 }
             }
-
-            gst_object_unref(sink);
         }
         catch (Exception exception)
         {
@@ -315,6 +318,8 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         }
         finally
         {
+            if (sink != IntPtr.Zero)
+                gst_object_unref(sink);
             if (bus != IntPtr.Zero)
                 gst_object_unref(bus);
             if (pipeline != IntPtr.Zero)
@@ -357,40 +362,33 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         _gotFrame = true;
     }
 
-    private static string? PullError(IntPtr bus)
+    private static string? PullError(IntPtr bus) => PollBus(bus).Error;
+
+    // gst_bus_pop_filtered drops every message outside the mask, so errors and end of stream are read in one call.
+    private static (bool Ended, string? Error) PollBus(IntPtr bus)
     {
         if (bus == IntPtr.Zero)
-            return null;
+            return (false, null);
 
-        var message = gst_bus_pop_filtered(bus, MessageError);
+        var message = gst_bus_pop_filtered(bus, MessageEos | MessageError);
         if (message == IntPtr.Zero)
-            return null;
+            return (false, null);
 
         try
         {
+            if (Marshal.PtrToStructure<GstMessageHeader>(message).Type == MessageEos)
+                return (true, null);
+
             gst_message_parse_error(message, out var error, out var debug);
             var text = ReadGError(error);
             if (debug != IntPtr.Zero)
                 g_free(debug);
-            return text;
+            return (false, text ?? DescribeFailure(null));
         }
         finally
         {
             gst_message_unref(message);
         }
-    }
-
-    private static bool PullEos(IntPtr bus)
-    {
-        if (bus == IntPtr.Zero)
-            return false;
-
-        var message = gst_bus_pop_filtered(bus, MessageEos);
-        if (message == IntPtr.Zero)
-            return false;
-
-        gst_message_unref(message);
-        return true;
     }
 
     private static string? ReadGError(IntPtr error)
@@ -407,6 +405,22 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         {
             g_error_free(error);
         }
+    }
+
+    // Mirrors the GstMiniObject header that starts every GstMessage, followed by GST_MESSAGE_TYPE.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GstMessageHeader
+    {
+        public nuint GType;
+        public int RefCount;
+        public int LockState;
+        public uint Flags;
+        public IntPtr Copy;
+        public IntPtr Dispose;
+        public IntPtr Free;
+        public uint PrivUint;
+        public IntPtr PrivPointer;
+        public int Type;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -479,6 +493,9 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
     [DllImport(GstApp)]
     private static extern IntPtr gst_app_sink_try_pull_sample(IntPtr appsink, ulong timeout);
+
+    [DllImport(GstApp)]
+    private static extern bool gst_app_sink_is_eos(IntPtr appsink);
 
     [DllImport("libglib-2.0.so.0")]
     private static extern void g_error_free(IntPtr error);

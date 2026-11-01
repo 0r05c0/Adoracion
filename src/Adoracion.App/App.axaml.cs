@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -10,7 +11,10 @@ using Adoracion.Infrastructure.Engines;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
 using Adoracion.Core.Favorites;
+using Adoracion.Core.Playlists;
+using Adoracion.Core.Displays;
 using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -52,6 +56,8 @@ namespace Adoracion.App
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
                     Array.Empty<string>());
             });
+            services.AddSingleton<PlaylistSession>();
+            services.AddTransient<PlaylistViewModel>();
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             services.AddTransient<PlayerViewModel>();
@@ -67,11 +73,30 @@ namespace Adoracion.App
                 };
                 if (mainWindow.Library is not null)
                     mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
+                PlaylistViewModel? playlist = null;
+                if (mainWindow.Playlist is not null)
+                {
+                    playlist = provider.GetRequiredService<PlaylistViewModel>();
+                    mainWindow.Playlist.DataContext = playlist;
+                    mainWindow.AttachPlaylistFiles(new PlaylistFileViewModel(
+                        provider.GetRequiredService<PlaylistSession>(),
+                        provider.GetRequiredService<IPlaylistStore>(),
+                        provider.GetRequiredService<IDialogService>(),
+                        playlist.Refresh));
+                }
 
                 var playback = provider.GetRequiredService<IPlaybackService>();
                 var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
-                var mediaWindow = new MediaWindow();
+                var audience = new AudienceViewModel();
+                var mediaWindow = new MediaWindow
+                {
+                    DataContext = audience
+                };
+                mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
+                    playback,
+                    AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
+                    new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
                 MediaWindowInstance = mediaWindow;
                 if (playback is EnginePlayback engine)
                 {
@@ -94,11 +119,25 @@ namespace Adoracion.App
                 // Ensure MediaWindow closes when the application exits
                 desktop.Exit += (s, e) => mediaWindow.Close();
 
+                mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
+
                 desktop.MainWindow = mainWindow;
                 desktop.Exit += (s, e) => provider.Dispose();
             }
 
             base.OnFrameworkInitializationCompleted();
+        }
+
+        private static void PlaceOperator(MainWindow window, System.IServiceProvider provider)
+        {
+            var layout = new AvaloniaDisplayLayout(window.Screens);
+            var settings = provider.GetRequiredService<ISettingsStore>();
+            var selection = new DisplaySelection(layout, () => settings.GetSetting(SettingKeys.SelectedScreen));
+            var op = layout.Screens.FirstOrDefault(screen => screen.Id == selection.Current.OperatorId);
+            if (op is null)
+                return;
+
+            WindowPlacement.MoveTo(window, DisplayPlacement.Maximize(op));
         }
     }
 }

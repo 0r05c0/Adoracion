@@ -40,7 +40,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 21: removable drives. `IDriveSource` lists USB volumes. No `WM_DEVICECHANGE` in shared code.
+Story 27: themes. The saved theme name and mode are applied when the app starts.
 
 ## Landed
 
@@ -64,3 +64,9 @@ Story 21: removable drives. `IDriveSource` lists USB volumes. No `WM_DEVICECHANG
 - Story 18: dialog service. Confirm, alert, and error go through `IDialogService`. Closing the window returns dismiss and does not throw. The default button is OK.
 - Story 19: operator shell. The window has library, playlist, and transport regions. The play command stays bound to the transport view model. The preview is a `VideoSurface`.
 - Story 20: library browser. Search filters the current tab. Favorites update the row, the favorites tab, and the store. Add tab opens one configured folder and refuses a duplicate. Reveal asks for a file or a folder through `IFileReveal`. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.
+- Story 21: removable drives. The USB tab hides the system volume, clears a selection that disappeared, and stays empty without throwing. Windows lists removable and non-system fixed disks. Linux lists `/media` and `/run/media` only. Snapshots stand in for a live device.
+- Story 22: playlist panel. Double-click plays a row and marks it current. A drop reorders the session. Remove deletes a row. Clear asks for confirmation when the session is not empty.
+- Story 23: save and open playlists. A new name saves without asking. An existing name asks, and cancel keeps the stored items. Open loads items in stored order. Delete removes the name. Ctrl+S and Ctrl+O run those commands.
+- Story 24: audience output. An image path shows the image state. A video path shows the video state. A missing image returns to idle. A fade starts and then completes on the next image. Stopping video returns to idle. The view model does not reference an engine.
+- Story 25: projector placement. One screen is shared. Two screens put the audience on the saved id, or on the non-primary screen when that id is missing. A display change re-runs selection. The operator window targets the other screen. Maximize fills the work area.
+- Story 26: audience overlay. Appearance keys fall back when a number is invalid. The idle background shows only when it is enabled and the file exists. Empty text uses the fallback verse. Mouse move shows the controls, and the scheduler hides them. Play/pause and the space key reach the transport.

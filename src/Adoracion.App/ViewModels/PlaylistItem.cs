@@ -1,0 +1,55 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using Adoracion.Core.Playlists;
+
+namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// One row in the playlist panel.
+/// </summary>
+public sealed class PlaylistItem
+{
+    /// <summary>
+    /// Creates a row for <paramref name="entry"/>.
+    /// </summary>
+    /// <param name="entry">The session row.</param>
+    public PlaylistItem(PlaylistEntry entry)
+    {
+        Entry = entry;
+    }
+
+    /// <summary>
+    /// Gets the session row.
+    /// </summary>
+    public PlaylistEntry Entry { get; }
+
+    /// <summary>
+    /// Gets the title shown in the list.
+    /// </summary>
+    public string Title => Entry.File.Name ?? string.Empty;
+
+    /// <summary>
+    /// Gets the file path.
+    /// </summary>
+    public string? Path => Entry.File.FilePath;
+
+    /// <summary>
+    /// Gets the 1-based position.
+    /// </summary>
+    public int Index => Entry.Index;
+
+    /// <summary>
+    /// Gets a value indicating whether this row is the one playing.
+    /// </summary>
+    public bool IsCurrent => Entry.File.IsNowPlaying;
+}

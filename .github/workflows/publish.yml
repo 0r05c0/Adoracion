@@ -1,0 +1,53 @@
+name: publish
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    name: win-x64 and linux-x64 packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: bash packaging/publish.sh
+
+      - name: Assert package layout
+        run: |
+          set -euo pipefail
+          test -f artifacts/installer/LICENSE
+          test -f artifacts/installer/THIRD-PARTY-NOTICES.md
+          test ! -e artifacts/linux-x64/libvlc
+          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'LICENSE'
+          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'THIRD-PARTY-NOTICES.md'
+          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'libvlc/'
+          unzip -l artifacts/Adoracion-win-x64.zip | grep -q 'libvlc/COPYING.LIB'
+          tar -tzf artifacts/Adoracion-linux-x64.tar.gz | grep -q 'LICENSE'
+          tar -tzf artifacts/Adoracion-linux-x64.tar.gz | grep -q 'THIRD-PARTY-NOTICES.md'
+          if tar -tzf artifacts/Adoracion-linux-x64.tar.gz | grep -q 'libvlc/'; then
+            echo "The linux tarball must not contain libvlc/."
+            exit 1
+          fi
+          if grep -qi linux packaging/installer_script.iss; then
+            echo "The installer script must not claim to cover Linux."
+            exit 1
+          fi
+          grep -q 'LibVLC engine' packaging/installer_script.iss
+          grep -q 'Flags: unchecked' packaging/installer_script.iss
+          grep -q 'LicenseFile=' packaging/installer_script.iss
+          grep -q 'THIRD-PARTY-NOTICES.md' packaging/installer_script.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Adoracion-packages
+          path: |
+            artifacts/Adoracion-win-x64.zip
+            artifacts/Adoracion-linux-x64.tar.gz

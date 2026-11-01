@@ -19,7 +19,7 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 - Every engine delivers a Core `VideoFrame`, painted by one `VideoSurface` control. `VideoView` and `VLCViewer` go away in story 15. Engine types stay inside their adapter. View models do not reference Avalonia.
 - The media engine selector lives on Settings: general (story 28). A missing LibVLC falls back to Native.
 - License is GPL-3.0-or-later. `LICENSE` and `THIRD-PARTY-NOTICES.md` land in story 1. A new package updates the notices in the same pull request.
-- CI runs `dotnet test` on Windows and Ubuntu from story 1.
+- CI runs `dotnet test` on Windows and Ubuntu from story 1. Story 35 adds a publish workflow for `win-x64` and `linux-x64`. The `osx-x64` runtime identifier stays in the project and is not published.
 - OS ports for file reveal, drives, and displays. One desktop project. No separate Windows or Linux projects.
 - The default hymns library is `Adoracion` under the user's Music folder. It is a fixed, non-deletable row on the Settings folders tab. A writable legacy `Hymns` folder next to the executable is kept when it already contains files.
 - Ship Windows and Linux, including a Flatpak. macOS is a later plan. Do not start it while stories 1–36 are open.
@@ -49,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 33: the update check. Compare the local version with a release. Flatpak skips the check. Linux notifies without applying. Windows can offer apply. Story 35 is packaging.
+Story 36: the Linux Flatpak. Story 33, the update check, is still open.
+
+Story 35 landed: publish builds a self-contained `win-x64` zip and a `linux-x64` tarball. The zip includes `libvlc/` and `libvlc/COPYING.LIB`. The tarball has no `libvlc/` folder. The Windows installer offers "LibVLC engine" unchecked and shows `LICENSE`. `osx-x64` stays in the project and is not published.
 
 Story 34 landed: the audience visualizer reads levels from the playback port. Silence stays hidden, a raised level shows the bars, and stop clears them. Tests do not open an audio device.
 
@@ -109,3 +111,4 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 31: display and theme. The screen page stores the audience display. One screen disables the dropdown, and a missing id falls back. The appearance page lists the themes for the current mode, applies a choice at once, and saves it only when that succeeds. Opening the themes folder creates it and reveals it.
 - Story 32: splash and startup. The splash closes before the operator window opens. The container resolves playback and settings. Windows uses Media Foundation, its drive list, and Explorer. Linux uses GStreamer, its drive list, and xdg-open. A saved LibVLC choice is kept only when detection finds it.
 - Story 34: audience visualizer. Levels come from the playback port. Silence stays hidden, a raised level shows the bars, and stop clears them. The view model does not read an engine audio callback.
+- Story 35: Windows and Linux packages. The publish workflow checks `LICENSE` and `THIRD-PARTY-NOTICES.md` in the installer output, the zip, and the tarball. The zip has `libvlc/` and `libvlc/COPYING.LIB`. The tarball does not. The installer is Windows only and leaves "LibVLC engine" unchecked. `osx-x64` is not published.

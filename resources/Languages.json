@@ -3,12 +3,18 @@
     "__displayName": "English",
     "Button_Play": "Play",
     "Label_Playlist": "Playlist",
-    "Label_LibraryEmpty": "No media files found in this folder."
+    "Label_LibraryEmpty": "No media files found in this folder.",
+    "Splash_InitUI": "Initializing interface...",
+    "Splash_Hymns": "Loading hymn files...",
+    "Splash_Visualizer": "Preparing visualizer..."
   },
   "es": {
     "__displayName": "Español",
     "Button_Play": "Reproducir",
     "Label_Playlist": "Lista de reproducción",
-    "Label_LibraryEmpty": "No hay archivos multimedia en esta carpeta."
+    "Label_LibraryEmpty": "No hay archivos multimedia en esta carpeta.",
+    "Splash_InitUI": "Inicializando interfaz...",
+    "Splash_Hymns": "Cargando archivos de himnos...",
+    "Splash_Visualizer": "Preparando visualizador..."
   }
 }

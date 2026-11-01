@@ -32,4 +32,9 @@
   <ItemGroup>
     <Content Include="..\..\resources\Languages.json" Link="resources\Languages.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaXaml Remove="Themes\**" />
+    <AvaloniaResource Include="Themes\**" />
+  </ItemGroup>
 </Project>

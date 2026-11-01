@@ -11,8 +11,10 @@
  */
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Themes.Fluent;
 
 [assembly: AvaloniaTestApplication(typeof(Adoracion.UITests.HeadlessAppBuilder))]
@@ -30,6 +32,15 @@ public class HeadlessApp : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        var baseUri = new Uri("avares://Adoracion.App/");
+        Resources.MergedDictionaries.Add(new ResourceInclude(baseUri)
+        {
+            Source = new Uri("avares://Adoracion.App/Themes/Icons.axaml")
+        });
+        Styles.Add(new StyleInclude(baseUri)
+        {
+            Source = new Uri("avares://Adoracion.App/Themes/DarkTheme.axaml")
+        });
     }
 }
 

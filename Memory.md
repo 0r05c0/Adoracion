@@ -49,7 +49,9 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 27a: splash screen. It also creates `Themes/`, `Icons.axaml`, and sections 1 to 4 of `DarkTheme.axaml`. Then 27b (player layout) and 27c (settings layout). The reference screenshots are in `docs/reference/`.
+Story 27b: player layout. It fills the remaining control styles and rebuilds the operator window from skinnable controls. Then 27c (settings layout). The reference screenshots are in `docs/reference/`.
+
+Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus the splash styles and `SplashCardTheme`, and a splash window that is not shown at startup. A palette override recolors the `Primary` brush.
 
 Story 27 (themes and user skins) waits until 27a, 27b, and 27c land. Then the saved theme name and mode are applied when the app starts, and user themes load from app data.
 

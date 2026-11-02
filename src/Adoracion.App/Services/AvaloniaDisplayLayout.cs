@@ -46,17 +46,21 @@ public sealed class AvaloniaDisplayLayout : IDisplayLayout
     {
         get
         {
-            var list = new List<DisplayScreen>();
-            var index = 0;
-            foreach (var screen in _screens.All)
-            {
-                var id = _detailsRequested && !string.IsNullOrWhiteSpace(screen.DisplayName)
+            var all = _screens.All;
+            var names = all
+                .Select((screen, index) => _detailsRequested && !string.IsNullOrWhiteSpace(screen.DisplayName)
                     ? screen.DisplayName!
-                    : "screen-" + index;
+                    : "screen-" + index)
+                .ToList();
+            var ids = ScreenIds.Unique(names);
+            var list = new List<DisplayScreen>();
+            for (var index = 0; index < all.Count; index++)
+            {
+                var screen = all[index];
                 var bounds = screen.Bounds;
                 var work = screen.WorkingArea;
                 list.Add(new DisplayScreen(
-                    id,
+                    ids[index],
                     bounds.X,
                     bounds.Y,
                     bounds.Width,
@@ -67,7 +71,6 @@ public sealed class AvaloniaDisplayLayout : IDisplayLayout
                     work.Height,
                     screen.IsPrimary,
                     screen.Scaling));
-                index++;
             }
 
             return list;
@@ -97,17 +100,5 @@ public static class WindowPlacement
         window.Position = new PixelPoint(rect.X, rect.Y);
         window.Width = rect.Width;
         window.Height = rect.Height;
-    }
-
-    /// <summary>
-    /// Fills <paramref name="rect"/> with the audience window and removes its frame.
-    /// </summary>
-    /// <param name="window">The audience window.</param>
-    /// <param name="rect">The audience screen bounds.</param>
-    public static void FillScreen(Window window, ScreenRect rect)
-    {
-        window.WindowState = WindowState.Normal;
-        MoveTo(window, rect);
-        window.WindowState = WindowState.FullScreen;
     }
 }

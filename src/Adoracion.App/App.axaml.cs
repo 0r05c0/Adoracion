@@ -30,9 +30,6 @@ namespace Adoracion.App
 {
     public partial class App : Application
     {
-        // Expose the MediaWindow instance so other views can use it
-        public static MediaWindow? MediaWindowInstance { get; private set; }
-
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
@@ -114,7 +111,7 @@ namespace Adoracion.App
                     var playback = provider.GetRequiredService<IPlaybackService>();
                     var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
-                    var audience = new AudienceViewModel();
+                    var audience = new AudienceViewModel(playback, provider.GetRequiredService<IUiScheduler>());
                     var mediaWindow = new MediaWindow
                     {
                         DataContext = audience
@@ -124,7 +121,6 @@ namespace Adoracion.App
                         playback,
                         AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
-                    MediaWindowInstance = mediaWindow;
                     if (playback is EnginePlayback engine)
                     {
                         engine.FrameReady += (_, frame) =>
@@ -138,7 +134,7 @@ namespace Adoracion.App
                     mainWindow.Initialize(filePicker);
 
                     // Wire up closing logic
-                    mainWindow.Closed += (s, e) => mediaWindow.Close();
+                    mainWindow.Closed += (s, e) => mediaWindow.Shutdown();
 
                     splashModel.SetStatus("Splash_Visualizer");
                     splash.Close();
@@ -147,13 +143,21 @@ namespace Adoracion.App
                     mediaWindow.Show();
 
                     // Ensure MediaWindow closes when the application exits
-                    desktop.Exit += (s, e) => mediaWindow.Close();
+                    desktop.Exit += (s, e) => mediaWindow.Shutdown();
 
+                    WindowArrangement? arrangement = null;
                     mainWindow.Opened += (_, _) =>
                     {
-                        PlaceOperator(mainWindow, provider);
-                        PlaceAudience(mainWindow, mediaWindow, provider);
+                        var settings = provider.GetRequiredService<ISettingsStore>();
+                        arrangement = new WindowArrangement(
+                            mainWindow,
+                            mediaWindow,
+                            new AvaloniaDisplayLayout(mainWindow.Screens),
+                            () => settings.GetSetting(SettingKeys.SelectedScreen),
+                            provider.GetRequiredService<ILoggingService>());
+                        arrangement.Apply();
                     };
+                    mediaWindow.Opened += (_, _) => arrangement?.Apply();
 
                     mainWindow.UseSettings(() =>
                     {
@@ -230,28 +234,6 @@ namespace Adoracion.App
             var applier = provider.GetRequiredService<IThemeApplier>();
             if (!applier.Apply(choice).Applied)
                 applier.Apply(new ThemeChoice(ThemeMode.Dark, null));
-        }
-
-        private static void PlaceOperator(MainWindow window, System.IServiceProvider provider)
-        {
-            var layout = new AvaloniaDisplayLayout(window.Screens);
-            var settings = provider.GetRequiredService<ISettingsStore>();
-            var selection = new DisplaySelection(layout, () => settings.GetSetting(SettingKeys.SelectedScreen));
-            var op = layout.Screens.FirstOrDefault(screen => screen.Id == selection.Current.OperatorId);
-            if (op is null)
-                return;
-
-            WindowPlacement.MoveTo(window, DisplayPlacement.Maximize(op));
-        }
-
-        private static void PlaceAudience(MainWindow window, MediaWindow audience, System.IServiceProvider provider)
-        {
-            var layout = new AvaloniaDisplayLayout(window.Screens);
-            var settings = provider.GetRequiredService<ISettingsStore>();
-            var selection = new DisplaySelection(layout, () => settings.GetSetting(SettingKeys.SelectedScreen));
-            var bounds = DisplayPlacement.Audience(layout.Screens, selection.Current);
-            if (bounds is { } rect)
-                WindowPlacement.FillScreen(audience, rect);
         }
     }
 }

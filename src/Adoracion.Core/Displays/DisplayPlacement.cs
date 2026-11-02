@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -21,6 +22,13 @@ namespace Adoracion.Core.Displays;
 /// <param name="AudienceId">The audience screen, or null when there is no display.</param>
 /// <param name="OperatorId">The operator screen, or null when there is no display.</param>
 public readonly record struct DisplayChoice(string? AudienceId, string? OperatorId);
+
+/// <summary>
+/// Where each window goes.
+/// </summary>
+/// <param name="Operator">The work area the operator window fills, or null with no display.</param>
+/// <param name="Audience">The bounds the audience window fills, or null when it shares the operator screen.</param>
+public readonly record struct DisplayPlan(ScreenRect? Operator, ScreenRect? Audience);
 
 /// <summary>
 /// Chooses the audience screen and the work-area rectangle for maximize.
@@ -41,10 +49,56 @@ public static class DisplayPlacement
         if (screens.Count == 1)
             return new DisplayChoice(screens[0].Id, screens[0].Id);
 
-        var audience = screens.FirstOrDefault(screen => screen.Id == savedId);
-        audience ??= screens.FirstOrDefault(screen => !screen.IsPrimary) ?? screens[0];
-        var op = screens.First(screen => screen.Id != audience.Id);
-        return new DisplayChoice(audience.Id, op.Id);
+        var (audienceIndex, operatorIndex) = Roles(screens, savedId);
+        return new DisplayChoice(screens[audienceIndex].Id, screens[operatorIndex].Id);
+    }
+
+    /// <summary>
+    /// Plans both windows: the operator work area and the audience bounds.
+    /// </summary>
+    /// <param name="screens">The current displays.</param>
+    /// <param name="savedId">The saved audience screen id.</param>
+    /// <returns>The plan. The audience is null with one screen or none, so the audience window must not cover the operator.</returns>
+    public static DisplayPlan Plan(IReadOnlyList<DisplayScreen> screens, string? savedId)
+    {
+        if (screens.Count == 0)
+            return new DisplayPlan(null, null);
+
+        if (screens.Count == 1)
+            return new DisplayPlan(Maximize(screens[0]), null);
+
+        var (audienceIndex, operatorIndex) = Roles(screens, savedId);
+        var audience = screens[audienceIndex];
+        return new DisplayPlan(
+            Maximize(screens[operatorIndex]),
+            new ScreenRect(audience.X, audience.Y, audience.Width, audience.Height));
+    }
+
+    // Two screens that report the same name still get different roles, because the roles are indexes.
+    private static (int Audience, int Operator) Roles(IReadOnlyList<DisplayScreen> screens, string? savedId)
+    {
+        var audienceIndex = IndexOf(screens, screen => screen.Id == savedId);
+        if (audienceIndex < 0)
+            audienceIndex = IndexOf(screens, screen => !screen.IsPrimary);
+        if (audienceIndex < 0)
+            audienceIndex = 0;
+
+        var operatorIndex = IndexOf(screens, (_, index) => index != audienceIndex);
+        return (audienceIndex, operatorIndex);
+    }
+
+    private static int IndexOf(IReadOnlyList<DisplayScreen> screens, Func<DisplayScreen, bool> match) =>
+        IndexOf(screens, (screen, _) => match(screen));
+
+    private static int IndexOf(IReadOnlyList<DisplayScreen> screens, Func<DisplayScreen, int, bool> match)
+    {
+        for (var index = 0; index < screens.Count; index++)
+        {
+            if (match(screens[index], index))
+                return index;
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -59,21 +113,6 @@ public static class DisplayPlacement
             return screens.Count == 0 ? string.Empty : screens[0].Id;
 
         return screens.First(screen => screen.Id != audienceId).Id;
-    }
-
-    /// <summary>
-    /// Returns the full bounds of the audience screen when it is not the operator screen.
-    /// </summary>
-    /// <param name="screens">The current displays.</param>
-    /// <param name="choice">The audience and operator screens.</param>
-    /// <returns>The audience bounds, or null when one screen is shared and the audience window must not cover the operator.</returns>
-    public static ScreenRect? Audience(IReadOnlyList<DisplayScreen> screens, DisplayChoice choice)
-    {
-        if (choice.AudienceId is null || choice.AudienceId == choice.OperatorId)
-            return null;
-
-        var screen = screens.FirstOrDefault(candidate => candidate.Id == choice.AudienceId);
-        return screen is null ? null : new ScreenRect(screen.X, screen.Y, screen.Width, screen.Height);
     }
 
     /// <summary>

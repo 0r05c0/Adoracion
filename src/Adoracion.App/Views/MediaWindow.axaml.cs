@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using System;
-using System.IO;
+using System.ComponentModel;
 using Adoracion.App.Controls;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Input;
@@ -14,6 +14,8 @@ namespace Adoracion.App.Views
         private VideoSurface? _videoSurface;
         private ImageViewer? _imgViewer;
         private AudienceOverlayViewModel? _overlay;
+        private AudienceViewModel? _audience;
+        private bool _closing;
 
         public MediaWindow()
         {
@@ -44,10 +46,45 @@ namespace Adoracion.App.Views
         /// <param name="overlay">The overlay view model.</param>
         public void AttachOverlay(AudienceOverlayViewModel overlay)
         {
+            if (_overlay is not null)
+                _overlay.CloseRequested -= OnCloseRequested;
+
             _overlay = overlay;
-            var panel = this.FindControl<Control>("AudienceOverlay");
-            if (panel is not null)
-                panel.DataContext = overlay;
+            _overlay.CloseRequested += OnCloseRequested;
+            foreach (var name in new[] { "AudienceOverlay", "OverlayClose" })
+            {
+                var control = this.FindControl<Control>(name);
+                if (control is not null)
+                    control.DataContext = overlay;
+            }
+        }
+
+        /// <summary>
+        /// Closes the window for good. The close button and Alt+F4 only hide it, so the next media start can bring it back.
+        /// </summary>
+        public void Shutdown()
+        {
+            _closing = true;
+            Close();
+        }
+
+        /// <inheritdoc />
+        protected override void OnClosing(WindowClosingEventArgs e)
+        {
+            base.OnClosing(e);
+            if (_closing)
+                return;
+
+            e.Cancel = true;
+            Hide();
+        }
+
+        private void OnCloseRequested(object? sender, EventArgs e) => Hide();
+
+        private void OnShowRequested(object? sender, EventArgs e)
+        {
+            if (!IsVisible)
+                Show();
         }
 
         /// <inheritdoc />
@@ -70,38 +107,28 @@ namespace Adoracion.App.Views
             AvaloniaXamlLoader.Load(this);
         }
 
-        /// <summary>
-        /// Shows a video in the interim viewer, or an image in the image viewer.
-        /// </summary>
-        /// <param name="path">The media file to show.</param>
-        public void ShowMedia(string path)
+        /// <inheritdoc />
+        protected override void OnDataContextChanged(EventArgs e)
         {
-            if (DataContext is AudienceViewModel audience)
+            base.OnDataContextChanged(e);
+            if (_audience is not null)
             {
-                audience.Show(path);
-                if (audience.IsImageVisible)
-                    _imgViewer?.SetImage(path);
-                return;
+                _audience.PropertyChanged -= OnAudienceChanged;
+                _audience.ShowRequested -= OnShowRequested;
             }
 
-            var ext = Path.GetExtension(path)?.ToLowerInvariant();
+            _audience = DataContext as AudienceViewModel;
+            if (_audience is not null)
+            {
+                _audience.PropertyChanged += OnAudienceChanged;
+                _audience.ShowRequested += OnShowRequested;
+            }
+        }
 
-            if (ext == ".mp4" || ext == ".avi" || ext == ".mkv" || ext == ".webm")
-            {
-                Console.WriteLine("[MediaWindow] Detected video file");
-                if (_imgViewer != null) _imgViewer.IsVisible = false;
-                if (_videoSurface != null) _videoSurface.IsVisible = true;
-            }
-            else
-            {
-                Console.WriteLine("[MediaWindow] Detected image file");
-                if (_videoSurface != null) _videoSurface.IsVisible = false;
-                if (_imgViewer != null)
-                {
-                    _imgViewer.IsVisible = true;
-                    _imgViewer.SetImage(path);
-                }
-            }
+        private void OnAudienceChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(AudienceViewModel.ImagePath) && _audience?.ImagePath is { } path)
+                _imgViewer?.SetImage(path);
         }
     }
 }

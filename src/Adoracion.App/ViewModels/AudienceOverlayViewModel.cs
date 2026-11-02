@@ -96,6 +96,17 @@ public partial class AudienceOverlayViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Occurs when the operator asks to close the audience window.
+    /// </summary>
+    public event EventHandler? CloseRequested;
+
+    /// <summary>
+    /// Asks the audience window to close. The view model has no window reference.
+    /// </summary>
+    [RelayCommand]
+    private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
     /// Plays or pauses through the transport.
     /// </summary>
     [RelayCommand]

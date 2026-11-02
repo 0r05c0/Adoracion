@@ -88,21 +88,84 @@ public class DisplayPlacementTests
     }
 
     /// <summary>
-    /// The audience window fills the audience screen when there are two screens, and stays put on one screen.
+    /// The audience window fills the second screen. The operator fills the primary work area.
     /// </summary>
     [Fact]
-    public void The_audience_window_fills_the_second_screen_only()
+    public void The_audience_fills_the_second_screen_and_the_operator_the_primary_work_area()
     {
-        var primary = Screen("primary", primary: true, x: 0);
-        var projector = Screen("projector", primary: false, x: 1920);
-        var screens = new[] { primary, projector };
+        var screens = new[] { Screen("primary", primary: true, x: 0), Screen("projector", primary: false, x: 1920) };
 
-        var two = DisplayPlacement.Audience(screens, DisplayPlacement.Select(screens, null));
-        Assert.Equal(new ScreenRect(1920, 0, 1920, 1080), two);
+        var plan = DisplayPlacement.Plan(screens, null);
 
-        var one = new[] { primary };
-        Assert.Null(DisplayPlacement.Audience(one, DisplayPlacement.Select(one, null)));
-        Assert.Null(DisplayPlacement.Audience(Array.Empty<DisplayScreen>(), new DisplayChoice(null, null)));
+        Assert.Equal(new ScreenRect(1920, 0, 1920, 1080), plan.Audience);
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), plan.Operator);
+    }
+
+    /// <summary>
+    /// A projector to the left of the primary screen has negative coordinates and still gets the audience.
+    /// </summary>
+    [Fact]
+    public void A_screen_left_of_the_primary_keeps_its_negative_origin()
+    {
+        var screens = new[] { Screen("projector", primary: false, x: -1920), Screen("primary", primary: true, x: 0) };
+
+        var plan = DisplayPlacement.Plan(screens, null);
+
+        Assert.Equal(new ScreenRect(-1920, 0, 1920, 1080), plan.Audience);
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), plan.Operator);
+    }
+
+    /// <summary>
+    /// With three screens the saved id wins, a missing id falls back to the first non-primary screen, and the operator never shares it.
+    /// </summary>
+    [Fact]
+    public void Three_screens_use_the_saved_id_or_the_first_non_primary()
+    {
+        var screens = new[]
+        {
+            Screen("primary", primary: true, x: 0),
+            Screen("left", primary: false, x: 1920),
+            Screen("right", primary: false, x: 3840)
+        };
+
+        Assert.Equal(new ScreenRect(3840, 0, 1920, 1080), DisplayPlacement.Plan(screens, "right").Audience);
+        Assert.Equal(new ScreenRect(1920, 0, 1920, 1080), DisplayPlacement.Plan(screens, "gone").Audience);
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), DisplayPlacement.Plan(screens, "right").Operator);
+    }
+
+    /// <summary>
+    /// One screen is shared, so the audience has no bounds of its own. No screens plan nothing.
+    /// </summary>
+    [Fact]
+    public void One_screen_is_shared_and_no_screen_plans_nothing()
+    {
+        var one = DisplayPlacement.Plan(new[] { Screen("primary", primary: true, x: 0) }, null);
+        Assert.Null(one.Audience);
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), one.Operator);
+
+        var none = DisplayPlacement.Plan(Array.Empty<DisplayScreen>(), null);
+        Assert.Null(none.Audience);
+        Assert.Null(none.Operator);
+    }
+
+    /// <summary>
+    /// Two screens with the same name still get different roles, and unique ids keep them apart.
+    /// </summary>
+    [Fact]
+    public void Screens_with_the_same_name_get_different_roles()
+    {
+        var same = new[] { Screen("Generic Monitor", primary: true, x: 0), Screen("Generic Monitor", primary: false, x: 1920) };
+
+        var plan = DisplayPlacement.Plan(same, null);
+        Assert.Equal(new ScreenRect(1920, 0, 1920, 1080), plan.Audience);
+        Assert.Equal(new ScreenRect(0, 0, 1920, 1040), plan.Operator);
+
+        var ids = ScreenIds.Unique(new[] { "Generic Monitor", "Generic Monitor", "HDMI-1" });
+        Assert.Equal(new[] { "Generic Monitor-0", "Generic Monitor-1", "HDMI-1" }, ids);
+        var choice = DisplayPlacement.Select(
+            new[] { Screen(ids[0], primary: true, x: 0), Screen(ids[1], primary: false, x: 1920) },
+            null);
+        Assert.NotEqual(choice.AudienceId, choice.OperatorId);
     }
 
     private static DisplayScreen Screen(string id, bool primary, int x) =>

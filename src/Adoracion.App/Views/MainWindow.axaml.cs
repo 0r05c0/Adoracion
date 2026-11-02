@@ -115,38 +115,7 @@ namespace Adoracion.App.Views
         public void Initialize(FilePickerService filePickerService)
         {
             _filePickerService = filePickerService;
-
-            // Subscribe to MediaPath changes from the ViewModel to display media in MediaWindow
-            if (DataContext is INotifyPropertyChanged npc)
-            {
-                npc.PropertyChanged += OnViewModelPropertyChanged;
-            }
         }
-
-private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-{
-    Console.WriteLine($"[MainWindow] PropertyChanged: {e.PropertyName}");
-    if (e.PropertyName == nameof(PlayerViewModel.MediaPath))
-    {
-        // Retrieve the current MediaPath from the ViewModel
-        var vm = DataContext as PlayerViewModel;
-        var path = vm?.MediaPath;
-        Console.WriteLine($"[MainWindow] MediaPath changed to: {path}");
-        
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!string.IsNullOrWhiteSpace(path) && App.MediaWindowInstance != null)
-            {
-                Console.WriteLine("[MainWindow] Showing media in MediaWindow");
-                App.MediaWindowInstance.ShowMedia(path);
-            }
-            else
-            {
-                Console.WriteLine("[MainWindow] MediaWindowInstance is null");
-            }
-        });
-    }
-}
 
         protected override void OnLoaded(RoutedEventArgs e)
         {

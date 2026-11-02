@@ -43,6 +43,24 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// A video played from the playlist reaches the audience window, and stopping clears it.
+    /// </summary>
+    [Fact]
+    public async Task Playing_a_video_shows_it_on_the_audience_window()
+    {
+        var playback = new FakePlaybackService();
+        var audience = new AudienceViewModel(playback);
+        var viewModel = Create(playback, out _);
+        viewModel.Add(new MediaFile { Name = "Sermon", FilePath = "sermon.mp4", Type = MediaType.Video });
+
+        await viewModel.PlayCommand.ExecuteAsync(viewModel.Items[0]);
+        Assert.True(audience.IsVideoVisible);
+
+        playback.Stop();
+        Assert.False(audience.IsVideoVisible);
+    }
+
+    /// <summary>
     /// A drop moves the row to the new index.
     /// </summary>
     [Fact]

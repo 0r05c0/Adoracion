@@ -69,12 +69,18 @@ public sealed class EnginePlayback : IPlaybackService
     /// <param name="filePath">The media file.</param>
     /// <param name="token">Cancels the wait for the engine to open.</param>
     /// <returns>The engine's play task.</returns>
-    public Task PlayAsync(string filePath, CancellationToken token = default)
+    public async Task PlayAsync(string filePath, CancellationToken token = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureEngine();
-        return _engine!.PlayAsync(filePath, token);
+        await _engine!.PlayAsync(filePath, token);
+        NowPlayingChanged?.Invoke(this, filePath);
     }
+
+    /// <summary>
+    /// Occurs with the path once the engine has opened the item, and with null after <see cref="Stop"/>.
+    /// </summary>
+    public event EventHandler<string?>? NowPlayingChanged;
 
     /// <summary>
     /// Pauses or resumes the active engine.
@@ -84,7 +90,11 @@ public sealed class EnginePlayback : IPlaybackService
     /// <summary>
     /// Stops the active engine.
     /// </summary>
-    public void Stop() => _engine?.Stop();
+    public void Stop()
+    {
+        _engine?.Stop();
+        NowPlayingChanged?.Invoke(this, null);
+    }
 
     /// <summary>
     /// Stores the volume and forwards it when an engine exists.

@@ -110,6 +110,41 @@ public class AudienceOverlayTests
         Assert.Equal(new[] { "play", "pause" }, playback.Calls);
     }
 
+    /// <summary>
+    /// The close command raises CloseRequested, and a pending hide of the controls does not cancel it.
+    /// </summary>
+    [Fact]
+    public void Close_raises_the_request_without_touching_the_transport()
+    {
+        var playback = new FakePlaybackService();
+        var overlay = new AudienceOverlayViewModel(playback, AudienceAppearance.Read(new FakeSettingsStore()), new QueueScheduler(), _ => false);
+        var requests = 0;
+        overlay.CloseRequested += (_, _) => requests++;
+
+        overlay.MouseMove();
+        overlay.CloseCommand.Execute(null);
+
+        Assert.Equal(1, requests);
+        Assert.Empty(playback.Calls);
+    }
+
+    /// <summary>
+    /// A playback start asks for the audience window, so a closed window comes back.
+    /// </summary>
+    [Fact]
+    public async Task Playback_start_requests_the_audience_window()
+    {
+        var playback = new FakePlaybackService();
+        var audience = new AudienceViewModel(playback);
+        var requests = 0;
+        audience.ShowRequested += (_, _) => requests++;
+
+        await playback.PlayAsync("hymn.mp3");
+        playback.Stop();
+
+        Assert.Equal(1, requests);
+    }
+
     private static AudienceAppearance Overlay(string background, string path, string text)
     {
         var store = new FakeSettingsStore();

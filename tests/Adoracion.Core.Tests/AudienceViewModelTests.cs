@@ -11,6 +11,7 @@
  */
 
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Tests.Fakes;
 
 namespace Adoracion.Core.Tests;
 
@@ -46,6 +47,44 @@ public class AudienceViewModelTests
         {
             File.Delete(image);
         }
+    }
+
+    /// <summary>
+    /// The audience follows the playback port: a video shows, an audio file clears it, and stop returns to idle.
+    /// </summary>
+    [Fact]
+    public async Task Playback_events_drive_the_audience()
+    {
+        var playback = new FakePlaybackService();
+        var audience = new AudienceViewModel(playback);
+
+        await playback.PlayAsync("sermon.mp4");
+        Assert.Equal(AudiencePhase.VideoPlaying, audience.Phase);
+        Assert.True(audience.IsVideoVisible);
+
+        await playback.PlayAsync("hymn.mp3");
+        Assert.False(audience.IsVideoVisible);
+
+        await playback.PlayAsync("sermon.mp4");
+        playback.Stop();
+        Assert.Equal(AudiencePhase.Idle, audience.Phase);
+    }
+
+    /// <summary>
+    /// A port event from a worker thread goes through the scheduler.
+    /// </summary>
+    [Fact]
+    public async Task Playback_events_use_the_scheduler()
+    {
+        var playback = new FakePlaybackService();
+        var posted = new List<Action>();
+        var audience = new AudienceViewModel(playback, new ListScheduler(posted));
+
+        await playback.PlayAsync("sermon.mp4");
+        Assert.False(audience.IsVideoVisible);
+
+        posted.ForEach(action => action());
+        Assert.True(audience.IsVideoVisible);
     }
 
     /// <summary>
@@ -86,6 +125,15 @@ public class AudienceViewModelTests
             File.Delete(first);
             File.Delete(second);
         }
+    }
+
+    private sealed class ListScheduler : Adoracion.Core.Scheduling.IUiScheduler
+    {
+        private readonly List<Action> _posted;
+
+        public ListScheduler(List<Action> posted) => _posted = posted;
+
+        public void Post(Action action) => _posted.Add(action);
     }
 
     private static string TempImage()

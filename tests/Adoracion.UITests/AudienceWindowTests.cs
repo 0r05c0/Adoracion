@@ -14,6 +14,11 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
+using Adoracion.Core.Interfaces;
+using Adoracion.Core.Media;
+using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
+using Avalonia.Input;
 
 namespace Adoracion.UITests;
 
@@ -43,11 +48,120 @@ public class AudienceWindowTests
             audience.Show("sermon.mp4");
             Assert.False(window.FindControl<Control>("ImgViewer")!.IsVisible);
             Assert.True(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
-            window.Close();
+            window.Shutdown();
         }
         finally
         {
             File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    /// A video that starts through the playback port, not through the open-file command, shows on the audience surface.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_video_started_through_the_port_shows_on_the_audience_surface()
+    {
+        var playback = new AnnouncingPlayback();
+        var window = new MediaWindow { DataContext = new AudienceViewModel(playback) };
+        window.Show();
+        Assert.False(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
+
+        await playback.PlayAsync("sermon.mp4");
+        window.VideoSurface!.Present(new VideoFrame(8, 8, 32, new byte[8 * 32]));
+
+        Assert.True(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
+        Assert.Equal(8, window.VideoSurface.FrameWidth);
+        window.Shutdown();
+    }
+
+    /// <summary>
+    /// A full screen audience window has a close button that shows on mouse move. It hides the window, and the next play brings it back.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_close_button_hides_the_window_and_playback_brings_it_back()
+    {
+        var playback = new AnnouncingPlayback();
+        var scheduler = new HeldScheduler();
+        var window = new MediaWindow { DataContext = new AudienceViewModel(playback), WindowState = WindowState.FullScreen };
+        var overlay = new AudienceOverlayViewModel(playback, AudienceAppearance.Read(new MemorySettings()), scheduler, _ => false);
+        window.AttachOverlay(overlay);
+        window.Show();
+
+        var close = window.FindControl<Button>("OverlayClose")!;
+        Assert.False(close.IsVisible);
+
+        overlay.MouseMove();
+        Assert.True(close.IsVisible);
+
+        close.Command!.Execute(null);
+        Assert.False(window.IsVisible);
+
+        await playback.PlayAsync("sermon.mp4");
+        Assert.True(window.IsVisible);
+        window.Shutdown();
+    }
+
+    private sealed class HeldScheduler : IUiScheduler
+    {
+        public void Post(Action action)
+        {
+        }
+    }
+
+    private sealed class MemorySettings : ISettingsStore
+    {
+        public event EventHandler<SettingChangedEventArgs>? SettingChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public string GetSetting(string key, string defaultValue = "") => defaultValue;
+
+        public void SetSetting(string key, string value)
+        {
+        }
+    }
+
+    private sealed class AnnouncingPlayback : IPlaybackService
+    {
+        public bool IsPlaying => false;
+
+        public event EventHandler? PlaybackStateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event EventHandler<string?>? NowPlayingChanged;
+
+        public Task PlayAsync(string filePath, CancellationToken token = default)
+        {
+            NowPlayingChanged?.Invoke(this, filePath);
+            return Task.CompletedTask;
+        }
+
+        public void TogglePlayPause()
+        {
+        }
+
+        public void Stop() => NowPlayingChanged?.Invoke(this, null);
+
+        public void SetVolume(int volume)
+        {
+        }
+
+        public long GetTime() => 0;
+
+        public void SetTime(long time)
+        {
+        }
+
+        public long GetDuration() => 0;
+
+        public void Dispose()
+        {
         }
     }
 }

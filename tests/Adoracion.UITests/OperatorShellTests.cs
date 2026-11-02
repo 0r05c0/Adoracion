@@ -14,6 +14,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -67,6 +68,28 @@ public class OperatorShellTests
 
         Assert.True(preview.Bounds.Width <= 100, $"preview width {preview.Bounds.Width}");
         Assert.True(preview.Bounds.Height <= 56, $"preview height {preview.Bounds.Height}");
+        window.Close();
+    }
+
+    /// <summary>
+    /// The miniature sits to the right of the playback buttons and to the left of the volume slider.
+    /// </summary>
+    [AvaloniaFact]
+    public void Preview_sits_to_the_right_of_the_playback_controls()
+    {
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var window = new MainWindow { DataContext = viewModel, Width = 900, Height = 600 };
+        window.Show();
+
+        var next = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PART_Next");
+        var preview = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Preview");
+        var volume = window.GetVisualDescendants().OfType<Slider>().First(slider => slider.Name == "PART_Volume");
+        var nextRight = next.TranslatePoint(new Point(next.Bounds.Width, 0), window)!.Value.X;
+        var previewLeft = preview.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        var volumeLeft = volume.TranslatePoint(new Point(0, 0), window)!.Value.X;
+
+        Assert.True(previewLeft > nextRight, $"preview {previewLeft} is not right of next {nextRight}");
+        Assert.True(volumeLeft > previewLeft, $"volume {volumeLeft} is not right of preview {previewLeft}");
         window.Close();
     }
 

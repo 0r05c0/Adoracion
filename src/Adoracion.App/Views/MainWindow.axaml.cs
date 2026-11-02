@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -30,11 +31,14 @@ namespace Adoracion.App.Views
         private PlaylistFileViewModel? _playlistFiles;
         private SettingsWindow? _settings;
         private Func<SettingsViewModel>? _createSettings;
-        private bool _workAreaFilled;
+        private Border? _frame;
+        private const double RestoredWidth = 1100;
+        private const double RestoredHeight = 720;
 
         public MainWindow()
         {
             InitializeComponent();
+            PositionChanged += (_, _) => UpdateFrame();
             var title = this.FindControl<TitleBar>("TitleBar");
             if (title is not null)
             {
@@ -72,6 +76,7 @@ namespace Adoracion.App.Views
             Playlist = this.FindControl<PlaylistView>("Playlist");
             Transport = this.FindControl<TransportBar>("Transport");
             TitleBar = this.FindControl<TitleBar>("TitleBar");
+            _frame = this.FindControl<Border>("WindowFrame");
         }
 
         /// <summary>
@@ -130,25 +135,49 @@ namespace Adoracion.App.Views
 
         private void ToggleWorkArea()
         {
+            var area = WorkArea();
+            if (area is not { } work)
+                return;
+
+            if (WindowState != WindowState.Normal)
+                WindowState = WindowState.Normal;
+
+            var scaling = DesktopScaling;
+            var target = WindowPlacement.Fills(this, work)
+                ? DisplayPlacement.Centered(work, (int)(RestoredWidth * scaling), (int)(RestoredHeight * scaling))
+                : work;
+            WindowPlacement.MoveTo(this, target);
+            UpdateFrame();
+        }
+
+        private ScreenRect? WorkArea()
+        {
+            if (!IsInitialized)
+                return null;
+
             var layout = new AvaloniaDisplayLayout(Screens);
             var screen = layout.Screens.FirstOrDefault(candidate =>
                 Position.X >= candidate.X && Position.X < candidate.X + candidate.Width &&
                 Position.Y >= candidate.Y && Position.Y < candidate.Y + candidate.Height)
                 ?? layout.Screens.FirstOrDefault();
-            if (screen is null)
+            return screen is null ? null : DisplayPlacement.Maximize(screen);
+        }
+
+        private void UpdateFrame()
+        {
+            if (_frame is null)
                 return;
 
-            if (_workAreaFilled)
-            {
-                WindowState = WindowState.Normal;
-                Width = 1100;
-                Height = 720;
-                _workAreaFilled = false;
-                return;
-            }
+            var filled = WorkArea() is not { } work || WindowPlacement.Fills(this, work);
+            _frame.Classes.Set("windowed", !filled);
+        }
 
-            WindowPlacement.MoveTo(this, DisplayPlacement.Maximize(screen));
-            _workAreaFilled = true;
+        /// <inheritdoc />
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == WidthProperty || change.Property == HeightProperty || change.Property == WindowStateProperty)
+                UpdateFrame();
         }
 
         private void OpenSettings()

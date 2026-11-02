@@ -13,6 +13,9 @@
 using System.IO;
 using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
+using Avalonia;
 using Avalonia.Headless.XUnit;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
@@ -89,6 +92,105 @@ public class LibraryBrowserTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// The tab row sits above the search box, and the search box holds its own icon and clear button.
+    /// </summary>
+    [AvaloniaFact]
+    public void Tabs_sit_above_a_search_box_with_icon_and_clear_button()
+    {
+        using var empty = new EmptyLibrary();
+        var (window, library) = empty.Show();
+
+        var tabs = library.FindControl<ListBox>("FavoritesTab")!;
+        var search = library.FindControl<TextBox>("LibrarySearch")!;
+        var clear = library.FindControl<Button>("LibrarySearchClear")!;
+        Assert.True(tabs.TranslatePoint(new Point(), window)!.Value.Y < search.TranslatePoint(new Point(), window)!.Value.Y);
+        Assert.IsType<Avalonia.Controls.PathIcon>(search.InnerLeftContent);
+        Assert.Same(search, clear.FindAncestorOfType<TextBox>());
+        Assert.False(clear.IsVisible);
+
+        empty.ViewModel.Search = "abc";
+        Assert.True(clear.IsVisible);
+        clear.Command!.Execute(null);
+        Assert.Equal(string.Empty, empty.ViewModel.Search);
+        window.Close();
+    }
+
+    /// <summary>
+    /// An empty folder tab shows a folder icon, and the empty favorites tab shows a star.
+    /// </summary>
+    [AvaloniaFact]
+    public void Empty_tabs_show_a_folder_or_a_star()
+    {
+        using var empty = new EmptyLibrary();
+        var (window, library) = empty.Show();
+
+        var folder = library.FindControl<Control>("LibraryEmptyFolder")!;
+        var star = library.FindControl<Control>("LibraryEmptyStar")!;
+        Assert.True(library.FindControl<Control>("LibraryEmpty")!.IsVisible);
+        Assert.True(folder.IsVisible);
+        Assert.False(star.IsVisible);
+
+        empty.ViewModel.SelectedTab = empty.ViewModel.Tabs[1];
+        Assert.False(folder.IsVisible);
+        Assert.True(star.IsVisible);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The window and the list share the surface color, and the selected tab is underlined in the main blue.
+    /// </summary>
+    [AvaloniaFact]
+    public void Window_list_and_selected_tab_use_the_theme_colors()
+    {
+        using var empty = new EmptyLibrary();
+        var (window, library) = empty.Show();
+
+        Assert.Equal(Avalonia.Media.Color.Parse("#1a1f2e"), ((Avalonia.Media.ISolidColorBrush)window.FindControl<Border>("WindowFrame")!.Background!).Color);
+        var rows = library.FindControl<ListBox>("LibraryRows")!;
+        Assert.Equal(Avalonia.Media.Colors.Transparent, ((Avalonia.Media.ISolidColorBrush)rows.Background!).Color);
+
+        var tabs = library.FindControl<ListBox>("FavoritesTab")!;
+        var underlines = tabs.GetVisualDescendants().OfType<Border>().Where(border => border.Name == "TabUnderline").ToList();
+        Assert.Equal(3, underlines.Count);
+        Assert.Equal(Avalonia.Media.Color.Parse("#1e4ddc"), ((Avalonia.Media.ISolidColorBrush)underlines[0].Background!).Color);
+        Assert.Equal(Avalonia.Media.Colors.Transparent, ((Avalonia.Media.ISolidColorBrush)underlines[1].Background!).Color);
+        window.Close();
+    }
+
+    private sealed class EmptyLibrary : IDisposable
+    {
+        private readonly string _root = Path.Combine(Path.GetTempPath(), "adoracion-empty-" + Guid.NewGuid().ToString("N"));
+
+        public EmptyLibrary()
+        {
+            var music = Path.Combine(_root, "Music");
+            Directory.CreateDirectory(Path.Combine(music, HymnLibraryLocation.MusicFolderName));
+            ViewModel = new LibraryViewModel(
+                new IdlePlayback(),
+                new EmptyFavorites(),
+                new IdleReveal(),
+                new IdleDialog(),
+                new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()),
+                music,
+                Path.Combine(_root, "Hymns"),
+                Array.Empty<string>());
+        }
+
+        public LibraryViewModel ViewModel { get; }
+
+        public (MainWindow Window, LibraryView Library) Show()
+        {
+            var window = new MainWindow { DataContext = new object(), Width = 900, Height = 600 };
+            var library = window.FindControl<LibraryView>("Library")!;
+            library.DataContext = ViewModel;
+            window.Show();
+            return (window, library);
+        }
+
+        public void Dispose() => Directory.Delete(_root, recursive: true);
     }
 
     private sealed class IdlePlayback : IPlaybackService

@@ -57,6 +57,9 @@ public sealed class DisplayScreen
         Scale = scale;
     }
 
+    /// <inheritdoc />
+    public override string ToString() => Id + (IsPrimary ? " (Primary)" : " (Secondary)");
+
     /// <summary>Gets the screen id.</summary>
     public string Id { get; }
 

@@ -122,4 +122,21 @@ public static class DisplayPlacement
     /// <returns>The work area.</returns>
     public static ScreenRect Maximize(DisplayScreen screen) =>
         new(screen.WorkX, screen.WorkY, screen.WorkWidth, screen.WorkHeight);
+
+    /// <summary>
+    /// Returns a window of the wanted size centered in <paramref name="area"/>. A window larger than the area is shrunk to it.
+    /// </summary>
+    /// <param name="area">The work area, in pixels.</param>
+    /// <param name="width">The wanted width, in pixels.</param>
+    /// <param name="height">The wanted height, in pixels.</param>
+    /// <returns>The restored rectangle.</returns>
+    public static ScreenRect Centered(ScreenRect area, int width, int height)
+    {
+        var fitted = new ScreenRect(0, 0, Math.Min(width, area.Width), Math.Min(height, area.Height));
+        return new ScreenRect(
+            area.X + (area.Width - fitted.Width) / 2,
+            area.Y + (area.Height - fitted.Height) / 2,
+            fitted.Width,
+            fitted.Height);
+    }
 }

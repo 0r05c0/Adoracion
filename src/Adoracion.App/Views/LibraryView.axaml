@@ -6,13 +6,7 @@
              x:DataType="vm:LibraryViewModel">
     <DockPanel Margin="12">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-            <TextBox x:Name="LibrarySearch" Classes="search" PlaceholderText="{Binding SearchPlaceholder}" Text="{Binding Search}"/>
-            <Button Grid.Column="1" Classes="icon" Command="{Binding ClearSearchCommand}" Margin="4,0,0,0">
-                <PathIcon Data="{DynamicResource CloseIcon}"/>
-            </Button>
-        </Grid>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-            <ListBox x:Name="FavoritesTab" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
+            <ListBox x:Name="FavoritesTab" Classes="tabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Orientation="Horizontal"/>
@@ -31,11 +25,25 @@
                 <PathIcon Data="{DynamicResource AddIcon}"/>
             </Button>
         </Grid>
+        <TextBox DockPanel.Dock="Top" x:Name="LibrarySearch" Classes="search" Margin="0,0,0,8" PlaceholderText="{Binding SearchPlaceholder}" Text="{Binding Search}">
+            <TextBox.InnerLeftContent>
+                <PathIcon Data="{DynamicResource SearchIcon}" Margin="10,0,4,0" Foreground="{DynamicResource TextSecondary}"/>
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+                <Button x:Name="LibrarySearchClear" Classes="icon" Command="{Binding ClearSearchCommand}" Margin="0,0,4,0" IsVisible="{Binding Search, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <PathIcon Data="{DynamicResource CloseIcon}"/>
+                </Button>
+            </TextBox.InnerRightContent>
+        </TextBox>
         <Button x:Name="OpenHymnsFolderButton" DockPanel.Dock="Bottom" Classes="icon" HorizontalAlignment="Left" Command="{Binding OpenHymnsFolderCommand}">
             <PathIcon Data="{DynamicResource FolderOpenIcon}"/>
         </Button>
         <Panel>
-            <TextBlock Classes="muted" Text="{Binding VisibleEmptyText}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <StackPanel x:Name="LibraryEmpty" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <PathIcon x:Name="LibraryEmptyFolder" Data="{DynamicResource FolderIcon}" Width="48" Height="48" Foreground="{DynamicResource BorderColor}" IsVisible="{Binding !IsFavoritesSelected}"/>
+                <PathIcon x:Name="LibraryEmptyStar" Data="{DynamicResource StarOutlineIcon}" Width="48" Height="48" Foreground="{DynamicResource BorderColor}" IsVisible="{Binding IsFavoritesSelected}"/>
+                <TextBlock Classes="muted" Text="{Binding VisibleEmptyText}" TextAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
             <ListBox x:Name="LibraryRows" ItemsSource="{Binding Visible}" IsVisible="{Binding !IsEmpty}">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="media:MediaFile">

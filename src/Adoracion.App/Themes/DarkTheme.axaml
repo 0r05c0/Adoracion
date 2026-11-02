@@ -30,7 +30,7 @@
         <!-- Change these colors to recolor the whole app. -->
         <Color x:Key="Palette_Primary">#1e4ddc</Color>
         <Color x:Key="Palette_OnPrimary">#FFFFFF</Color>
-        <Color x:Key="Palette_Background">#111521</Color>
+        <Color x:Key="Palette_Background">#1a1f2e</Color>
         <Color x:Key="Palette_Surface">#1a1f2e</Color>
         <Color x:Key="Palette_Hover">#374151</Color>
         <Color x:Key="Palette_Border">#2d3548</Color>
@@ -76,15 +76,20 @@
         <x:Double x:Key="Size_PillButton_Height">30</x:Double>
         <x:Double x:Key="Size_PlayIcon">24</x:Double>
         <x:Double x:Key="Size_Icon">16</x:Double>
-        <x:Double x:Key="Size_TitleBar_Height">48</x:Double>
+        <x:Double x:Key="Size_TitleBar_Height">60</x:Double>
+        <x:Double x:Key="Size_Logo">40</x:Double>
         <x:Double x:Key="Size_Sidebar_Width">230</x:Double>
         <CornerRadius x:Key="Radius_Small">4</CornerRadius>
         <CornerRadius x:Key="Radius_Control">8</CornerRadius>
         <CornerRadius x:Key="Radius_Card">12</CornerRadius>
         <CornerRadius x:Key="Radius_Pill">16</CornerRadius>
+        <CornerRadius x:Key="Radius_Window">12</CornerRadius>
+        <CornerRadius x:Key="Radius_Search">12</CornerRadius>
         <Thickness x:Key="Spacing_Panel">12</Thickness>
         <x:Double x:Key="FontSize_Title">22</x:Double>
+        <x:Double x:Key="FontSize_AppName">20</x:Double>
         <x:Double x:Key="FontSize_Body">13</x:Double>
+        <x:Double x:Key="FontSize_Heading">15</x:Double>
         <x:Double x:Key="FontSize_Caption">11</x:Double>
     </Styles.Resources>
 
@@ -92,6 +97,15 @@
     <!-- #                        5. GLOBAL CONTROL STYLES                             # -->
     <!-- ############################################################################### -->
     <!-- Add a class here when a control should look the same everywhere. Story 27b fills the rest. -->
+    <Style Selector="Border.window-frame">
+        <Setter Property="Background" Value="{DynamicResource AppBackground}"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="Border.window-frame.windowed">
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Window}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
@@ -148,15 +162,17 @@
     </Style>
     <Style Selector="Button.pill">
         <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,0"/>
     </Style>
-    <Style Selector="Button.pill:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
     <Style Selector="Button.pill:pressed">
         <Setter Property="Opacity" Value="0.85"/>
@@ -166,19 +182,19 @@
     </Style>
     <Style Selector="ToggleButton.pill">
         <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,0"/>
     </Style>
-    <Style Selector="ToggleButton.pill:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    <Style Selector="ToggleButton.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
     </Style>
-    <Style Selector="ToggleButton.pill:checked">
+    <Style Selector="ToggleButton.pill:checked /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
     </Style>
     <Style Selector="ToggleButton.pill:disabled">
@@ -190,10 +206,13 @@
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="Padding" Value="0"/>
-        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
     </Style>
-    <Style Selector="Button.icon:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
     </Style>
     <Style Selector="Button.icon:pressed">
         <Setter Property="Opacity" Value="0.8"/>
@@ -224,9 +243,10 @@
     <Style Selector="Button.mode:disabled">
         <Setter Property="Opacity" Value="0.3"/>
     </Style>
-    <Style Selector="Button.icon.danger:pointerover">
+    <Style Selector="Button.icon.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Danger}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
     </Style>
     <Style Selector="Slider.flat">
         <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
@@ -243,7 +263,7 @@
                             <RepeatButton Name="PART_DecreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                                 <RepeatButton.Template>
                                     <ControlTemplate>
-                                        <Border Height="4" CornerRadius="2" Background="{TemplateBinding Foreground}"/>
+                                        <Border Height="4" CornerRadius="2" Background="{DynamicResource Primary}"/>
                                     </ControlTemplate>
                                 </RepeatButton.Template>
                             </RepeatButton>
@@ -269,43 +289,109 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.tabs">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Background="Transparent">
+                    <ContentPresenter Name="TabLabel" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"/>
+                    <Border Name="TabUnderline" Height="3" CornerRadius="2" Margin="8,0" Background="Transparent"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem:selected /template/ Border#TabUnderline">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+    </Style>
     <Style Selector="TextBox.search">
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Search}"/>
         <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
-        <Setter Property="Padding" Value="28,6,28,6"/>
-        <Setter Property="MinHeight" Value="32"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="4,6"/>
+        <Setter Property="MinHeight" Value="36"/>
     </Style>
-    <Style Selector="TextBox.search:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource TextSecondary}"/>
+    <Style Selector="TextBox.search:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource HoverBackground}"/>
+        <Setter Property="BorderThickness" Value="1"/>
     </Style>
-    <Style Selector="TextBox.search:focus">
+    <Style Selector="TextBox.search:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="TextBox:disabled">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
     <Style Selector="ComboBox">
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
-        <Setter Property="MinHeight" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="MinHeight" Value="34"/>
         <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="Padding" Value="10,0"/>
     </Style>
-    <Style Selector="ComboBox:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource TextSecondary}"/>
+    <Style Selector="ComboBox.display-picker">
+        <Setter Property="Padding" Value="34,0,10,0"/>
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#Background, ComboBox:dropdownopen /template/ Border#Background, ComboBox:focus-visible /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="ComboBox /template/ Border#PopupBorder">
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="Padding" Value="4"/>
     </Style>
     <Style Selector="ComboBox:disabled">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
-    <Style Selector="ComboBoxItem:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Padding" Value="8,8"/>
+        <Setter Property="Margin" Value="0,1"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="ItemRoot" Background="Transparent" CornerRadius="{DynamicResource Radius_Control}" Padding="{TemplateBinding Padding}">
+                    <Grid ColumnDefinitions="20,*">
+                        <Ellipse Name="SelectedBullet" Width="8" Height="8" Fill="{DynamicResource Primary}" IsVisible="False"/>
+                        <ContentPresenter Name="ItemLabel" Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </Style>
-    <Style Selector="ComboBoxItem:selected">
+    <Style Selector="ComboBoxItem:selected /template/ Ellipse#SelectedBullet">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ Border#ItemRoot">
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#ItemLabel">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ Ellipse#SelectedBullet">
+        <Setter Property="Fill" Value="{DynamicResource OnPrimary}"/>
     </Style>
     <Style Selector="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
@@ -469,12 +555,15 @@
                 <Border Height="{DynamicResource Size_TitleBar_Height}" Padding="12,0">
                     <Grid ColumnDefinitions="Auto,*,Auto">
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <PathIcon Name="PART_Logo" Data="{DynamicResource AppIcon}" Foreground="{DynamicResource Primary}" Width="22" Height="22"/>
-                            <TextBlock Text="Adoracion" Foreground="{DynamicResource Primary}" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <PathIcon Name="PART_Logo" Data="{DynamicResource AppIcon}" Foreground="{DynamicResource Primary}" Width="{DynamicResource Size_Logo}" Height="{DynamicResource Size_Logo}"/>
+                            <TextBlock Name="PART_AppName" Text="Adoracion" Foreground="{DynamicResource Primary}" FontSize="{DynamicResource FontSize_AppName}" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
                         <Border Name="PART_DragArea" Grid.Column="1" Background="Transparent"/>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <ComboBox Name="PART_DisplayPicker" ItemsSource="{TemplateBinding Screens}" MinWidth="140"/>
+                            <Panel>
+                                <ComboBox Name="PART_DisplayPicker" Classes="display-picker" ItemsSource="{TemplateBinding Screens}" MinWidth="170" VerticalAlignment="Center"/>
+                                <PathIcon Name="PART_DisplayIcon" Data="{DynamicResource MonitorIcon}" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
+                            </Panel>
                             <Button Name="PART_Settings" Classes="icon" Command="{TemplateBinding OpenSettingsCommand}" ToolTip.Tip="Settings">
                                 <PathIcon Data="{DynamicResource SettingsIcon}"/>
                             </Button>
@@ -539,8 +628,8 @@
             <ControlTemplate>
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8" x:DataType="vm:PlaylistViewModel">
                     <StackPanel Name="PART_Title" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <PathIcon Data="{DynamicResource MusicNoteIcon}" Foreground="{DynamicResource TextPrimary}"/>
-                        <TextBlock Text="{Binding TitleText}" VerticalAlignment="Center"/>
+                        <PathIcon Data="{DynamicResource MusicNoteIcon}" Foreground="{DynamicResource TextSecondary}"/>
+                        <TextBlock Name="PART_TitleText" Text="{Binding TitleText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Heading}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button Name="PART_Open" Grid.Column="1" Classes="icon" Command="{Binding OpenPlaylistCommand}" ToolTip.Tip="{Binding OpenTip}">
                         <PathIcon Data="{DynamicResource FolderOpenIcon}"/>

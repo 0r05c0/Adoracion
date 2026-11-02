@@ -11,6 +11,7 @@
  */
 
 using System.Collections;
+using System.Linq;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -45,6 +46,7 @@ public class TitleBar : TemplatedControl
         AvaloniaProperty.Register<TitleBar, IEnumerable?>(nameof(Screens));
 
     private Control? _drag;
+    private ComboBox? _picker;
 
     /// <summary>Gets or sets the minimize command.</summary>
     public ICommand? MinimizeCommand
@@ -91,6 +93,27 @@ public class TitleBar : TemplatedControl
         _drag = e.NameScope.Find<Control>("PART_DragArea");
         if (_drag is not null)
             _drag.PointerPressed += OnDragPressed;
+
+        _picker = e.NameScope.Find<ComboBox>("PART_DisplayPicker");
+        SelectCurrentDisplay();
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ScreensProperty)
+            SelectCurrentDisplay();
+    }
+
+    private void SelectCurrentDisplay()
+    {
+        if (_picker is null || _picker.SelectedItem is not null || Screens is null)
+            return;
+
+        var all = Screens.Cast<object>().ToList();
+        _picker.SelectedItem = all.OfType<Adoracion.Core.Displays.DisplayScreen>().FirstOrDefault(screen => screen.IsPrimary)
+            ?? all.FirstOrDefault();
     }
 
     private void OnDragPressed(object? sender, PointerPressedEventArgs e)

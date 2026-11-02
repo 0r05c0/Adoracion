@@ -9,10 +9,10 @@ project="$root/src/Adoracion.App/Adoracion.App.csproj"
 rm -rf "$out"
 mkdir -p "$out"
 
-dotnet publish "$project" -c Release -r win-x64 --self-contained true -o "$out/win-x64"
+dotnet publish "$project" -c Release -r win-x64 --self-contained true -p:PublishTrimmed=true -p:TrimMode=partial -o "$out/win-x64"
 cp "$root/LICENSE" "$root/THIRD-PARTY-NOTICES.md" "$out/win-x64/"
 
-dotnet publish "$project" -c Release -r linux-x64 --self-contained true -o "$out/linux-x64"
+dotnet publish "$project" -c Release -r linux-x64 --self-contained true -p:PublishTrimmed=true -p:TrimMode=partial -o "$out/linux-x64"
 cp "$root/LICENSE" "$root/THIRD-PARTY-NOTICES.md" "$out/linux-x64/"
 
 win="$out/win-x64"

@@ -10,9 +10,11 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -108,5 +110,50 @@ public class SplashThemeTests
         Assert.Contains("PART_Status", names);
         Assert.Contains("PART_Progress", names);
         window.Close();
+    }
+
+    /// <summary>
+    /// Closing the splash must not end the session before the operator window is the main window.
+    /// </summary>
+    [AvaloniaFact]
+    public void Closing_the_splash_keeps_the_operator_window()
+    {
+        var desktop = new ClassicDesktopStyleApplicationLifetime
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown
+        };
+        var splash = new SplashWindow();
+        var main = new Window();
+        try
+        {
+            splash.Show();
+            splash.Close();
+            desktop.MainWindow = main;
+            Assert.Same(main, desktop.MainWindow);
+            Assert.Equal(ShutdownMode.OnExplicitShutdown, desktop.ShutdownMode);
+        }
+        finally
+        {
+            main.Close();
+        }
+
+        var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "Adoracion.App", "App.axaml.cs"));
+        var hold = source.IndexOf("ShutdownMode.OnExplicitShutdown", StringComparison.Ordinal);
+        var close = source.IndexOf("splash.Close()", StringComparison.Ordinal);
+        Assert.True(hold >= 0 && close > hold);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Adoracion.slnx")))
+                return directory.FullName;
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException("Could not find the repository root from the test output directory.");
     }
 }

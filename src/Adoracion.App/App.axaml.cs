@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,107 +82,116 @@ namespace Adoracion.App
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                ApplySavedTheme(provider);
-
-                var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
-                var splash = new SplashWindow { DataContext = splashModel };
-                splash.Show();
-
-                // Resolve the main window and inject dependencies
-                var mainWindow = new Views.MainWindow
+                // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                try
                 {
-                    DataContext = provider.GetRequiredService<PlayerViewModel>()
-                };
-                if (mainWindow.Library is not null)
-                    mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
-                PlaylistViewModel? playlist = null;
-                if (mainWindow.Playlist is not null)
-                {
-                    playlist = provider.GetRequiredService<PlaylistViewModel>();
-                    mainWindow.Playlist.DataContext = playlist;
-                    mainWindow.WirePlaylist(playlist);
-                    if (playlist.Files is not null)
-                        mainWindow.AttachPlaylistFiles(playlist.Files);
-                    if (mainWindow.Library?.DataContext is LibraryViewModel library)
-                        library.Enqueue = playlist.Add;
-                }
+                    ApplySavedTheme(provider);
 
-                var playback = provider.GetRequiredService<IPlaybackService>();
-                var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
+                    var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
+                    var splash = new SplashWindow { DataContext = splashModel };
+                    splash.Show();
 
-                var audience = new AudienceViewModel();
-                var mediaWindow = new MediaWindow
-                {
-                    DataContext = audience
-                };
-                mediaWindow.AttachVisualizer(new VisualizerViewModel(playback));
-                mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
-                    playback,
-                    AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
-                    new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
-                MediaWindowInstance = mediaWindow;
-                if (playback is EnginePlayback engine)
-                {
-                    engine.FrameReady += (_, frame) =>
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            mediaWindow.VideoSurface?.Present(frame);
-                            mainWindow.Preview?.Present(frame);
-                        });
-                }
+                    // Resolve the main window and inject dependencies
+                    var mainWindow = new Views.MainWindow
+                    {
+                        DataContext = provider.GetRequiredService<PlayerViewModel>()
+                    };
+                    if (mainWindow.Library is not null)
+                        mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
+                    PlaylistViewModel? playlist = null;
+                    if (mainWindow.Playlist is not null)
+                    {
+                        playlist = provider.GetRequiredService<PlaylistViewModel>();
+                        mainWindow.Playlist.DataContext = playlist;
+                        mainWindow.WirePlaylist(playlist);
+                        if (playlist.Files is not null)
+                            mainWindow.AttachPlaylistFiles(playlist.Files);
+                        if (mainWindow.Library?.DataContext is LibraryViewModel library)
+                            library.Enqueue = playlist.Add;
+                    }
 
-                mainWindow.Initialize(filePicker);
+                    var playback = provider.GetRequiredService<IPlaybackService>();
+                    var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
-                // Wire up closing logic
-                mainWindow.Closed += (s, e) => mediaWindow.Close();
+                    var audience = new AudienceViewModel();
+                    var mediaWindow = new MediaWindow
+                    {
+                        DataContext = audience
+                    };
+                    mediaWindow.AttachVisualizer(new VisualizerViewModel(playback));
+                    mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
+                        playback,
+                        AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
+                        new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
+                    MediaWindowInstance = mediaWindow;
+                    if (playback is EnginePlayback engine)
+                    {
+                        engine.FrameReady += (_, frame) =>
+                            Dispatcher.UIThread.Post(() =>
+                            {
+                                mediaWindow.VideoSurface?.Present(frame);
+                                mainWindow.Preview?.Present(frame);
+                            });
+                    }
 
-                splashModel.SetStatus("Splash_Visualizer");
-                splash.Close();
+                    mainWindow.Initialize(filePicker);
 
-                // Open MediaWindow alongside the main window
-                mediaWindow.Show();
+                    // Wire up closing logic
+                    mainWindow.Closed += (s, e) => mediaWindow.Close();
 
-                // Ensure MediaWindow closes when the application exits
-                desktop.Exit += (s, e) => mediaWindow.Close();
+                    splashModel.SetStatus("Splash_Visualizer");
+                    splash.Close();
 
-                mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
+                    // Open MediaWindow alongside the main window
+                    mediaWindow.Show();
 
-                mainWindow.UseSettings(() =>
-                {
-                    var translations = provider.GetRequiredService<Translations>();
-                    var settings = provider.GetRequiredService<ISettingsStore>();
-                    var hymns = new HymnLibraryLocation().Resolve(
-                        MusicRoot(),
-                        HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
-                        _ => true);
-                    return new SettingsViewModel(
-                        translations,
-                        new GeneralSettingsViewModel(
-                            settings,
+                    // Ensure MediaWindow closes when the application exits
+                    desktop.Exit += (s, e) => mediaWindow.Close();
+
+                    mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
+
+                    mainWindow.UseSettings(() =>
+                    {
+                        var translations = provider.GetRequiredService<Translations>();
+                        var settings = provider.GetRequiredService<ISettingsStore>();
+                        var hymns = new HymnLibraryLocation().Resolve(
+                            MusicRoot(),
+                            HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
+                            _ => true);
+                        return new SettingsViewModel(
                             translations,
-                            provider.GetRequiredService<IEngineAvailability>().IsLibVlcAvailable,
-                            EngineHost()),
-                        new FoldersSettingsViewModel(
-                            settings,
-                            provider.GetRequiredService<IDialogService>(),
-                            hymns,
-                            translations),
-                        new TextWallpaperViewModel(settings, translations),
-                        new ScreenSettingsViewModel(
-                            settings,
-                            new AvaloniaDisplayLayout(mainWindow.Screens),
-                            translations),
-                        new AppearanceSettingsViewModel(
-                            settings,
-                            provider.GetRequiredService<IThemeApplier>(),
-                            provider.GetRequiredService<IFileReveal>(),
-                            Path.Combine(AppDataLocation.GetDirectory(), "Themes"),
-                            () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
-                                .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
-                            translations));
-                });
-                desktop.MainWindow = mainWindow;
-                desktop.Exit += (s, e) => provider.Dispose();
+                            new GeneralSettingsViewModel(
+                                settings,
+                                translations,
+                                provider.GetRequiredService<IEngineAvailability>().IsLibVlcAvailable,
+                                EngineHost()),
+                            new FoldersSettingsViewModel(
+                                settings,
+                                provider.GetRequiredService<IDialogService>(),
+                                hymns,
+                                translations),
+                            new TextWallpaperViewModel(settings, translations),
+                            new ScreenSettingsViewModel(
+                                settings,
+                                new AvaloniaDisplayLayout(mainWindow.Screens),
+                                translations),
+                            new AppearanceSettingsViewModel(
+                                settings,
+                                provider.GetRequiredService<IThemeApplier>(),
+                                provider.GetRequiredService<IFileReveal>(),
+                                Path.Combine(AppDataLocation.GetDirectory(), "Themes"),
+                                () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
+                                    .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
+                                translations));
+                    });
+                    desktop.MainWindow = mainWindow;
+                    desktop.Exit += (s, e) => provider.Dispose();
+                }
+                finally
+                {
+                    desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+                }
             }
 
             base.OnFrameworkInitializationCompleted();

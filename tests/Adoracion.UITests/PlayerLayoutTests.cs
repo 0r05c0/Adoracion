@@ -93,6 +93,33 @@ public class PlayerLayoutTests
     }
 
     /// <summary>
+    /// The seek and volume sliders draw a track, a filled part up to the value, and a round thumb.
+    /// </summary>
+    [AvaloniaFact]
+    public void Sliders_draw_a_track_a_fill_and_a_thumb()
+    {
+        var window = new MainWindow { Width = 900, Height = 600 };
+        window.Show();
+        foreach (var name in new[] { "PART_Seek", "PART_Volume" })
+        {
+            var slider = window.GetVisualDescendants().OfType<Slider>().First(candidate => candidate.Name == name);
+            slider.Minimum = 0;
+            slider.Maximum = 100;
+            slider.Value = 50;
+            slider.UpdateLayout();
+
+            var thumb = slider.GetVisualDescendants().OfType<Thumb>().Single();
+            var fill = slider.GetVisualDescendants().OfType<RepeatButton>().First(button => button.Name == "PART_DecreaseButton");
+            Assert.True(slider.Bounds.Height >= 20, name + " height " + slider.Bounds.Height);
+            Assert.Equal(14, thumb.Bounds.Width);
+            Assert.Equal(14, thumb.Bounds.Height);
+            Assert.InRange(fill.Bounds.Width, slider.Bounds.Width * 0.4, slider.Bounds.Width * 0.6);
+        }
+
+        window.Close();
+    }
+
+    /// <summary>
     /// The empty state shows only when the playlist has no rows.
     /// </summary>
     [AvaloniaFact]

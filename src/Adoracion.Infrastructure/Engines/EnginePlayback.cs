@@ -158,6 +158,7 @@ public sealed class EnginePlayback : IPlaybackService
         else if (OperatingSystem.IsWindows())
         {
             var native = new MediaFoundationPlayback();
+            native.AudioFailed += (_, message) => _logger.Log("Audio failed: " + message);
             native.FrameReady += OnFrame;
             native.PlaybackStateChanged += OnState;
             _engine = native;

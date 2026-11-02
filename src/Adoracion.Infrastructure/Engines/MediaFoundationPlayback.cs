@@ -60,6 +60,11 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     public string? AudioError { get; private set; }
 
     /// <summary>
+    /// Occurs with a message when the audio of the current item fails. The picture keeps playing.
+    /// </summary>
+    public event EventHandler<string>? AudioFailed;
+
+    /// <summary>
     /// Gets whether the read loop is running.
     /// </summary>
     public bool IsPlaying { get; private set; }
@@ -253,6 +258,9 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
                 ReadFormat(reader);
             Interlocked.Exchange(ref _durationMs, ReadDuration(reader));
 
+            if (audio is not null)
+                audio.Failed += OnAudioFailed;
+
             audio?.SetVolume(_volume);
             _audio = audio;
             audio?.Start(0);
@@ -374,6 +382,12 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
             _audio = null;
             audio?.Dispose();
         }
+    }
+
+    private void OnAudioFailed(object? sender, string message)
+    {
+        AudioError ??= message;
+        AudioFailed?.Invoke(this, message);
     }
 
     private static bool TrySelectVideo(IMFSourceReader reader)

@@ -27,6 +27,7 @@ internal sealed class MediaFoundationAudio : IDisposable
     private const int NoEventsAvailable = unchecked((int)0xC00D3E80);
     private static readonly Guid TopologyStatusKey = new("30c5018d-9a53-454b-ad9e-6d5f8fa7c43b");
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PauseTimeout = TimeSpan.FromSeconds(1);
 
     private readonly object _gate = new();
     private readonly IMFMediaSource _source;
@@ -47,6 +48,16 @@ internal sealed class MediaFoundationAudio : IDisposable
     /// Gets whether the session was started and has not ended or failed.
     /// </summary>
     public bool Running { get; private set; }
+
+    /// <summary>
+    /// Gets whether the session reported that it is paused.
+    /// </summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>
+    /// Occurs with a message when the audio session fails after it opened.
+    /// </summary>
+    public event EventHandler<string>? Failed;
 
     /// <summary>
     /// Gets whether the audio reached its end.
@@ -89,7 +100,18 @@ internal sealed class MediaFoundationAudio : IDisposable
     /// <param name="path">The media file.</param>
     /// <param name="error">Why audio could not be opened, or null when the file simply has no audio.</param>
     /// <returns>The audio, or null when there is none to play.</returns>
-    public static MediaFoundationAudio? TryOpen(string path, out string? error)
+    public static MediaFoundationAudio? TryOpen(string path, out string? error) =>
+        TryOpen(path, MediaFactory.MFCreateAudioRendererActivate, out error);
+
+    /// <summary>
+    /// Opens the first audio stream of <paramref name="path"/> and sends it to the renderer that <paramref name="renderer"/> creates.
+    /// The default is the audio device. A test passes a renderer that needs no device.
+    /// </summary>
+    /// <param name="path">The media file.</param>
+    /// <param name="renderer">Creates the renderer activation object.</param>
+    /// <param name="error">Why audio could not be opened, or null when the file simply has no audio.</param>
+    /// <returns>The audio, or null when there is none to play.</returns>
+    internal static MediaFoundationAudio? TryOpen(string path, Func<IMFActivate> renderer, out string? error)
     {
         error = null;
         IMFMediaSource? source = null;
@@ -108,7 +130,7 @@ internal sealed class MediaFoundationAudio : IDisposable
 
             using (audioStream)
             {
-                using var topology = BuildTopology(source, descriptor, audioStream!);
+                using var topology = BuildTopology(source, descriptor, audioStream!, renderer);
                 session = MediaFactory.MFCreateMediaSession(null!);
                 session.SetTopology(SessionSetTopologyFlags.None, topology);
             }
@@ -152,7 +174,10 @@ internal sealed class MediaFoundationAudio : IDisposable
     public void Start(long positionMs)
     {
         var position = new Variant { Type = VariantType.Default, ElementType = VariantElementType.Long, Value = positionMs * 10_000 };
-        Invoke(() => _session.Start(null, position));
+        if (!Invoke("Start", () => _session.Start(null, position)))
+            return;
+
+        Paused = false;
         Ended = false;
         Running = true;
     }
@@ -166,12 +191,25 @@ internal sealed class MediaFoundationAudio : IDisposable
     /// <summary>
     /// Freezes the audio and its clock.
     /// </summary>
-    public void Pause() => Invoke(() => _session.Pause());
+    public void Pause() => Invoke("Pause", () => _session.Pause());
 
     /// <summary>
-    /// Continues from the paused position.
+    /// Continues from the paused position. The session takes commands one at a time, so this waits briefly for it to report the pause first.
     /// </summary>
-    public void Resume() => Invoke(() => _session.Start(null, null));
+    public void Resume()
+    {
+        var deadline = DateTime.UtcNow + PauseTimeout;
+        while (!Paused && !Ended && DateTime.UtcNow < deadline)
+        {
+            Update();
+            if (!Paused)
+                Thread.Sleep(5);
+        }
+
+        // An empty variant continues from the paused position. A null pointer is rejected.
+        if (Invoke("Resume", () => _session.Start(null, new Variant())))
+            Paused = false;
+    }
 
     /// <summary>
     /// Sets the volume. The renderer takes it as soon as its volume service exists.
@@ -192,9 +230,16 @@ internal sealed class MediaFoundationAudio : IDisposable
         {
             if (status.Failure && type != MediaEventTypes.SessionClosed)
             {
-                Error ??= "Audio session " + type + " failed: 0x" + status.Code.ToString("X8") + ".";
-                Running = false;
+                Fail("Audio session " + type + " failed: 0x" + status.Code.ToString("X8") + ".");
                 Ended = true;
+            }
+            else if (type == MediaEventTypes.SessionPaused)
+            {
+                Paused = true;
+            }
+            else if (type == MediaEventTypes.SessionStarted)
+            {
+                Paused = false;
             }
             else if (type == MediaEventTypes.SessionEnded)
             {
@@ -285,7 +330,7 @@ internal sealed class MediaFoundationAudio : IDisposable
         return audioStream is not null;
     }
 
-    private static IMFTopology BuildTopology(IMFMediaSource source, IMFPresentationDescriptor descriptor, IMFStreamDescriptor audioStream)
+    private static IMFTopology BuildTopology(IMFMediaSource source, IMFPresentationDescriptor descriptor, IMFStreamDescriptor audioStream, Func<IMFActivate> createRenderer)
     {
         var topology = MediaFactory.MFCreateTopology();
         using var sourceNode = MediaFactory.MFCreateTopologyNode(TopologyType.SourcestreamNode);
@@ -294,7 +339,7 @@ internal sealed class MediaFoundationAudio : IDisposable
         sourceNode.Set(TopologyNodeAttributeKeys.StreamDescriptor, audioStream);
 
         using var outputNode = MediaFactory.MFCreateTopologyNode(TopologyType.OutputNode);
-        using var renderer = MediaFactory.MFCreateAudioRendererActivate();
+        using var renderer = createRenderer();
         outputNode.SetObject(renderer);
         outputNode.Set(TopologyNodeAttributeKeys.NoshutdownOnRemove, false);
 
@@ -375,21 +420,33 @@ internal sealed class MediaFoundationAudio : IDisposable
         }
     }
 
-    private void Invoke(Action action)
+    private bool Invoke(string operation, Action action)
     {
+        string? failure = null;
         lock (_gate)
         {
             if (_disposed)
-                return;
+                return false;
 
             try
             {
                 action();
+                return true;
             }
             catch (Exception exception)
             {
-                Error ??= exception.Message;
+                failure = "Audio " + operation + " failed: " + exception.Message;
             }
         }
+
+        Fail(failure);
+        return false;
+    }
+
+    private void Fail(string message)
+    {
+        Error ??= message;
+        Running = false;
+        Failed?.Invoke(this, message);
     }
 }

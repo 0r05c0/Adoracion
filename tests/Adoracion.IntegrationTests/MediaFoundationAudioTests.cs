@@ -11,6 +11,8 @@
  */
 
 using Adoracion.Infrastructure.Engines;
+using SharpGen.Runtime;
+using Vortice.MediaFoundation;
 
 namespace Adoracion.IntegrationTests;
 
@@ -84,6 +86,133 @@ public class MediaFoundationAudioTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// After a pause the session starts again from where it stopped, twice in a row, with no audio device involved.
+    /// </summary>
+#if WINDOWS
+    [Fact]
+#else
+    [Fact(Skip = "Media Foundation runs on Windows.")]
+#endif
+    public async Task Resume_after_pause_delivers_audio_again()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "adoracion-tone-" + Guid.NewGuid().ToString("N") + ".wav");
+        WriteTone(path, seconds: 20);
+        try
+        {
+            using var sink = new CountingSink();
+            using var audio = MediaFoundationAudio.TryOpen(path, sink.CreateRenderer, out var error);
+            Assert.True(audio is not null, error);
+            audio.Start(0);
+
+            await WaitFor(() => sink.Bytes > 4000);
+            Assert.True(sink.Bytes > 4000, "no audio reached the renderer");
+
+            for (var round = 1; round <= 2; round++)
+            {
+                audio.Pause();
+                await WaitFor(() => { audio.Update(); return audio.Paused; });
+                await Task.Delay(300);
+                var heldBytes = sink.Bytes;
+                var heldPosition = audio.PositionMs;
+                await Task.Delay(400);
+                Assert.True(audio.Paused, "round " + round + ": the session did not report the pause");
+                Assert.Equal(heldBytes, sink.Bytes);
+                Assert.Equal(heldPosition, audio.PositionMs);
+
+                audio.Resume();
+                await WaitFor(() => sink.Bytes > heldBytes + 4000);
+                Assert.True(sink.Bytes > heldBytes + 4000, "round " + round + ": no audio after resume");
+                Assert.True(audio.PositionMs > heldPosition, "round " + round + ": the clock did not continue");
+                Assert.Null(audio.Error);
+                Assert.True(audio.Running);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// A renderer that cannot be created gives a reason instead of silence.
+    /// </summary>
+#if WINDOWS
+    [Fact]
+#else
+    [Fact(Skip = "Media Foundation runs on Windows.")]
+#endif
+    public void A_renderer_that_cannot_be_created_reports_why()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "adoracion-tone-" + Guid.NewGuid().ToString("N") + ".wav");
+        WriteTone(path, seconds: 1);
+        try
+        {
+            var audio = MediaFoundationAudio.TryOpen(
+                path,
+                () => throw new InvalidOperationException("no audio device"),
+                out var error);
+
+            Assert.Null(audio);
+            Assert.Equal("no audio device", error);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class CountingSink : CallbackBase, IMFSampleGrabberSinkCallback
+    {
+        private long _bytes;
+
+        public long Bytes => Interlocked.Read(ref _bytes);
+
+        public IMFActivate CreateRenderer()
+        {
+            using var type = MediaFactory.MFCreateMediaType();
+            type.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Audio);
+            type.Set(MediaTypeAttributeKeys.Subtype, AudioFormatGuids.Pcm);
+            type.Set(MediaTypeAttributeKeys.AudioNumChannels, 1u);
+            type.Set(MediaTypeAttributeKeys.AudioSamplesPerSecond, 44100u);
+            type.Set(MediaTypeAttributeKeys.AudioBitsPerSample, 16u);
+            type.Set(MediaTypeAttributeKeys.AudioBlockAlignment, 2u);
+            type.Set(MediaTypeAttributeKeys.AudioAvgBytesPerSecond, 88200u);
+            return MediaFactory.MFCreateSampleGrabberSinkActivate(type, this);
+        }
+
+        public void OnClockStart(long systemTime, long clockStartOffset)
+        {
+        }
+
+        public void OnClockStop(long systemTime)
+        {
+        }
+
+        public void OnClockPause(long systemTime)
+        {
+        }
+
+        public void OnClockRestart(long systemTime)
+        {
+        }
+
+        public void OnClockSetRate(long systemTime, float playbackRate)
+        {
+        }
+
+        public void OnSetPresentationClock(IMFPresentationClock presentationClock)
+        {
+        }
+
+        public void OnProcessSample(Guid majorMediaType, int sampleFlags, long sampleTime, long sampleDuration, Span<byte> sampleBuffer) =>
+            Interlocked.Add(ref _bytes, sampleBuffer.Length);
+
+        public void OnShutdown()
+        {
         }
     }
 

@@ -15,6 +15,7 @@ namespace Adoracion.App.Views
         private ImageViewer? _imgViewer;
         private AudienceOverlayViewModel? _overlay;
         private AudienceViewModel? _audience;
+        private bool _closing;
 
         public MediaWindow()
         {
@@ -45,10 +46,45 @@ namespace Adoracion.App.Views
         /// <param name="overlay">The overlay view model.</param>
         public void AttachOverlay(AudienceOverlayViewModel overlay)
         {
+            if (_overlay is not null)
+                _overlay.CloseRequested -= OnCloseRequested;
+
             _overlay = overlay;
-            var panel = this.FindControl<Control>("AudienceOverlay");
-            if (panel is not null)
-                panel.DataContext = overlay;
+            _overlay.CloseRequested += OnCloseRequested;
+            foreach (var name in new[] { "AudienceOverlay", "OverlayClose" })
+            {
+                var control = this.FindControl<Control>(name);
+                if (control is not null)
+                    control.DataContext = overlay;
+            }
+        }
+
+        /// <summary>
+        /// Closes the window for good. The close button and Alt+F4 only hide it, so the next media start can bring it back.
+        /// </summary>
+        public void Shutdown()
+        {
+            _closing = true;
+            Close();
+        }
+
+        /// <inheritdoc />
+        protected override void OnClosing(WindowClosingEventArgs e)
+        {
+            base.OnClosing(e);
+            if (_closing)
+                return;
+
+            e.Cancel = true;
+            Hide();
+        }
+
+        private void OnCloseRequested(object? sender, EventArgs e) => Hide();
+
+        private void OnShowRequested(object? sender, EventArgs e)
+        {
+            if (!IsVisible)
+                Show();
         }
 
         /// <inheritdoc />
@@ -76,11 +112,17 @@ namespace Adoracion.App.Views
         {
             base.OnDataContextChanged(e);
             if (_audience is not null)
+            {
                 _audience.PropertyChanged -= OnAudienceChanged;
+                _audience.ShowRequested -= OnShowRequested;
+            }
 
             _audience = DataContext as AudienceViewModel;
             if (_audience is not null)
+            {
                 _audience.PropertyChanged += OnAudienceChanged;
+                _audience.ShowRequested += OnShowRequested;
+            }
         }
 
         private void OnAudienceChanged(object? sender, PropertyChangedEventArgs e)

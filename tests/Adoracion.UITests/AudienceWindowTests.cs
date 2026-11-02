@@ -16,6 +16,9 @@ using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Media;
+using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
+using Avalonia.Input;
 
 namespace Adoracion.UITests;
 
@@ -45,7 +48,7 @@ public class AudienceWindowTests
             audience.Show("sermon.mp4");
             Assert.False(window.FindControl<Control>("ImgViewer")!.IsVisible);
             Assert.True(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
-            window.Close();
+            window.Shutdown();
         }
         finally
         {
@@ -69,7 +72,56 @@ public class AudienceWindowTests
 
         Assert.True(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
         Assert.Equal(8, window.VideoSurface.FrameWidth);
-        window.Close();
+        window.Shutdown();
+    }
+
+    /// <summary>
+    /// A full screen audience window has a close button that shows on mouse move. It hides the window, and the next play brings it back.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task The_close_button_hides_the_window_and_playback_brings_it_back()
+    {
+        var playback = new AnnouncingPlayback();
+        var scheduler = new HeldScheduler();
+        var window = new MediaWindow { DataContext = new AudienceViewModel(playback), WindowState = WindowState.FullScreen };
+        var overlay = new AudienceOverlayViewModel(playback, AudienceAppearance.Read(new MemorySettings()), scheduler, _ => false);
+        window.AttachOverlay(overlay);
+        window.Show();
+
+        var close = window.FindControl<Button>("OverlayClose")!;
+        Assert.False(close.IsVisible);
+
+        overlay.MouseMove();
+        Assert.True(close.IsVisible);
+
+        close.Command!.Execute(null);
+        Assert.False(window.IsVisible);
+
+        await playback.PlayAsync("sermon.mp4");
+        Assert.True(window.IsVisible);
+        window.Shutdown();
+    }
+
+    private sealed class HeldScheduler : IUiScheduler
+    {
+        public void Post(Action action)
+        {
+        }
+    }
+
+    private sealed class MemorySettings : ISettingsStore
+    {
+        public event EventHandler<SettingChangedEventArgs>? SettingChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public string GetSetting(string key, string defaultValue = "") => defaultValue;
+
+        public void SetSetting(string key, string value)
+        {
+        }
     }
 
     private sealed class AnnouncingPlayback : IPlaybackService

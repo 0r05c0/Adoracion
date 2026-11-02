@@ -98,12 +98,21 @@ public partial class AudienceViewModel : ObservableObject
             StopVideo();
     }
 
+    /// <summary>
+    /// Occurs when playback starts, so a closed audience window can come back.
+    /// </summary>
+    public event EventHandler? ShowRequested;
+
     private void OnNowPlayingChanged(object? sender, string? path) => _scheduler.Post(() =>
     {
         if (path is null)
+        {
             StopVideo();
-        else
-            Show(path);
+            return;
+        }
+
+        Show(path);
+        ShowRequested?.Invoke(this, EventArgs.Empty);
     });
 
     /// <summary>

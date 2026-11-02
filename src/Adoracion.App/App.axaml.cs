@@ -134,7 +134,7 @@ namespace Adoracion.App
                     mainWindow.Initialize(filePicker);
 
                     // Wire up closing logic
-                    mainWindow.Closed += (s, e) => mediaWindow.Close();
+                    mainWindow.Closed += (s, e) => mediaWindow.Shutdown();
 
                     splashModel.SetStatus("Splash_Visualizer");
                     splash.Close();
@@ -143,7 +143,7 @@ namespace Adoracion.App
                     mediaWindow.Show();
 
                     // Ensure MediaWindow closes when the application exits
-                    desktop.Exit += (s, e) => mediaWindow.Close();
+                    desktop.Exit += (s, e) => mediaWindow.Shutdown();
 
                     WindowArrangement? arrangement = null;
                     mainWindow.Opened += (_, _) =>

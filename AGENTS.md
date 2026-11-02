@@ -2,7 +2,7 @@
 
 Read [Memory.md](Memory.md) at the start of migration work. Implement the next story in [docs/avalonia-migration-stories.md](docs/avalonia-migration-stories.md). One feature, one pull request, and the tests for that feature are in the same pull request.
 
-Create a branch per story. After the story is complete, check that tests pass and the build is ok before starting the next story.
+Create a branch per story. The default branch is `master`: branch from it, open the pull request against it, and let CI run on pushes to it. After the story is complete, check that tests pass and the build is ok before starting the next story.
 
 ## Ports
 

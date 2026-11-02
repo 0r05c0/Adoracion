@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -567,7 +567,7 @@ The default folder is `Adoracion` under the user's Music directory, created on f
 
 **User story:** As an operator, I want to reorder the current playlist, skip tracks, and shuffle without writing SQL.
 
-**Description:** In-memory session: insert, remove, clear, reorder, now-playing, next, previous, shuffle, and a missing-file flag. No SQL. Persistence is story 9. The session calls the store only when a later story asks it to save.
+**Description:** In-memory session: insert, remove, clear, reorder, now-playing, next, previous, shuffle, and a missing-file flag. No SQL. Persistence is story 9. The session calls the store only when a later story asks it to save. Story 37 replaces the Next-wrap rule and the per-skip shuffle rule below. This story stays as the history of the session type.
 
 The navigation rules match WPF and are documented on the type:
 
@@ -1484,6 +1484,63 @@ Tasks for this pull request:
 
 - The `flatpak-builder` CI job is the test. The pull request is red when the bundle does not build.
 - `appstreamcli validate` passes on the metainfo, including the project license.
+
+## Story 37 — Playlist playback and row actions
+
+**Branch:** `story/37-playlist-playback`  
+**Depends on:** 10, 12, 20, 22
+
+**User story:** As an operator, I want the library row buttons and the playlist to add, start, stop, reorder, and shuffle items in a way I can predict during a service.
+
+**Description:** One set of rules for every library tab (Hymns, Favorites, a folder tab, and USB). The playlist has two different marks: the selected row (the click) and the playing row (what the audience hears). They are the same only while that row is actually playing. This story replaces the Next-wrap rule and the per-skip shuffle rule in story 10. Story 10 stays the history of the session type.
+
+Library rows:
+
+- **+** appends the file at the end of the list and does not start it. If that file is already a row, **+** does nothing.
+- **Play** on the row appends the file and starts it at once. The current item stops immediately, including on the audience screen. If that file is already a row, do not add a copy: select that row and start it.
+
+Transport:
+
+- Clicking a playlist row only selects it.
+- **Play** while stopped starts the selected row. Next and Previous then follow from the row that is playing.
+- Nothing selected, nothing playing, and the list is not empty: **Play** starts the first row. With shuffle on, it starts the first row of the shuffle order.
+- An empty list: **Play** does nothing.
+- **Stop** stops playback and keeps the selected row. **Play** after that starts the selected row. If the operator clicked a different row after stopping, **Play** starts that newer selection.
+- **Next** and **Previous** while stopped only move the selection. They do not start playback.
+- **Next** and **Previous** while playing start the neighbor and the audience follows.
+- **Next** at the last row stops, in list order and in shuffle order. It does not wrap. With one row, **Next** does nothing.
+- **Previous** at the first row still wraps to the last row (story 10). While stopped, that only moves the selection.
+
+Shuffle is a bag, not `Math.random()` on every skip. Turning shuffle on builds one order with a Fisher-Yates shuffle. The playing row stays put. Next and Previous walk that order. Previous goes back through it, so it undoes Next. Turning shuffle off returns to list order and continues from the playing row.
+
+A file added with **+** while shuffle is on is appended in the list and inserted at a random slot among the rows not yet played.
+
+Order, remove, and clear:
+
+- Drag and drop reorders rows. The playing item stays the playing item. The same move is applied to the shuffle order.
+- Removing the playing row stops playback.
+- **Clear All** while stopped removes every row. While a row is playing, the other rows are removed and that row keeps playing.
+
+**WPF sources:** playlist handlers in `Main.xaml.cs` (`MoveToNext`, `MoveToPrevious`, `GetNextShuffleIndex`, `RemovePlaylistItem_Click`, `ClearPlaylist_Click`)
+
+**Avalonia destination:** `src/Adoracion.Core` playlist session, the library view model, and the playlist view model.
+
+**Acceptance criteria:**
+
+- **+** appends once. A second **+** on the same file does nothing.
+- Row play appends and interrupts, or jumps to the existing row and interrupts.
+- Transport play starts the selection. After stop, a different click then play starts the new selection.
+- Next and Previous while stopped do not start audio or video.
+- Next on the last row stops. Previous on the first row wraps the selection.
+- Shuffle Next and Previous follow one order. A test double supplies the shuffle, so the test does not call `Random`.
+- Dragging the playing row does not change which file is playing.
+- Removing the playing row stops. Clear All while playing leaves that one row and keeps it playing. Clear All while stopped leaves an empty list.
+- The same **+** and play behavior holds on Hymns, Favorites, a folder tab, and USB.
+
+**Required tests:**
+
+- Session tests for append-once, interrupt, selection versus playing, stop, Next at the end, Previous wrap, shuffle order and undo, insert into the remaining shuffle slots, drag of the playing row, remove of the playing row, and both Clear All cases.
+- A headless test that the library **+** and play commands call those session rules, and that Next while stopped does not call play.
 
 ## Future: macOS
 

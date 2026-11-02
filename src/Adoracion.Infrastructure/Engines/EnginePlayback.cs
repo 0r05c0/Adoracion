@@ -74,6 +74,9 @@ public sealed class EnginePlayback : IPlaybackService
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureEngine();
         await _engine!.PlayAsync(filePath, token);
+        if (_engine is MediaFoundationPlayback { AudioError: { } audioError })
+            _logger.Log("Audio unavailable for " + filePath + ": " + audioError);
+
         NowPlayingChanged?.Invoke(this, filePath);
     }
 

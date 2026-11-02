@@ -587,10 +587,7 @@
             <ControlTemplate>
                 <Grid RowDefinitions="Auto,Auto" Margin="16,8" x:DataType="vm:PlayerViewModel">
                     <Slider Name="PART_Seek" Classes="flat" Grid.Row="0" Minimum="0" Maximum="{Binding SeekMaximumMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}"/>
-                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0">
-                        <Border Name="PART_Preview" Classes="card" Width="100" Height="56">
-                            <controls:VideoSurface Name="PreviewSurface"/>
-                        </Border>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" Margin="0,8,0,0">
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" VerticalAlignment="Center">
                             <Button Name="PART_Previous" Classes="player-control" Command="{TemplateBinding PreviousCommand}">
                                 <PathIcon Data="{DynamicResource SkipPreviousIcon}" Foreground="{DynamicResource TextPrimary}"/>
@@ -607,8 +604,11 @@
                             <Button Name="PART_Next" Classes="player-control" Command="{TemplateBinding NextCommand}">
                                 <PathIcon Data="{DynamicResource SkipNextIcon}" Foreground="{DynamicResource TextPrimary}"/>
                             </Button>
+                            <Border Name="PART_Preview" Classes="card" Width="100" Height="56" Margin="16,0,0,0">
+                                <controls:VideoSurface Name="PreviewSurface"/>
+                            </Border>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <Button Name="PART_Mute" Classes="icon" Command="{Binding ToggleMuteCommand}">
                                 <Panel>
                                     <PathIcon Data="{DynamicResource VolumeMuteIcon}" IsVisible="{Binding IsMuted}"/>

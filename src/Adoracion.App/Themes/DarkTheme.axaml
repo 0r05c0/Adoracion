@@ -30,7 +30,7 @@
         <!-- Change these colors to recolor the whole app. -->
         <Color x:Key="Palette_Primary">#1e4ddc</Color>
         <Color x:Key="Palette_OnPrimary">#FFFFFF</Color>
-        <Color x:Key="Palette_Background">#111521</Color>
+        <Color x:Key="Palette_Background">#1a1f2e</Color>
         <Color x:Key="Palette_Surface">#1a1f2e</Color>
         <Color x:Key="Palette_Hover">#374151</Color>
         <Color x:Key="Palette_Border">#2d3548</Color>
@@ -243,7 +243,7 @@
                             <RepeatButton Name="PART_DecreaseButton" Focusable="False" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                                 <RepeatButton.Template>
                                     <ControlTemplate>
-                                        <Border Height="4" CornerRadius="2" Background="{TemplateBinding Foreground}"/>
+                                        <Border Height="4" CornerRadius="2" Background="{DynamicResource Primary}"/>
                                     </ControlTemplate>
                                 </RepeatButton.Template>
                             </RepeatButton>
@@ -269,12 +269,43 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.tabs">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Background="Transparent">
+                    <ContentPresenter Name="TabLabel" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"/>
+                    <Border Name="TabUnderline" Height="3" CornerRadius="2" Margin="8,0" Background="Transparent"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBox.tabs ListBoxItem:selected /template/ Border#TabUnderline">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+    </Style>
     <Style Selector="TextBox.search">
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
-        <Setter Property="Padding" Value="28,6,28,6"/>
+        <Setter Property="Padding" Value="4,6"/>
         <Setter Property="MinHeight" Value="32"/>
     </Style>
     <Style Selector="TextBox.search:pointerover">

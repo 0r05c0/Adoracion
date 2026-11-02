@@ -139,6 +139,9 @@ public partial class LibraryViewModel : ObservableObject
     public string VisibleEmptyText =>
         ReferenceEquals(SelectedTab, _favoritesTab) ? EmptyFavoritesText : EmptyLibraryText;
 
+    /// <summary>Gets whether the favorites tab is selected.</summary>
+    public bool IsFavoritesSelected => ReferenceEquals(SelectedTab, _favoritesTab);
+
     /// <summary>Gets the add-to-playlist tooltip.</summary>
     public string AddToPlaylistTip =>
         _translations?.GetString("Tooltip_AddToPlaylist", "Add to Playlist") ?? "Add to Playlist";
@@ -308,6 +311,7 @@ public partial class LibraryViewModel : ObservableObject
     {
         RefreshVisible();
         OnPropertyChanged(nameof(VisibleEmptyText));
+        OnPropertyChanged(nameof(IsFavoritesSelected));
     }
 
     private List<MediaFile> MarkFavorites(IReadOnlyList<MediaFile> files)

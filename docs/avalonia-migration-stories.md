@@ -137,7 +137,7 @@ The file is written to be read and copied by people who are not developers. It i
 | --- | --- | --- |
 | `Palette_Primary` | `#1e4ddc` | `#0df2cc` |
 | `Palette_OnPrimary` | `#FFFFFF` | `#111521` |
-| `Palette_Background` | `#111521` | `#f6f6f8` |
+| `Palette_Background` | `#1a1f2e` | `#f6f6f8` |
 | `Palette_Surface` | `#1a1f2e` | `#ffffff` |
 | `Palette_Hover` | `#374151` | `#f1f5f9` |
 | `Palette_Border` | `#2d3548` | `#e2e8f0` |

@@ -114,6 +114,8 @@ public class PlayerLayoutTests
             Assert.Equal(14, thumb.Bounds.Width);
             Assert.Equal(14, thumb.Bounds.Height);
             Assert.InRange(fill.Bounds.Width, slider.Bounds.Width * 0.4, slider.Bounds.Width * 0.6);
+            var fillColor = Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(fill.GetVisualDescendants().OfType<Border>().First().Background);
+            Assert.Equal(Avalonia.Media.Color.Parse("#1e4ddc"), fillColor.Color);
         }
 
         window.Close();

@@ -46,7 +46,7 @@ public class ThemeApplyTests
             Assert.Equal(Color.Parse("#f6f6f8"), Background());
 
             Assert.True(applier.Apply(new ThemeChoice(ThemeMode.Dark, null)).Applied);
-            Assert.Equal(Color.Parse("#111521"), Background());
+            Assert.Equal(Color.Parse("#1a1f2e"), Background());
         }
         finally
         {
@@ -107,7 +107,7 @@ public class ThemeApplyTests
             Assert.False(result.Applied);
             Assert.False(string.IsNullOrWhiteSpace(result.Error));
             Assert.Equal(1, dialogs.Errors);
-            Assert.Equal(Color.Parse("#111521"), Background());
+            Assert.Equal(Color.Parse("#1a1f2e"), Background());
         }
         finally
         {

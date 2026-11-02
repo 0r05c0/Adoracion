@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Media;
@@ -41,6 +42,8 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     private long _durationMs;
     private bool _gotFrame;
     private bool _disposed;
+    private volatile int _volume = 100;
+    private int _appliedVolume = -1;
 
     /// <summary>
     /// Gets the extensions the GStreamer adapter reports. Libav covers the library video list, including WebM and FLV.
@@ -149,15 +152,37 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     }
 
     /// <summary>
-    /// Remembers the volume. The pipeline applies 0 to 100 as a fraction of full scale.
+    /// Stores the volume. The read loop applies it to the playbin as a fraction of full scale.
     /// </summary>
     /// <param name="volume">The volume from 0 to 100.</param>
-    public void SetVolume(int volume) => Volume = Math.Clamp(volume, 0, 100);
+    public void SetVolume(int volume) => _volume = Math.Clamp(volume, 0, 100);
 
     /// <summary>
     /// Gets the volume last passed to <see cref="SetVolume"/>.
     /// </summary>
-    public int Volume { get; private set; }
+    public int Volume => _volume;
+
+    /// <summary>
+    /// Builds the playbin description. Audio goes to the desktop sink, and video frames go to the appsink.
+    /// </summary>
+    /// <param name="absoluteUri">The file URI.</param>
+    /// <param name="volume">The volume from 0 to 100.</param>
+    /// <returns>The pipeline description.</returns>
+    public static string LaunchDescription(string absoluteUri, int volume)
+    {
+        var level = (Math.Clamp(volume, 0, 100) / 100d).ToString("0.00", CultureInfo.InvariantCulture);
+        return $"playbin uri=\"{absoluteUri}\" volume={level} audio-sink=\"autoaudiosink\" video-sink=\"appsink name=videosink sync=true caps=video/x-raw,format=BGRA\"";
+    }
+
+    /// <summary>
+    /// A missing picture is a failure only when the playhead never moves. Audio has no frames.
+    /// </summary>
+    /// <param name="gotFrame">True after the appsink delivered a frame.</param>
+    /// <param name="positionMs">The playhead in milliseconds.</param>
+    /// <param name="waited">How long playback has been waiting for a frame.</param>
+    /// <returns>True when playback should stop.</returns>
+    public static bool PictureStallIsFatal(bool gotFrame, long positionMs, TimeSpan waited) =>
+        !gotFrame && waited >= TimeSpan.FromSeconds(8) && positionMs <= 0;
 
     /// <summary>
     /// Gets the current position in milliseconds.
@@ -220,8 +245,8 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         {
             gst_init(IntPtr.Zero, IntPtr.Zero);
             var uri = new Uri(Path.GetFullPath(filePath)).AbsoluteUri;
-            var description =
-                $"playbin uri=\"{uri}\" video-sink=\"appsink name=videosink sync=true caps=video/x-raw,format=BGRA\"";
+            var description = LaunchDescription(uri, _volume);
+            _appliedVolume = _volume;
             pipeline = gst_parse_launch(description, out var parseError);
             if (pipeline == IntPtr.Zero || parseError != IntPtr.Zero)
             {
@@ -268,18 +293,23 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
                 if (_paused)
                 {
+                    var pausedAt = DateTime.UtcNow;
                     gst_element_set_state(pipeline, StatePaused);
                     while (_paused && !_stop)
                         Thread.Sleep(15);
+                    started += DateTime.UtcNow - pausedAt;
                     if (_stop)
                         break;
 
                     gst_element_set_state(pipeline, StatePlaying);
                 }
 
+                ApplyVolume(pipeline);
                 var seek = Interlocked.Exchange(ref _seekRequest, -1);
                 if (seek >= 0)
                     gst_element_seek_simple(pipeline, FormatTime, SeekFlush, seek * 1_000_000);
+                else if (gst_element_query_position(pipeline, FormatTime, out var positionNs))
+                    Interlocked.Exchange(ref _timeMs, Math.Max(0, positionNs / 1_000_000));
 
                 // Playbin adds its video-sink to the playsink bin only after it starts prerolling, so the lookup waits for that.
                 if (sink == IntPtr.Zero)
@@ -288,7 +318,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                 var sample = sink == IntPtr.Zero ? IntPtr.Zero : gst_app_sink_try_pull_sample(sink, 100_000_000);
                 if (sample == IntPtr.Zero)
                 {
-                    if (!_gotFrame && DateTime.UtcNow - started > TimeSpan.FromSeconds(8))
+                    if (PictureStallIsFatal(_gotFrame, GetTime(), DateTime.UtcNow - started))
                     {
                         Fail(DescribeFailure("GStreamer produced no frames."), opened);
                         return;
@@ -303,8 +333,6 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                 try
                 {
                     Publish(sample);
-                    if (gst_element_query_position(pipeline, FormatTime, out var positionNs))
-                        Interlocked.Exchange(ref _timeMs, Math.Max(0, positionNs / 1_000_000));
                 }
                 finally
                 {
@@ -328,6 +356,16 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                 gst_object_unref(pipeline);
             }
         }
+    }
+
+    private void ApplyVolume(IntPtr pipeline)
+    {
+        var volume = _volume;
+        if (pipeline == IntPtr.Zero || volume == _appliedVolume)
+            return;
+
+        gst_util_set_object_arg(pipeline, "volume", (volume / 100d).ToString("0.00", CultureInfo.InvariantCulture));
+        _appliedVolume = volume;
     }
 
     private void Fail(string message, TaskCompletionSource opened)
@@ -433,6 +471,9 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
     [DllImport(Gst)]
     private static extern void gst_init(IntPtr argc, IntPtr argv);
+
+    [DllImport(Gst)]
+    private static extern void gst_util_set_object_arg(IntPtr element, string name, string value);
 
     [DllImport(Gst)]
     private static extern IntPtr gst_parse_launch(string pipeline, out IntPtr error);

@@ -8,9 +8,11 @@
         Title="Adoracion"
         Width="1100" Height="720"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource AppBackground}"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
         ExtendClientAreaToDecorationsHint="True"
         WindowDecorations="None">
+    <Border x:Name="WindowFrame" Classes="window-frame">
     <controls:OperatorLayout Theme="{DynamicResource OperatorLayoutTheme}">
         <controls:OperatorLayout.TitleBarContent>
             <controls:TitleBar x:Name="TitleBar" Theme="{DynamicResource TitleBarTheme}"/>
@@ -25,4 +27,5 @@
             <controls:TransportBar x:Name="Transport" Theme="{DynamicResource TransportBarTheme}"/>
         </controls:OperatorLayout.TransportContent>
     </controls:OperatorLayout>
+    </Border>
 </Window>

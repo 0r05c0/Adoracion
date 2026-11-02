@@ -148,7 +148,7 @@ public class LibraryBrowserTests
         using var empty = new EmptyLibrary();
         var (window, library) = empty.Show();
 
-        Assert.Equal(Avalonia.Media.Color.Parse("#1a1f2e"), ((Avalonia.Media.ISolidColorBrush)window.Background!).Color);
+        Assert.Equal(Avalonia.Media.Color.Parse("#1a1f2e"), ((Avalonia.Media.ISolidColorBrush)window.FindControl<Border>("WindowFrame")!.Background!).Color);
         var rows = library.FindControl<ListBox>("LibraryRows")!;
         Assert.Equal(Avalonia.Media.Colors.Transparent, ((Avalonia.Media.ISolidColorBrush)rows.Background!).Color);
 

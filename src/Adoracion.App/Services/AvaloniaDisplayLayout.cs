@@ -86,7 +86,7 @@ public sealed class AvaloniaDisplayLayout : IDisplayLayout
 }
 
 /// <summary>
-/// Moves an operator window onto a screen rectangle.
+/// Moves an operator window onto a screen rectangle. Rectangles are in pixels, and window sizes are in device-independent units.
 /// </summary>
 public static class WindowPlacement
 {
@@ -94,11 +94,33 @@ public static class WindowPlacement
     /// Places <paramref name="window"/> on <paramref name="rect"/>.
     /// </summary>
     /// <param name="window">The operator window.</param>
-    /// <param name="rect">The work area or the opposite screen.</param>
+    /// <param name="rect">The work area or the opposite screen, in pixels.</param>
     public static void MoveTo(Window window, ScreenRect rect)
     {
+        var scaling = ScalingAt(window, rect);
         window.Position = new PixelPoint(rect.X, rect.Y);
-        window.Width = rect.Width;
-        window.Height = rect.Height;
+        window.Width = rect.Width / scaling;
+        window.Height = rect.Height / scaling;
     }
+
+    /// <summary>
+    /// Returns whether <paramref name="window"/> covers <paramref name="rect"/>.
+    /// </summary>
+    /// <param name="window">The operator window.</param>
+    /// <param name="rect">The work area, in pixels.</param>
+    /// <returns><see langword="true"/> when the window fills the rectangle.</returns>
+    public static bool Fills(Window window, ScreenRect rect)
+    {
+        if (window.WindowState is WindowState.Maximized or WindowState.FullScreen)
+            return true;
+
+        var scaling = ScalingAt(window, rect);
+        return window.Position.X == rect.X
+            && window.Position.Y == rect.Y
+            && Math.Abs(window.Width * scaling - rect.Width) < 2
+            && Math.Abs(window.Height * scaling - rect.Height) < 2;
+    }
+
+    private static double ScalingAt(Window window, ScreenRect rect) =>
+        window.Screens.ScreenFromPoint(new PixelPoint(rect.X, rect.Y))?.Scaling ?? window.DesktopScaling;
 }

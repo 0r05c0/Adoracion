@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <Content Include="..\media\sample.mp4" Link="media\sample.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\media\hd.mp4" Link="media\hd.mp4" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using Adoracion.Core.Media;
 using Adoracion.Infrastructure.Engines;
 using SharpGen.Runtime;
 using Vortice.MediaFoundation;
@@ -87,6 +88,26 @@ public class MediaFoundationAudioTests
         {
             File.Delete(path);
         }
+    }
+
+    /// <summary>
+    /// A full HD clip arrives 1080 lines tall, and its last line is picture, not the decoder's green padding.
+    /// </summary>
+#if WINDOWS
+    [Fact]
+#else
+    [Fact(Skip = "Media Foundation runs on Windows.")]
+#endif
+    public async Task Full_hd_frame_has_no_padding_line()
+    {
+        using var playback = new MediaFoundationPlayback();
+        VideoFrame? frame = null;
+        playback.FrameReady += (_, delivered) => frame ??= delivered;
+
+        await playback.PlayAsync(Path.Combine(AppContext.BaseDirectory, "media", "hd.mp4"));
+        await WaitFor(() => frame is not null);
+        VideoFrameAssert.IsRedPicture(frame);
+        playback.Stop();
     }
 
     /// <summary>

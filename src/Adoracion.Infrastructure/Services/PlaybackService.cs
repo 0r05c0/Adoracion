@@ -1,5 +1,6 @@
 using LibVLCSharp.Shared; // Ensure Core is initialized
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,7 +51,20 @@ namespace Adoracion.Infrastructure.Services
 
             try
             {
-                LibVLCSharp.Shared.Core.Initialize();
+                // Linux rejects a directory argument. The Windows package lives in libvlc/win-x64.
+                if (OperatingSystem.IsWindows())
+                {
+                    var packaged = Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64");
+                    if (Directory.Exists(packaged))
+                        LibVLCSharp.Shared.Core.Initialize(packaged);
+                    else
+                        LibVLCSharp.Shared.Core.Initialize();
+                }
+                else
+                {
+                    LibVLCSharp.Shared.Core.Initialize();
+                }
+
                 _logger.Log("LibVLC Core initialized successfully.");
                 // LibVLC selects the platform video output. A shared direct3d11 flag fails on Linux.
                 _libVLC = new LibVLC(

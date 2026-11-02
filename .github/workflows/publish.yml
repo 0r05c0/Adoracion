@@ -1,0 +1,70 @@
+name: publish
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: win-x64 and linux-x64 packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: bash packaging/publish.sh
+
+      - name: Assert package layout
+        run: |
+          set -euo pipefail
+          test -f artifacts/installer/LICENSE
+          test -f artifacts/installer/THIRD-PARTY-NOTICES.md
+          test ! -e artifacts/linux-x64/libvlc
+          unzip -l artifacts/Adoracion-win-x64.zip > artifacts/win-x64.list
+          grep -q 'LICENSE' artifacts/win-x64.list
+          grep -q 'THIRD-PARTY-NOTICES.md' artifacts/win-x64.list
+          grep -q 'libvlc/' artifacts/win-x64.list
+          grep -q 'libvlc/COPYING.LIB' artifacts/win-x64.list
+          tar -tzf artifacts/Adoracion-linux-x64.tar.gz > artifacts/linux-x64.list
+          grep -q 'LICENSE' artifacts/linux-x64.list
+          grep -q 'THIRD-PARTY-NOTICES.md' artifacts/linux-x64.list
+          if grep -q 'libvlc/' artifacts/linux-x64.list; then
+            echo "The linux tarball must not contain libvlc/."
+            exit 1
+          fi
+          if grep -qi linux packaging/installer_script.iss; then
+            echo "The installer script must not claim to cover Linux."
+            exit 1
+          fi
+          grep -q 'LibVLC engine' packaging/installer_script.iss
+          grep -q 'Flags: unchecked' packaging/installer_script.iss
+          grep -q 'LicenseFile=' packaging/installer_script.iss
+          grep -q 'THIRD-PARTY-NOTICES.md' packaging/installer_script.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Adoracion-packages
+          path: |
+            artifacts/Adoracion-win-x64.zip
+            artifacts/Adoracion-linux-x64.tar.gz
+
+      - name: Attach packages to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            artifacts/Adoracion-win-x64.zip \
+            artifacts/Adoracion-linux-x64.tar.gz \
+            --clobber

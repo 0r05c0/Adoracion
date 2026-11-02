@@ -88,6 +88,31 @@ public class DisplayPlacementTests
     }
 
     /// <summary>
+    /// The picker shows the screen id and whether it is the primary display.
+    /// </summary>
+    [Fact]
+    public void A_screen_is_listed_by_id_and_role()
+    {
+        var primary = new DisplayScreen("DISPLAY1", 0, 0, 1920, 1080, 0, 0, 1920, 1040, true, 1);
+        var other = new DisplayScreen("DISPLAY2", 1920, 0, 1920, 1080, 1920, 0, 1920, 1080, false, 1);
+
+        Assert.Equal("DISPLAY1 (Primary)", primary.ToString());
+        Assert.Equal("DISPLAY2 (Secondary)", other.ToString());
+    }
+
+    /// <summary>
+    /// A restored window is centered in the work area and never larger than it.
+    /// </summary>
+    [Fact]
+    public void Centered_places_the_window_in_the_middle_and_fits_small_areas()
+    {
+        var area = new ScreenRect(100, 50, 1920, 1040);
+
+        Assert.Equal(new ScreenRect(510, 210, 1100, 720), DisplayPlacement.Centered(area, 1100, 720));
+        Assert.Equal(new ScreenRect(100, 50, 800, 600), DisplayPlacement.Centered(new ScreenRect(100, 50, 800, 600), 1100, 720));
+    }
+
+    /// <summary>
     /// The audience window fills the second screen. The operator fills the primary work area.
     /// </summary>
     [Fact]

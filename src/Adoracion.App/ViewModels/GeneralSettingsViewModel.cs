@@ -120,7 +120,7 @@ public partial class GeneralSettingsViewModel : ObservableObject
         EngineLabel = Text("Label_MediaEngine", "Media engine");
         SaveText = Text("Button_Save", "Save");
         CancelText = Text("Button_Cancel", "Cancel");
-        EngineDocumentUri = new Uri("https://github.com/0r05c0/Experimental-adoracion/blob/main/docs/media-engines.md");
+        EngineDocumentUri = new Uri("https://github.com/0r05c0/Experimental-adoracion/blob/master/docs/media-engines.md");
         Load();
     }
 

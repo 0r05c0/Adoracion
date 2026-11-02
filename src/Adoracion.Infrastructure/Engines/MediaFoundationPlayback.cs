@@ -249,7 +249,7 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
 
             var hasVideo = TrySelectVideo(reader);
             if (hasVideo)
-                reader.SetStreamSelection(SourceReaderIndex.FirstAudioStream, false);
+                DeselectAudio(reader);
 
             audio = MediaFoundationAudio.TryOpen(filePath, out var audioError);
             AudioError = audioError;
@@ -405,6 +405,20 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Leaves audio to the media session. A file with no audio stream reports an invalid stream number, which is not an error.
+    /// </summary>
+    private static void DeselectAudio(IMFSourceReader reader)
+    {
+        try
+        {
+            reader.SetStreamSelection(SourceReaderIndex.FirstAudioStream, false);
+        }
+        catch (Exception)
+        {
         }
     }
 

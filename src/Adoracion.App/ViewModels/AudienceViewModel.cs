@@ -10,9 +10,12 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Adoracion.Core.Interfaces;
 using Adoracion.Core.Media;
+using Adoracion.Core.Scheduling;
 
 namespace Adoracion.App.ViewModels;
 
@@ -21,7 +24,20 @@ namespace Adoracion.App.ViewModels;
 /// </summary>
 public partial class AudienceViewModel : ObservableObject
 {
+    private readonly IUiScheduler _scheduler;
     private string? _pendingImage;
+
+    /// <summary>
+    /// Creates the audience state. Without a playback port it changes only through <see cref="Show"/>.
+    /// </summary>
+    /// <param name="playback">The playback port. The audience follows whatever it starts or stops.</param>
+    /// <param name="scheduler">Moves port events onto the UI thread. Tests omit it and run inline.</param>
+    public AudienceViewModel(IPlaybackService? playback = null, IUiScheduler? scheduler = null)
+    {
+        _scheduler = scheduler ?? new ImmediateScheduler();
+        if (playback is not null)
+            playback.NowPlayingChanged += OnNowPlayingChanged;
+    }
 
     /// <summary>
     /// Gets the current phase.
@@ -75,8 +91,20 @@ public partial class AudienceViewModel : ObservableObject
         {
             IsMissing = false;
             SetPhase(AudiencePhase.VideoPlaying);
+            return;
         }
+
+        if (type == MediaType.Audio)
+            StopVideo();
     }
+
+    private void OnNowPlayingChanged(object? sender, string? path) => _scheduler.Post(() =>
+    {
+        if (path is null)
+            StopVideo();
+        else
+            Show(path);
+    });
 
     /// <summary>
     /// Starts a fade toward <paramref name="nextImage"/>.

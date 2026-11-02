@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using System;
-using System.IO;
+using System.ComponentModel;
 using Adoracion.App.Controls;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Input;
@@ -14,6 +14,7 @@ namespace Adoracion.App.Views
         private VideoSurface? _videoSurface;
         private ImageViewer? _imgViewer;
         private AudienceOverlayViewModel? _overlay;
+        private AudienceViewModel? _audience;
 
         public MediaWindow()
         {
@@ -70,38 +71,22 @@ namespace Adoracion.App.Views
             AvaloniaXamlLoader.Load(this);
         }
 
-        /// <summary>
-        /// Shows a video in the interim viewer, or an image in the image viewer.
-        /// </summary>
-        /// <param name="path">The media file to show.</param>
-        public void ShowMedia(string path)
+        /// <inheritdoc />
+        protected override void OnDataContextChanged(EventArgs e)
         {
-            if (DataContext is AudienceViewModel audience)
-            {
-                audience.Show(path);
-                if (audience.IsImageVisible)
-                    _imgViewer?.SetImage(path);
-                return;
-            }
+            base.OnDataContextChanged(e);
+            if (_audience is not null)
+                _audience.PropertyChanged -= OnAudienceChanged;
 
-            var ext = Path.GetExtension(path)?.ToLowerInvariant();
+            _audience = DataContext as AudienceViewModel;
+            if (_audience is not null)
+                _audience.PropertyChanged += OnAudienceChanged;
+        }
 
-            if (ext == ".mp4" || ext == ".avi" || ext == ".mkv" || ext == ".webm")
-            {
-                Console.WriteLine("[MediaWindow] Detected video file");
-                if (_imgViewer != null) _imgViewer.IsVisible = false;
-                if (_videoSurface != null) _videoSurface.IsVisible = true;
-            }
-            else
-            {
-                Console.WriteLine("[MediaWindow] Detected image file");
-                if (_videoSurface != null) _videoSurface.IsVisible = false;
-                if (_imgViewer != null)
-                {
-                    _imgViewer.IsVisible = true;
-                    _imgViewer.SetImage(path);
-                }
-            }
+        private void OnAudienceChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(AudienceViewModel.ImagePath) && _audience?.ImagePath is { } path)
+                _imgViewer?.SetImage(path);
         }
     }
 }

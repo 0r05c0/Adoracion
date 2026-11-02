@@ -74,6 +74,23 @@ public class LibraryViewModelTests
     }
 
     /// <summary>
+    /// A video played from the library reaches the audience window.
+    /// </summary>
+    [Fact]
+    public async Task Playing_a_video_shows_it_on_the_audience_window()
+    {
+        using var library = TempLibrary.Create();
+        var audience = new AudienceViewModel(library.Playback);
+        var path = Path.Combine(library.HymnsFolder, "sermon.mp4");
+        File.WriteAllBytes(path, Array.Empty<byte>());
+
+        await library.ViewModel.PlayCommand.ExecuteAsync(
+            new Adoracion.Core.Media.MediaFile { Name = "sermon.mp4", FilePath = path, Type = Adoracion.Core.Media.MediaType.Video });
+
+        Assert.True(audience.IsVideoVisible);
+    }
+
+    /// <summary>
     /// A favorite shows on the row and on the favorites tab, and persists in the store.
     /// </summary>
     [Fact]

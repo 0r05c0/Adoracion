@@ -30,9 +30,6 @@ namespace Adoracion.App
 {
     public partial class App : Application
     {
-        // Expose the MediaWindow instance so other views can use it
-        public static MediaWindow? MediaWindowInstance { get; private set; }
-
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
@@ -114,7 +111,7 @@ namespace Adoracion.App
                     var playback = provider.GetRequiredService<IPlaybackService>();
                     var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
-                    var audience = new AudienceViewModel();
+                    var audience = new AudienceViewModel(playback, provider.GetRequiredService<IUiScheduler>());
                     var mediaWindow = new MediaWindow
                     {
                         DataContext = audience
@@ -124,7 +121,6 @@ namespace Adoracion.App
                         playback,
                         AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
-                    MediaWindowInstance = mediaWindow;
                     if (playback is EnginePlayback engine)
                     {
                         engine.FrameReady += (_, frame) =>

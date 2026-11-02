@@ -14,6 +14,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
+using Adoracion.Core.Interfaces;
+using Adoracion.Core.Media;
 
 namespace Adoracion.UITests;
 
@@ -48,6 +50,66 @@ public class AudienceWindowTests
         finally
         {
             File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    /// A video that starts through the playback port, not through the open-file command, shows on the audience surface.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_video_started_through_the_port_shows_on_the_audience_surface()
+    {
+        var playback = new AnnouncingPlayback();
+        var window = new MediaWindow { DataContext = new AudienceViewModel(playback) };
+        window.Show();
+        Assert.False(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
+
+        await playback.PlayAsync("sermon.mp4");
+        window.VideoSurface!.Present(new VideoFrame(8, 8, 32, new byte[8 * 32]));
+
+        Assert.True(window.FindControl<Control>("VideoSurfaceControl")!.IsVisible);
+        Assert.Equal(8, window.VideoSurface.FrameWidth);
+        window.Close();
+    }
+
+    private sealed class AnnouncingPlayback : IPlaybackService
+    {
+        public bool IsPlaying => false;
+
+        public event EventHandler? PlaybackStateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event EventHandler<string?>? NowPlayingChanged;
+
+        public Task PlayAsync(string filePath, CancellationToken token = default)
+        {
+            NowPlayingChanged?.Invoke(this, filePath);
+            return Task.CompletedTask;
+        }
+
+        public void TogglePlayPause()
+        {
+        }
+
+        public void Stop() => NowPlayingChanged?.Invoke(this, null);
+
+        public void SetVolume(int volume)
+        {
+        }
+
+        public long GetTime() => 0;
+
+        public void SetTime(long time)
+        {
+        }
+
+        public long GetDuration() => 0;
+
+        public void Dispose()
+        {
         }
     }
 }

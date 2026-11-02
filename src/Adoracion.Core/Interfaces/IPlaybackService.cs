@@ -36,5 +36,15 @@ namespace Adoracion.Core.Interfaces
             add { }
             remove { }
         }
+
+        /// <summary>
+        /// Occurs with the media path when an item starts playing, and with null when playback is stopped.
+        /// The audience window follows this event, so every caller that plays reaches it.
+        /// </summary>
+        event EventHandler<string?>? NowPlayingChanged
+        {
+            add { }
+            remove { }
+        }
     }
 }

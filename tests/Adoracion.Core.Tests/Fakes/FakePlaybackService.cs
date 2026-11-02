@@ -64,6 +64,7 @@ public sealed class FakePlaybackService : IPlaybackService
         _calls.Add("play:" + filePath);
         IsPlaying = true;
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        NowPlayingChanged?.Invoke(this, filePath);
         return Task.CompletedTask;
     }
 
@@ -98,6 +99,7 @@ public sealed class FakePlaybackService : IPlaybackService
         _levels = [];
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
         VisualizerChanged?.Invoke(this, EventArgs.Empty);
+        NowPlayingChanged?.Invoke(this, null);
     }
 
     /// <summary>
@@ -151,6 +153,9 @@ public sealed class FakePlaybackService : IPlaybackService
 
     /// <summary>Gets the visualizer bars. Stop clears them.</summary>
     public IReadOnlyList<double> VisualizerLevels => _levels;
+
+    /// <summary>Occurs with the path when play starts, and with null on stop.</summary>
+    public event EventHandler<string?>? NowPlayingChanged;
 
     /// <summary>Occurs when the bars change.</summary>
     public event EventHandler? VisualizerChanged;

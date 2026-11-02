@@ -15,6 +15,10 @@
 </ItemGroup>
 
 <ItemGroup>
+  <InternalsVisibleTo Include="Adoracion.IntegrationTests" />
+</ItemGroup>
+
+<ItemGroup>
   <ProjectReference Include="..\Adoracion.Core\Adoracion.Core.csproj" />
 </ItemGroup>
 

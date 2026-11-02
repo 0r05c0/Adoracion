@@ -149,7 +149,11 @@ namespace Adoracion.App
                     // Ensure MediaWindow closes when the application exits
                     desktop.Exit += (s, e) => mediaWindow.Close();
 
-                    mainWindow.Opened += (_, _) => PlaceOperator(mainWindow, provider);
+                    mainWindow.Opened += (_, _) =>
+                    {
+                        PlaceOperator(mainWindow, provider);
+                        PlaceAudience(mainWindow, mediaWindow, provider);
+                    };
 
                     mainWindow.UseSettings(() =>
                     {
@@ -238,6 +242,16 @@ namespace Adoracion.App
                 return;
 
             WindowPlacement.MoveTo(window, DisplayPlacement.Maximize(op));
+        }
+
+        private static void PlaceAudience(MainWindow window, MediaWindow audience, System.IServiceProvider provider)
+        {
+            var layout = new AvaloniaDisplayLayout(window.Screens);
+            var settings = provider.GetRequiredService<ISettingsStore>();
+            var selection = new DisplaySelection(layout, () => settings.GetSetting(SettingKeys.SelectedScreen));
+            var bounds = DisplayPlacement.Audience(layout.Screens, selection.Current);
+            if (bounds is { } rect)
+                WindowPlacement.FillScreen(audience, rect);
         }
     }
 }

@@ -62,6 +62,21 @@ public static class DisplayPlacement
     }
 
     /// <summary>
+    /// Returns the full bounds of the audience screen when it is not the operator screen.
+    /// </summary>
+    /// <param name="screens">The current displays.</param>
+    /// <param name="choice">The audience and operator screens.</param>
+    /// <returns>The audience bounds, or null when one screen is shared and the audience window must not cover the operator.</returns>
+    public static ScreenRect? Audience(IReadOnlyList<DisplayScreen> screens, DisplayChoice choice)
+    {
+        if (choice.AudienceId is null || choice.AudienceId == choice.OperatorId)
+            return null;
+
+        var screen = screens.FirstOrDefault(candidate => candidate.Id == choice.AudienceId);
+        return screen is null ? null : new ScreenRect(screen.X, screen.Y, screen.Width, screen.Height);
+    }
+
+    /// <summary>
     /// Returns the work area of <paramref name="screen"/>. Maximize fills that rectangle, not the full bounds.
     /// </summary>
     /// <param name="screen">The screen the operator window is on.</param>

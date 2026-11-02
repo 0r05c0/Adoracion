@@ -87,6 +87,24 @@ public class DisplayPlacementTests
         Assert.NotEqual(screen.Height, rect.Height);
     }
 
+    /// <summary>
+    /// The audience window fills the audience screen when there are two screens, and stays put on one screen.
+    /// </summary>
+    [Fact]
+    public void The_audience_window_fills_the_second_screen_only()
+    {
+        var primary = Screen("primary", primary: true, x: 0);
+        var projector = Screen("projector", primary: false, x: 1920);
+        var screens = new[] { primary, projector };
+
+        var two = DisplayPlacement.Audience(screens, DisplayPlacement.Select(screens, null));
+        Assert.Equal(new ScreenRect(1920, 0, 1920, 1080), two);
+
+        var one = new[] { primary };
+        Assert.Null(DisplayPlacement.Audience(one, DisplayPlacement.Select(one, null)));
+        Assert.Null(DisplayPlacement.Audience(Array.Empty<DisplayScreen>(), new DisplayChoice(null, null)));
+    }
+
     private static DisplayScreen Screen(string id, bool primary, int x) =>
         new(id, x, 0, 1920, 1080, x, 0, 1920, 1040, primary, 1);
 

@@ -50,6 +50,25 @@ public class OperatorShellTests
         window.Close();
     }
 
+    /// <summary>
+    /// A full-size frame stays inside the small preview. The picture belongs on the audience window.
+    /// </summary>
+    [AvaloniaFact]
+    public void A_large_frame_stays_in_the_small_preview()
+    {
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var window = new MainWindow { DataContext = viewModel, Width = 900, Height = 600 };
+        window.Show();
+
+        var preview = window.Preview!;
+        preview.Present(new Adoracion.Core.Media.VideoFrame(1280, 720, 1280 * 4, new byte[1280 * 720 * 4]));
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.True(preview.Bounds.Width <= 100, $"preview width {preview.Bounds.Width}");
+        Assert.True(preview.Bounds.Height <= 56, $"preview height {preview.Bounds.Height}");
+        window.Close();
+    }
+
     private sealed class IdlePlayback : IPlaybackService
     {
         public bool IsPlaying => false;

@@ -15,6 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Adoracion.App.ViewModels;
@@ -66,6 +67,23 @@ public class OperatorShellTests
 
         Assert.True(preview.Bounds.Width <= 100, $"preview width {preview.Bounds.Width}");
         Assert.True(preview.Bounds.Height <= 56, $"preview height {preview.Bounds.Height}");
+        window.Close();
+    }
+
+    /// <summary>
+    /// An idle player keeps the seek thumb at the start, not at the end of an empty range.
+    /// </summary>
+    [AvaloniaFact]
+    public void Idle_seek_thumb_rests_at_the_start()
+    {
+        var player = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var window = new MainWindow { DataContext = player, Width = 900, Height = 600 };
+        window.Show();
+
+        var seek = window.GetVisualDescendants().OfType<Slider>().First(slider => slider.Name == "PART_Seek");
+        seek.UpdateLayout();
+
+        Assert.Equal(0, seek.GetVisualDescendants().OfType<Thumb>().Single().Bounds.X);
         window.Close();
     }
 

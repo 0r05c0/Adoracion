@@ -88,6 +88,19 @@ public class PlayerViewModelTests
 
         Assert.Equal("01:01", player.CurrentTimeText);
         Assert.Equal(TimeText.Format(3_600_000), player.DurationText);
+        Assert.Equal(3_600_000, player.SeekMaximumMs);
+    }
+
+    /// <summary>
+    /// An idle player has no duration, and the seek bar still has a range so its thumb rests at the start.
+    /// </summary>
+    [Fact]
+    public void Seek_range_is_never_empty()
+    {
+        using var player = Create(new FakePlaybackService(), new ManualPlaybackClock());
+
+        Assert.Equal(0, player.DurationMs);
+        Assert.Equal(1, player.SeekMaximumMs);
     }
 
     /// <summary>

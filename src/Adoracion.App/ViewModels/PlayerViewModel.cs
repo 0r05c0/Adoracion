@@ -164,9 +164,17 @@ namespace Adoracion.App.ViewModels
             private set
             {
                 if (SetProperty(ref _durationMs, value))
+                {
                     OnPropertyChanged(nameof(DurationText));
+                    OnPropertyChanged(nameof(SeekMaximumMs));
+                }
             }
         }
+
+        /// <summary>
+        /// Gets the largest value the seek bar accepts. It is never zero, so an idle player keeps the thumb at the start.
+        /// </summary>
+        public long SeekMaximumMs => Math.Max(1, DurationMs);
 
         /// <summary>
         /// Gets the playhead formatted for the transport.

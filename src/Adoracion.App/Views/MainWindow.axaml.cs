@@ -67,6 +67,11 @@ namespace Adoracion.App.Views
         private void InitializeComponent()
         {
             AvaloniaXamlLoader.Load(this);
+            // Property-element x:Name values stay in the namescope. Copy them onto the fields App uses.
+            Library = this.FindControl<LibraryView>("Library");
+            Playlist = this.FindControl<PlaylistView>("Playlist");
+            Transport = this.FindControl<TransportBar>("Transport");
+            TitleBar = this.FindControl<TitleBar>("TitleBar");
         }
 
         /// <summary>

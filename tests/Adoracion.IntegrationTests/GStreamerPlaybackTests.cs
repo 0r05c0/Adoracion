@@ -111,6 +111,27 @@ public class GStreamerPlaybackTests
     }
 
     /// <summary>
+    /// A full HD clip arrives 1080 lines tall, and its last line is picture, not padding.
+    /// </summary>
+#if LINUX
+    [Fact]
+#else
+    [Fact(Skip = "GStreamer runs on Linux.")]
+#endif
+    public async Task Full_hd_frame_has_no_padding_line()
+    {
+        using var playback = new GStreamerPlayback();
+        VideoFrame? frame = null;
+        playback.FrameReady += (_, delivered) => frame ??= delivered;
+
+        await playback.PlayAsync(Path.Combine(AppContext.BaseDirectory, "media", "hd.mp4"));
+        Assert.True(WaitUntil(TimeSpan.FromSeconds(15), () => frame is not null || playback.Error is not null));
+        Assert.Null(playback.Error);
+        VideoFrameAssert.IsRedPicture(frame);
+        playback.Stop();
+    }
+
+    /// <summary>
     /// An audio file plays through to the end and the playhead moves without a video frame.
     /// </summary>
 #if LINUX

@@ -36,6 +36,8 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     private int _width;
     private int _height;
     private int _stride;
+    private int _visibleWidth;
+    private int _visibleHeight;
     private bool _disposed;
     private volatile int _volume = 100;
     private volatile MediaFoundationAudio? _audio;
@@ -459,6 +461,39 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
 
         if (_stride == 0)
             _stride = _width * 4;
+
+        var (displayWidth, displayHeight) = ReadDisplaySize(reader, mediaType);
+        (_visibleWidth, _visibleHeight) = VideoPadding.Visible(_width, _height, displayWidth, displayHeight);
+    }
+
+    // The decoder pads the frame to a block size. The file declares the picture size, and the output type may carry it as an aperture.
+    private static (int Width, int Height) ReadDisplaySize(IMFSourceReader reader, IMFMediaType output)
+    {
+        try
+        {
+            var blob = output.GetBlob(MediaTypeAttributeKeys.MinimumDisplayAperture);
+            if (blob.Length >= 16)
+            {
+                var width = (int)BitConverter.ToUInt32(blob, 8);
+                var height = (int)BitConverter.ToUInt32(blob, 12);
+                if (width > 0 && height > 0)
+                    return (width, height);
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            using var native = reader.GetNativeMediaType(SourceReaderIndex.FirstVideoStream, 0);
+            var packed = native.GetUInt64(MediaTypeAttributeKeys.FrameSize);
+            return ((int)(packed >> 32), (int)(packed & 0xFFFFFFFF));
+        }
+        catch (Exception)
+        {
+            return (0, 0);
+        }
     }
 
     private static long ReadDuration(IMFSourceReader reader)
@@ -494,7 +529,12 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
                 }
             }
 
-            FrameReady?.Invoke(this, new VideoFrame(_width, _height, stride, bgra));
+            var width = _visibleWidth > 0 ? _visibleWidth : _width;
+            var height = _visibleHeight > 0 ? _visibleHeight : _height;
+            if (height < _height)
+                bgra = bgra.AsSpan(0, stride * height).ToArray();
+
+            FrameReady?.Invoke(this, new VideoFrame(width, height, stride, bgra));
         }
         finally
         {

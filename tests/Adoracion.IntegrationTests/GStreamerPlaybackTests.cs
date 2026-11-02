@@ -35,6 +35,30 @@ public class GStreamerPlaybackTests
     }
 
     /// <summary>
+    /// The playbin sends audio to the desktop sink and scales the volume.
+    /// </summary>
+    [Fact]
+    public void Launch_description_includes_the_audio_sink_and_volume()
+    {
+        var description = GStreamerPlayback.LaunchDescription("file:///tmp/hymn.mp3", 80);
+        Assert.Contains("audio-sink=\"autoaudiosink\"", description, StringComparison.Ordinal);
+        Assert.Contains("volume=0.80", description, StringComparison.Ordinal);
+        Assert.Contains("videosink", description, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Audio keeps playing when no picture arrives, and a stuck playhead is still a failure.
+    /// </summary>
+    [Fact]
+    public void A_moving_playhead_without_a_picture_is_not_a_stall()
+    {
+        Assert.False(GStreamerPlayback.PictureStallIsFatal(gotFrame: false, positionMs: 500, TimeSpan.FromSeconds(9)));
+        Assert.False(GStreamerPlayback.PictureStallIsFatal(gotFrame: false, positionMs: 0, TimeSpan.FromSeconds(3)));
+        Assert.True(GStreamerPlayback.PictureStallIsFatal(gotFrame: false, positionMs: 0, TimeSpan.FromSeconds(8)));
+        Assert.False(GStreamerPlayback.PictureStallIsFatal(gotFrame: true, positionMs: 0, TimeSpan.FromSeconds(9)));
+    }
+
+    /// <summary>
     /// Opening the adapter off Linux fails immediately.
     /// </summary>
     [Fact]
@@ -84,6 +108,63 @@ public class GStreamerPlaybackTests
         Assert.True(WaitUntil(TimeSpan.FromSeconds(15), () => playback.ReachedEnd));
         Assert.False(playback.IsPlaying);
         Assert.Null(playback.Error);
+    }
+
+    /// <summary>
+    /// An audio file plays through to the end and the playhead moves without a video frame.
+    /// </summary>
+#if LINUX
+    [Fact]
+#else
+    [Fact(Skip = "GStreamer runs on Linux.")]
+#endif
+    public async Task Audio_file_plays_without_a_picture()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "adoracion-tone-" + Guid.NewGuid().ToString("N") + ".wav");
+        try
+        {
+            WriteTone(path, seconds: 2);
+            using var playback = new GStreamerPlayback();
+            playback.SetVolume(80);
+            await playback.PlayAsync(path);
+            Assert.True(WaitUntil(TimeSpan.FromSeconds(8), () => playback.GetTime() > 200 || playback.Error is not null));
+            Assert.Null(playback.Error);
+            Assert.True(playback.GetTime() > 200);
+            Assert.True(WaitUntil(TimeSpan.FromSeconds(8), () => playback.ReachedEnd));
+            Assert.Null(playback.Error);
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    private static void WriteTone(string path, int seconds)
+    {
+        const int rate = 8000;
+        var samples = rate * seconds;
+        var dataBytes = samples * 2;
+        using var stream = File.Create(path);
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8.ToArray());
+        writer.Write(36 + dataBytes);
+        writer.Write("WAVE"u8.ToArray());
+        writer.Write("fmt "u8.ToArray());
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8.ToArray());
+        writer.Write(dataBytes);
+        for (var index = 0; index < samples; index++)
+        {
+            var sample = (short)(Math.Sin(2 * Math.PI * 440 * index / rate) * 8000);
+            writer.Write(sample);
+        }
     }
 
     private static bool WaitUntil(TimeSpan timeout, Func<bool> ready)

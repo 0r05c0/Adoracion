@@ -37,6 +37,7 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     private int _height;
     private int _stride;
     private bool _disposed;
+    private volatile int _volume = 100;
 
     /// <summary>
     /// Gets the extensions Media Foundation plays. WebM, FLV, and MKV are excluded.
@@ -144,15 +145,15 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     }
 
     /// <summary>
-    /// Remembers the volume. Media Foundation frame delivery does not amplify samples here.
+    /// Stores the volume. The audio renderer applies 0 to 100 as a fraction of full scale.
     /// </summary>
     /// <param name="volume">The volume from 0 to 100.</param>
-    public void SetVolume(int volume) => Volume = volume;
+    public void SetVolume(int volume) => _volume = Math.Clamp(volume, 0, 100);
 
     /// <summary>
     /// Gets the volume last passed to <see cref="SetVolume"/>.
     /// </summary>
-    public int Volume { get; private set; }
+    public int Volume => _volume;
 
     /// <summary>
     /// Gets the current position in milliseconds.
@@ -218,6 +219,7 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
 
     private void ReadLoop(string filePath, TaskCompletionSource opened)
     {
+        Speaker? speaker = null;
         try
         {
             EnsureStarted();
@@ -227,11 +229,13 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
             lock (_gate)
                 _reader = reader;
 
-            using var output = MediaFactory.MFCreateMediaType();
-            output.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Video);
-            output.Set(MediaTypeAttributeKeys.Subtype, VideoFormatGuids.Rgb32);
-            reader.SetCurrentMediaType(SourceReaderIndex.FirstVideoStream, output);
-            ReadFormat(reader);
+            var hasVideo = TrySelectVideo(reader);
+            speaker = Speaker.TryOpen(reader);
+            if (!hasVideo && speaker is null)
+                throw new InvalidOperationException("The file has no audio or video Media Foundation can play.");
+
+            if (hasVideo)
+                ReadFormat(reader);
             Interlocked.Exchange(ref _durationMs, ReadDuration(reader));
 
             IsPlaying = true;
@@ -240,11 +244,10 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
 
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var origin = 0L;
-            while (!_stop)
+            var videoEnded = !hasVideo;
+            while (!_stop && !videoEnded)
             {
-                while (_paused && !_stop)
-                    Thread.Sleep(15);
-
+                HoldWhilePaused(clock, speaker);
                 if (_stop)
                     break;
 
@@ -252,9 +255,13 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
                 if (seek >= 0)
                 {
                     reader.SetCurrentPosition(seek * 10_000);
+                    speaker?.Flush();
                     origin = seek;
                     clock.Restart();
                 }
+
+                var playedMs = origin + clock.ElapsedMilliseconds;
+                speaker?.Pump(reader, playedMs, _volume);
 
                 using var sample = reader.ReadSample(
                     SourceReaderIndex.FirstVideoStream,
@@ -266,8 +273,8 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
                     ReadFormat(reader);
                 if (flags.HasFlag(SourceReaderFlag.EndOfStream) || flags.HasFlag(SourceReaderFlag.Error))
                 {
-                    Finish();
-                    return;
+                    videoEnded = true;
+                    break;
                 }
 
                 if (sample is null)
@@ -276,8 +283,35 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
                 Publish(sample);
                 var mediaMs = Math.Max(0, timestamp / 10_000);
                 Interlocked.Exchange(ref _timeMs, mediaMs);
-                WaitUntil(clock, mediaMs - origin);
+                WaitUntil(clock, mediaMs - origin, () => speaker?.Pump(reader, origin + clock.ElapsedMilliseconds, _volume));
             }
+
+            // Keep the audio renderer fed after the picture ends, and for files that have no picture.
+            while (!_stop && speaker is not null && !speaker.Ended)
+            {
+                HoldWhilePaused(clock, speaker);
+                if (_stop)
+                    break;
+
+                var seek = Interlocked.Exchange(ref _seekRequest, -1);
+                if (seek >= 0)
+                {
+                    reader.SetCurrentPosition(seek * 10_000);
+                    speaker.Flush();
+                    origin = seek;
+                    clock.Restart();
+                }
+
+                var playedMs = origin + clock.ElapsedMilliseconds;
+                if (!hasVideo)
+                    Interlocked.Exchange(ref _timeMs, playedMs);
+                speaker.Pump(reader, playedMs, _volume);
+                if (!speaker.Ended)
+                    Thread.Sleep(15);
+            }
+
+            if (!_stop && (videoEnded || !hasVideo))
+                Finish();
         }
         catch (Exception exception)
         {
@@ -285,6 +319,26 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
             IsPlaying = false;
             opened.TrySetException(exception);
             PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            speaker?.Dispose();
+        }
+    }
+
+    private static bool TrySelectVideo(IMFSourceReader reader)
+    {
+        try
+        {
+            using var output = MediaFactory.MFCreateMediaType();
+            output.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Video);
+            output.Set(MediaTypeAttributeKeys.Subtype, VideoFormatGuids.Rgb32);
+            reader.SetCurrentMediaType(SourceReaderIndex.FirstVideoStream, output);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -295,10 +349,257 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void WaitUntil(System.Diagnostics.Stopwatch clock, long dueMs)
+    private void WaitUntil(System.Diagnostics.Stopwatch clock, long dueMs, Action? whileWaiting = null)
     {
         while (!_stop && !_paused && Interlocked.Read(ref _seekRequest) < 0 && clock.ElapsedMilliseconds < dueMs)
+        {
+            whileWaiting?.Invoke();
             Thread.Sleep(15);
+        }
+    }
+
+    /// <summary>
+    /// Freezes the playhead and the audio renderer until playback resumes.
+    /// </summary>
+    private void HoldWhilePaused(System.Diagnostics.Stopwatch clock, Speaker? speaker)
+    {
+        if (!_paused)
+            return;
+
+        clock.Stop();
+        speaker?.Pause();
+        while (_paused && !_stop)
+            Thread.Sleep(15);
+
+        if (_stop)
+            return;
+
+        clock.Start();
+        speaker?.Resume();
+    }
+
+    /// <summary>
+    /// Plays the first audio stream through the streaming audio renderer.
+    /// </summary>
+    private sealed class Speaker : IDisposable
+    {
+        private readonly IMFMediaSink _sink;
+        private readonly IMFStreamSink _stream;
+        private readonly IMFPresentationClock _clock;
+        private readonly IMFSimpleAudioVolume? _volumeControl;
+        private IMFSample? _pending;
+        private long _pendingStamp;
+        private int _applied = -1;
+        private bool _disposed;
+
+        private Speaker(IMFMediaSink sink, IMFStreamSink stream, IMFPresentationClock clock, IMFSimpleAudioVolume? volumeControl)
+        {
+            _sink = sink;
+            _stream = stream;
+            _clock = clock;
+            _volumeControl = volumeControl;
+        }
+
+        public bool Ended { get; private set; }
+
+        public static Speaker? TryOpen(IMFSourceReader reader)
+        {
+            IMFMediaType? mediaType = null;
+            IMFMediaSink? sink = null;
+            IMFStreamSink? stream = null;
+            IMFPresentationClock? clock = null;
+            try
+            {
+                using var partial = MediaFactory.MFCreateMediaType();
+                partial.Set(MediaTypeAttributeKeys.MajorType, MediaTypeGuids.Audio);
+                partial.Set(MediaTypeAttributeKeys.Subtype, AudioFormatGuids.Pcm);
+                reader.SetCurrentMediaType(SourceReaderIndex.FirstAudioStream, partial);
+                mediaType = reader.GetCurrentMediaType(SourceReaderIndex.FirstAudioStream);
+
+                MediaFactory.MFCreateAudioRenderer(null, out sink);
+                stream = sink.GetStreamSinkByIndex(0);
+                stream.MediaTypeHandler.CurrentMediaType = mediaType;
+
+                MediaFactory.MFCreatePresentationClock(out clock);
+                IMFPresentationTimeSource timeSource;
+                try
+                {
+                    timeSource = sink.QueryInterface<IMFPresentationTimeSource>();
+                }
+                catch (Exception)
+                {
+                    MediaFactory.MFCreateSystemTimeSource(out timeSource);
+                }
+
+                clock.TimeSource = timeSource;
+                timeSource.Dispose();
+                sink.PresentationClock = clock;
+                clock.Start(0);
+                IMFSimpleAudioVolume? volume = null;
+                try
+                {
+                    volume = sink.QueryInterface<IMFSimpleAudioVolume>();
+                }
+                catch (Exception)
+                {
+                    volume = null;
+                }
+
+                var speaker = new Speaker(sink, stream, clock, volume);
+                sink = null;
+                stream = null;
+                clock = null;
+                return speaker;
+            }
+            catch (Exception)
+            {
+                stream?.Dispose();
+                clock?.Dispose();
+                sink?.Dispose();
+                return null;
+            }
+            finally
+            {
+                mediaType?.Dispose();
+            }
+        }
+
+        public void Pump(IMFSourceReader reader, long playedMs, int volume)
+        {
+            if (_disposed || Ended)
+                return;
+
+            ApplyVolume(volume);
+            if (_pending is null)
+            {
+                var sample = reader.ReadSample(
+                    SourceReaderIndex.FirstAudioStream,
+                    SourceReaderControlFlag.None,
+                    out _,
+                    out var flags,
+                    out var timestamp);
+                if (flags.HasFlag(SourceReaderFlag.EndOfStream) || flags.HasFlag(SourceReaderFlag.Error))
+                {
+                    Ended = true;
+                    sample?.Dispose();
+                    return;
+                }
+
+                if (sample is null)
+                    return;
+
+                _pending = sample;
+                _pendingStamp = timestamp;
+            }
+
+            if (_pendingStamp / 10_000 > playedMs + 250)
+                return;
+
+            try
+            {
+                _stream.ProcessSample(_pending);
+            }
+            catch (SharpGen.Runtime.SharpGenException exception) when (exception.ResultCode.Code == unchecked((int)0xC00D36B5))
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                Ended = true;
+                _pending.Dispose();
+                _pending = null;
+                return;
+            }
+
+            _pending.Dispose();
+            _pending = null;
+        }
+
+        public void Pause()
+        {
+            if (_disposed)
+                return;
+
+            try
+            {
+                _clock.Pause();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <summary>
+        /// Continues the presentation clock. After <see cref="Pause"/> the start offset is ignored.
+        /// </summary>
+        public void Resume()
+        {
+            if (_disposed || Ended)
+                return;
+
+            try
+            {
+                _clock.Start(0);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public void Flush()
+        {
+            _pending?.Dispose();
+            _pending = null;
+            if (_disposed)
+                return;
+
+            try
+            {
+                _stream.Flush();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            _pending?.Dispose();
+            _pending = null;
+            try
+            {
+                _clock.Stop();
+            }
+            catch (Exception)
+            {
+            }
+
+            try
+            {
+                _sink.Shutdown();
+            }
+            catch (Exception)
+            {
+            }
+
+            _volumeControl?.Dispose();
+            _clock.Dispose();
+            _stream.Dispose();
+            _sink.Dispose();
+        }
+
+        private void ApplyVolume(int volume)
+        {
+            if (_volumeControl is null || volume == _applied)
+                return;
+
+            _volumeControl.MasterVolume = Math.Clamp(volume, 0, 100) / 100f;
+            _applied = volume;
+        }
     }
 
     private void ReadFormat(IMFSourceReader reader)

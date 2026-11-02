@@ -98,4 +98,16 @@ public static class WindowPlacement
         window.Width = rect.Width;
         window.Height = rect.Height;
     }
+
+    /// <summary>
+    /// Fills <paramref name="rect"/> with the audience window and removes its frame.
+    /// </summary>
+    /// <param name="window">The audience window.</param>
+    /// <param name="rect">The audience screen bounds.</param>
+    public static void FillScreen(Window window, ScreenRect rect)
+    {
+        window.WindowState = WindowState.Normal;
+        MoveTo(window, rect);
+        window.WindowState = WindowState.FullScreen;
+    }
 }

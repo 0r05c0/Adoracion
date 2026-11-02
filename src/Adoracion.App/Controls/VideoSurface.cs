@@ -46,7 +46,7 @@ public class VideoSurface : UserControl
     public int FrameHeight { get; private set; }
 
     /// <summary>
-    /// Copies <paramref name="frame"/> into the image and adopts its size.
+    /// Copies <paramref name="frame"/> into the image and records its size. The host decides how large the surface is.
     /// </summary>
     /// <param name="frame">The BGRA frame.</param>
     public void Present(VideoFrame frame)
@@ -69,7 +69,5 @@ public class VideoSurface : UserControl
         _image.Source = bitmap;
         FrameWidth = frame.Width;
         FrameHeight = frame.Height;
-        Width = frame.Width;
-        Height = frame.Height;
     }
 }

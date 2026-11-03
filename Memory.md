@@ -19,7 +19,7 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 - Every engine delivers a Core `VideoFrame`, painted by one `VideoSurface` control. `VideoView` and `VLCViewer` go away in story 15. Engine types stay inside their adapter. View models do not reference Avalonia.
 - The media engine selector lives on Settings: general (story 28). A missing LibVLC falls back to Native.
 - License is GPL-3.0-or-later. `LICENSE` and `THIRD-PARTY-NOTICES.md` land in story 1. A new package updates the notices in the same pull request.
-- CI runs `dotnet test` on Windows and Ubuntu from story 1. Story 35 adds a publish workflow for `win-x64` and `linux-x64`. The `osx-x64` runtime identifier stays in the project and is not published.
+- CI runs `dotnet test` on Windows and Ubuntu from story 1. Story 35 adds a publish workflow for `win-x64` and `linux-x64`. The `osx-x64` runtime identifier stays in the project and is not published. The test workflow uses the .NET 10 SDK already on the GitHub image. `actions/setup-dotnet` on Windows starts `pwsh -Sta` again to confirm that SDK, and that process sometimes exits with `SynchronizationLockException` before tests run. The `punycode` line in that log is a Node deprecation warning.
 - OS ports for file reveal, drives, and displays. One desktop project. No separate Windows or Linux projects.
 - The default hymns library is `Adoracion` under the user's Music folder. It is a fixed, non-deletable row on the Settings folders tab. A writable legacy `Hymns` folder next to the executable is kept when it already contains files.
 - Ship Windows and Linux, including a Flatpak. macOS is a later plan. Do not start it while stories 1–36 are open.

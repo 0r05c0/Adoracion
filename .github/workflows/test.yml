@@ -16,9 +16,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
+      # windows-latest already has the .NET 10 SDK. setup-dotnet launches pwsh -Sta
+      # a second time to confirm it, and that process sometimes dies with
+      # SynchronizationLockException before any test runs.
+      - name: Use the preinstalled .NET 10 SDK
+        id: dotnet
+        shell: bash
+        run: |
+          set -euo pipefail
+          if dotnet --list-sdks 2>/dev/null | grep -Eq '^10\.0\.'; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            dotnet --version
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install .NET 10 SDK
+        if: steps.dotnet.outputs.present != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel 10.0
+          echo "$HOME/.dotnet" >> "$GITHUB_PATH"
 
       - name: Install GStreamer
         if: runner.os == 'Linux'

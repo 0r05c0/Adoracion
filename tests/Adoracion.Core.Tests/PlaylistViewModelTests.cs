@@ -15,6 +15,7 @@ using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
+using Adoracion.Core.Scheduling;
 using Adoracion.Core.Tests.Fakes;
 
 namespace Adoracion.Core.Tests;
@@ -185,6 +186,63 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// An audio row shows mm:ss. An hour or more shows hh:mm:ss. An image is left blank.
+    /// </summary>
+    [Fact]
+    public async Task Playlist_duration_uses_minutes_and_adds_hours_when_needed()
+    {
+        var shortFile = TempMedia("short.mp3");
+        var longFile = TempMedia("long.mp3");
+        var image = TempMedia("cover.png");
+        try
+        {
+            var probe = new FixedDuration();
+            var viewModel = WithDurations(probe);
+            viewModel.Add(new MediaFile { Name = "Short", FilePath = shortFile, Type = MediaType.Audio });
+            await viewModel.DurationsReady;
+            probe.Milliseconds = 3_600_000;
+            viewModel.Add(new MediaFile { Name = "Long", FilePath = longFile, Type = MediaType.Audio });
+            await viewModel.DurationsReady;
+            viewModel.Add(new MediaFile { Name = "Cover", FilePath = image, Type = MediaType.Image });
+            await viewModel.DurationsReady;
+
+            Assert.Equal("01:01", viewModel.Items[0].DurationText);
+            Assert.Equal("01:00:00", viewModel.Items[1].DurationText);
+            Assert.Equal(string.Empty, viewModel.Items[2].DurationText);
+            Assert.Equal(2, probe.Calls);
+        }
+        finally
+        {
+            System.IO.File.Delete(shortFile);
+            System.IO.File.Delete(longFile);
+            System.IO.File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    /// A row that already has a duration is not probed again.
+    /// </summary>
+    [Fact]
+    public async Task A_known_duration_is_kept()
+    {
+        var path = TempMedia("known.mp3");
+        try
+        {
+            var probe = new FixedDuration();
+            var viewModel = WithDurations(probe);
+            viewModel.Add(new MediaFile { Name = "Known", FilePath = path, Type = MediaType.Audio, Duration = "03:12" });
+            await viewModel.DurationsReady;
+
+            Assert.Equal("03:12", viewModel.Items[0].DurationText);
+            Assert.Equal(0, probe.Calls);
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
+    /// <summary>
     /// Append once ignores a duplicate from the library enqueue path.
     /// </summary>
     [Fact]
@@ -202,6 +260,31 @@ public class PlaylistViewModelTests
     {
         session = new PlaylistSession();
         return new PlaylistViewModel(session, playback, dialogs ?? new ScriptedDialogs(DialogOutcome.Accept));
+    }
+
+    private static PlaylistViewModel WithDurations(FixedDuration probe) =>
+        new(new PlaylistSession(), new FakePlaybackService(), new ScriptedDialogs(DialogOutcome.Accept),
+            durations: new DurationReader(probe),
+            scheduler: new ImmediateScheduler());
+
+    private static string TempMedia(string name)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + "-" + name);
+        System.IO.File.WriteAllBytes(path, [0]);
+        return path;
+    }
+
+    private sealed class FixedDuration : IDurationProbe
+    {
+        public long Milliseconds { get; set; } = 61_000;
+
+        public int Calls { get; private set; }
+
+        public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult<long?>(Milliseconds);
+        }
     }
 
     private static MediaFile File(string name) => new()

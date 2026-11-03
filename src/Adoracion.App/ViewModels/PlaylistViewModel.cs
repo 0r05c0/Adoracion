@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -20,6 +21,7 @@ using Adoracion.Core.Interfaces;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
+using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.ViewModels;
@@ -34,7 +36,10 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly ISettingsStore? _settings;
     private readonly Translations? _translations;
+    private readonly DurationReader? _durations;
+    private readonly IUiScheduler? _scheduler;
     private int _reloadDepth;
+    private int _durationPass;
 
     /// <summary>
     /// Creates the panel.
@@ -45,19 +50,25 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="settings">Stores the crossfade switch. Tests omit it.</param>
     /// <param name="store">Saved playlists for the open and save buttons. Tests omit it.</param>
     /// <param name="translations">Button and column text. Tests omit it.</param>
+    /// <param name="durations">Reads audio and video lengths. Tests omit it.</param>
+    /// <param name="scheduler">Posts a filled duration back to the operator thread. Tests omit it.</param>
     public PlaylistViewModel(
         PlaylistSession session,
         IPlaybackService playback,
         IDialogService dialogs,
         ISettingsStore? settings = null,
         IPlaylistStore? store = null,
-        Translations? translations = null)
+        Translations? translations = null,
+        DurationReader? durations = null,
+        IUiScheduler? scheduler = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         _settings = settings;
         _translations = translations;
+        _durations = durations;
+        _scheduler = scheduler;
         if (store is not null)
             Files = new PlaylistFileViewModel(session, store, dialogs, Reload);
         Reload();
@@ -67,6 +78,11 @@ public partial class PlaylistViewModel : ObservableObject
     /// Gets the save and open dialog, when a playlist store was given.
     /// </summary>
     public PlaylistFileViewModel? Files { get; }
+
+    /// <summary>
+    /// Completes when the latest duration pass finishes. Tests await it.
+    /// </summary>
+    public Task DurationsReady { get; private set; } = Task.CompletedTask;
 
     /// <summary>
     /// Gets whether the playlist has no rows.
@@ -382,10 +398,42 @@ public partial class PlaylistViewModel : ObservableObject
             _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
             OnPropertyChanged(nameof(SelectedItem));
             OnPropertyChanged(nameof(IsEmpty));
+            DurationsReady = FillDurationsAsync(++_durationPass);
         }
         finally
         {
             _reloadDepth--;
+        }
+    }
+
+    private async Task FillDurationsAsync(int pass)
+    {
+        if (_durations is null)
+            return;
+
+        foreach (var item in Items.ToArray())
+        {
+            if (pass != _durationPass)
+                return;
+
+            if (item.IsImage || !string.IsNullOrWhiteSpace(item.DurationText))
+                continue;
+
+            var file = item.Entry.File;
+            await _durations.ReadAsync(file);
+            if (pass != _durationPass || string.IsNullOrWhiteSpace(file.Duration))
+                continue;
+
+            void Publish()
+            {
+                if (pass == _durationPass && Items.Contains(item))
+                    item.PublishDuration();
+            }
+
+            if (_scheduler is null)
+                Publish();
+            else
+                _scheduler.Post(Publish);
         }
     }
 }

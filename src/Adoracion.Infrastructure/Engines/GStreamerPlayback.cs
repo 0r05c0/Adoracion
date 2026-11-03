@@ -220,8 +220,37 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         if (!OperatingSystem.IsLinux() || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return Task.FromResult<long?>(null);
 
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult<long?>(null);
+        return Task.Run(() => QueryDuration(path), cancellationToken);
+    }
+
+    private static long? QueryDuration(string path)
+    {
+        gst_init(IntPtr.Zero, IntPtr.Zero);
+        var uri = new Uri(Path.GetFullPath(path)).AbsoluteUri;
+        var pipeline = gst_parse_launch(
+            $"playbin uri=\"{uri}\" audio-sink=fakesink video-sink=fakesink",
+            out var parseError);
+        if (parseError != IntPtr.Zero)
+            g_error_free(parseError);
+        if (pipeline == IntPtr.Zero)
+            return null;
+
+        try
+        {
+            if (gst_element_set_state(pipeline, StatePaused) == StateChangeFailure)
+                return null;
+
+            gst_element_get_state(pipeline, out _, out _, 5_000_000_000);
+            if (!gst_element_query_duration(pipeline, FormatTime, out var durationNs) || durationNs <= 0)
+                return null;
+
+            return durationNs / 1_000_000;
+        }
+        finally
+        {
+            gst_element_set_state(pipeline, StateNull);
+            gst_object_unref(pipeline);
+        }
     }
 
     /// <summary>

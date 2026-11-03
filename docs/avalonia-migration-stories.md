@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -1541,6 +1541,64 @@ Order, remove, and clear:
 
 - Session tests for append-once, interrupt, selection versus playing, stop, Next at the end, Previous wrap, shuffle order and undo, insert into the remaining shuffle slots, drag of the playing row, remove of the playing row, and both Clear All cases.
 - A headless test that the library **+** and play commands call those session rules, and that Next while stopped does not call play.
+
+## Story 38 — Favorite marks
+
+**Branch:** `story/38-favorites`  
+**Depends on:** 8, 20, 22, 37
+
+**User story:** As an operator, I want a star on each playlist row to mark that file as a favorite, and a Favoritos tab that lists those files and lets me remove one.
+
+**Description:** This story replaces the "favorites toggle on each library row" line in story 20. Story 20 stays the history of the tab, search, and empty state. Story 8 still owns `IFavoriteStore`. Story 37 still owns **+** and play on the Favoritos tab. The playlist X still removes only the playlist row. It does not delete the file.
+
+A favorite is a path in the store. The same path is one favorite, including case variants on Windows (story 8). Two playlist rows for one file share one star.
+
+Playlist actions column, left to right:
+
+- The star, then the remove-from-playlist button.
+- That button uses `CloseIcon`, not `DeleteIcon`, and it is not a danger (red) button. The tooltip stays `Tooltip_RemovePlaylistItem` ("Remove this item from the playlist"). The command is unchanged: it removes the row only.
+- Outline (`StarOutlineIcon`) in the row text color: the file is not a favorite. On a selected row the outline stays light.
+- Filled (`StarFilledIcon`) in a new `Favorite` brush: the file is a favorite. Add `Palette_Favorite` (`#f5c518`) and the `Favorite` brush in `src/Adoracion.App/Themes/DarkTheme.axaml` so a skin can recolor it. The fill stays gold on a selected row.
+- A click toggles. Outline adds the path and fills the star. Filled removes the path and returns to the outline. The playlist row stays. Playback does not start. The list order does not change.
+- Every playlist row for that path updates together, without rebuilding the playlist.
+
+Favoritos tab:
+
+- Lists every path in the store, once, including a favorite that is not in the current playlist and a favorite whose folder tab is closed.
+- A path that is also in Himnos, a folder tab, or USB uses that media file, so **+** and play follow story 37.
+- A stored path that is not on those tabs still appears. Its name is the file name from the path.
+- Search filters this list (story 20).
+- Each row keeps **+**, play, and the name, and adds a red X (`Button.icon.danger`) at the right. The X removes the favorite only. It does not delete the file and does not remove playlist rows. Matching playlist stars return to outline.
+- An empty list still shows `StarOutlineIcon` and `Label_FavoritesEmpty`.
+
+Himnos, folder, and USB rows do not get a star. The only way to add a favorite is the playlist star. The ways to remove one are that star and the X on the Favoritos tab. The mark survives a restart through story 8.
+
+**Reference:**
+
+![Playlist star in the actions column](reference/playlist-favorite-star.png)
+
+![Filled star and outline star](reference/playlist-favorite-star-states.png)
+
+![Favoritos row with a red X](reference/favorites-tab-remove.png)
+
+**WPF sources:** `ToggleFavorite_Click` in `Main.xaml.cs`. Placement follows these screenshots: the star is on the playlist row, and the remove-from-favorites control is on the Favoritos tab.
+
+**Avalonia destination:** `src/Adoracion.App/Views/PlaylistView.axaml`, `src/Adoracion.App/ViewModels/PlaylistViewModel.cs`, `src/Adoracion.App/Views/LibraryView.axaml`, `src/Adoracion.App/ViewModels/LibraryViewModel.cs`, and the `Favorite` brush in `src/Adoracion.App/Themes/DarkTheme.axaml`.
+
+**Acceptance criteria:**
+
+- A playlist star click adds the path, fills the star, and the file appears on Favoritos.
+- A second click on that star, or the Favoritos X, removes the path, clears every star for that path, and drops the Favoritos row.
+- The playlist X still removes only the playlist row, and its icon is `CloseIcon`. A favorite whose playlist row was removed stays on Favoritos. The file on disk is unchanged.
+- Two playlist rows of the same path share one star.
+- **+** and play on a Favoritos row follow story 37.
+- The Favoritos tab lists a stored favorite that is not in the open playlist.
+- Himnos, folder, and USB rows have no star.
+
+**Required tests:**
+
+- View model: toggle on adds and fills; toggle off removes; the Favoritos X removes the path and clears the playlist star; playlist remove leaves the favorite; duplicate paths share one favorite; a stored path with no playlist row is still listed.
+- Headless: a playlist row has the star button, then a `CloseIcon` remove button and no `DeleteIcon`; a Favoritos row has a danger X bound to remove-from-favorites; the filled star uses `StarFilledIcon` and the outline uses `StarOutlineIcon`.
 
 ## Future: macOS
 

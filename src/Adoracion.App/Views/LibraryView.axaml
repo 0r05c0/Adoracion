@@ -47,7 +47,7 @@
             <ListBox x:Name="LibraryRows" ItemsSource="{Binding Visible}" IsVisible="{Binding !IsEmpty}">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="media:MediaFile">
-                        <Grid ColumnDefinitions="Auto,Auto,*">
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                             <Button Classes="icon" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).PlayCommand}" CommandParameter="{Binding}">
                                 <PathIcon Data="{DynamicResource PlayArrowIcon}"/>
                             </Button>
@@ -55,6 +55,9 @@
                                 <PathIcon Data="{DynamicResource AddIcon}"/>
                             </Button>
                             <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            <Button Grid.Column="3" Classes="icon danger" IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).IsFavoritesSelected}" Command="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).RemoveFavoriteCommand}" CommandParameter="{Binding}">
+                                <PathIcon Data="{DynamicResource CloseIcon}" Foreground="{DynamicResource Danger}"/>
+                            </Button>
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

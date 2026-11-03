@@ -156,6 +156,8 @@ namespace Adoracion.App
                         {
                             library.Enqueue = playlist.Add;
                             library.PlayInPlaylist = playlist.PlayFromLibraryAsync;
+                            library.FavoritesChanged = playlist.RefreshFavoriteMarks;
+                            playlist.FavoritesChanged = library.RefreshFavorites;
                         }
                     }
 

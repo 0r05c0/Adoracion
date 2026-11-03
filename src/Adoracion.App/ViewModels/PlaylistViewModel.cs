@@ -17,6 +17,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
+using Adoracion.Core.Favorites;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
@@ -38,6 +39,7 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly Translations? _translations;
     private readonly DurationReader? _durations;
     private readonly IUiScheduler? _scheduler;
+    private readonly IFavoriteStore? _favorites;
     private int _reloadDepth;
     private int _durationPass;
 
@@ -52,6 +54,7 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="translations">Button and column text. Tests omit it.</param>
     /// <param name="durations">Reads audio and video lengths. Tests omit it.</param>
     /// <param name="scheduler">Posts a filled duration back to the operator thread. Tests omit it.</param>
+    /// <param name="favorites">Marks a path as a favorite. Tests omit it.</param>
     public PlaylistViewModel(
         PlaylistSession session,
         IPlaybackService playback,
@@ -60,7 +63,8 @@ public partial class PlaylistViewModel : ObservableObject
         IPlaylistStore? store = null,
         Translations? translations = null,
         DurationReader? durations = null,
-        IUiScheduler? scheduler = null)
+        IUiScheduler? scheduler = null,
+        IFavoriteStore? favorites = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
@@ -69,6 +73,7 @@ public partial class PlaylistViewModel : ObservableObject
         _translations = translations;
         _durations = durations;
         _scheduler = scheduler;
+        _favorites = favorites;
         if (store is not null)
             Files = new PlaylistFileViewModel(session, store, dialogs, Reload);
         Reload();
@@ -83,6 +88,11 @@ public partial class PlaylistViewModel : ObservableObject
     /// Completes when the latest duration pass finishes. Tests await it.
     /// </summary>
     public Task DurationsReady { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Runs after a star click so the Favoritos tab can list the path.
+    /// </summary>
+    public Action? FavoritesChanged { get; set; }
 
     /// <summary>
     /// Gets whether the playlist has no rows.
@@ -359,6 +369,34 @@ public partial class PlaylistViewModel : ObservableObject
         Files is null ? Task.CompletedTask : Files.OpenCommand.ExecuteAsync(null);
 
     /// <summary>
+    /// Marks or clears the favorite for this row's path. Other rows of that path follow.
+    /// </summary>
+    /// <param name="item">The row whose star was clicked.</param>
+    [RelayCommand]
+    private void ToggleFavorite(PlaylistItem? item)
+    {
+        if (_favorites is null || string.IsNullOrWhiteSpace(item?.Path))
+            return;
+
+        if (_favorites.Contains(item.Path))
+            _favorites.Remove(item.Path);
+        else
+            _favorites.Add(item.Path);
+
+        RefreshFavoriteMarks();
+        FavoritesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Reads the favorite store onto the current rows. The list is not rebuilt.
+    /// </summary>
+    public void RefreshFavoriteMarks()
+    {
+        foreach (var item in Items)
+            item.SetFavorite(IsFavoritePath(item.Path));
+    }
+
+    /// <summary>
     /// Removes the row.
     /// </summary>
     /// <param name="item">The row to remove.</param>
@@ -385,6 +423,9 @@ public partial class PlaylistViewModel : ObservableObject
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 
+    private bool IsFavoritePath(string? path) =>
+        _favorites is not null && !string.IsNullOrWhiteSpace(path) && _favorites.Contains(path);
+
     private void Reload()
     {
         _reloadDepth++;
@@ -393,7 +434,11 @@ public partial class PlaylistViewModel : ObservableObject
             var selectedIndex = _session.SelectedIndex;
             Items.Clear();
             foreach (var entry in _session.Items)
-                Items.Add(new PlaylistItem(entry, entry.Index - 1 == selectedIndex));
+            {
+                var item = new PlaylistItem(entry, entry.Index - 1 == selectedIndex);
+                item.SetFavorite(IsFavoritePath(entry.File.FilePath));
+                Items.Add(item);
+            }
 
             _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
             OnPropertyChanged(nameof(SelectedItem));

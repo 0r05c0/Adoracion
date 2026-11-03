@@ -31,9 +31,17 @@
                                     <PathIcon Data="{DynamicResource ImageIcon}" IsVisible="{Binding IsImage}"/>
                                 </Panel>
                                 <TextBlock Grid.Column="3" Text="{Binding DurationText}" VerticalAlignment="Center" Margin="8,0"/>
-                                <Button Grid.Column="4" Classes="icon danger" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveTip}">
-                                    <PathIcon Data="{DynamicResource DeleteIcon}"/>
-                                </Button>
+                                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                    <Button Classes="icon" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}">
+                                        <Panel>
+                                            <PathIcon Data="{DynamicResource StarOutlineIcon}" IsVisible="{Binding !IsFavorite}" Foreground="{DynamicResource TextPrimary}"/>
+                                            <PathIcon Data="{DynamicResource StarFilledIcon}" IsVisible="{Binding IsFavorite}" Foreground="{DynamicResource Favorite}"/>
+                                        </Panel>
+                                    </Button>
+                                    <Button Classes="icon" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveTip}">
+                                        <PathIcon Data="{DynamicResource CloseIcon}"/>
+                                    </Button>
+                                </StackPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>

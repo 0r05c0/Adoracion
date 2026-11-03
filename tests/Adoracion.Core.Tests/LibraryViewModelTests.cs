@@ -15,6 +15,7 @@ using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Library;
+using Adoracion.Core.Playlists;
 using Adoracion.Core.Tests.Fakes;
 
 namespace Adoracion.Core.Tests;
@@ -111,6 +112,55 @@ public class LibraryViewModelTests
         Assert.False(file.IsFavorite);
         Assert.False(library.Favorites.Contains(file.FilePath!));
         Assert.DoesNotContain(library.ViewModel.Visible, row => row.FilePath == file.FilePath);
+    }
+
+    /// <summary>
+    /// A path stored as a favorite is listed even when it is not in the playlist or an open folder.
+    /// </summary>
+    [Fact]
+    public void A_stored_favorite_outside_the_open_tabs_is_listed()
+    {
+        using var library = TempLibrary.Create();
+        var path = Path.Combine(library.Root, "kept.mp3");
+        library.Favorites.Add(path);
+
+        library.ViewModel.RefreshFavorites();
+        library.ViewModel.SelectFavoritesCommand.Execute(null);
+
+        var row = Assert.Single(library.ViewModel.Visible);
+        Assert.Equal("kept.mp3", row.Name);
+        Assert.Equal(path, row.FilePath);
+    }
+
+    /// <summary>
+    /// The Favoritos X removes the path and clears the playlist star. The playlist row stays.
+    /// </summary>
+    [Fact]
+    public void Favorites_remove_clears_the_playlist_star_and_leaves_the_row()
+    {
+        using var library = TempLibrary.Create();
+        var file = library.ViewModel.Visible.Single(row => row.Name == "hymn-a.mp3");
+        var playlist = new PlaylistViewModel(
+            new PlaylistSession(),
+            library.Playback,
+            new QuietDialogs(),
+            favorites: library.Favorites);
+        playlist.Add(file);
+        playlist.FavoritesChanged = library.ViewModel.RefreshFavorites;
+        library.ViewModel.FavoritesChanged = playlist.RefreshFavoriteMarks;
+
+        playlist.ToggleFavoriteCommand.Execute(playlist.Items[0]);
+        library.ViewModel.SelectFavoritesCommand.Execute(null);
+        Assert.Contains(library.ViewModel.Visible, row => row.FilePath == file.FilePath);
+        Assert.True(playlist.Items[0].IsFavorite);
+
+        library.ViewModel.RemoveFavoriteCommand.Execute(library.ViewModel.Visible.Single(row => row.FilePath == file.FilePath));
+
+        Assert.False(playlist.Items[0].IsFavorite);
+        Assert.False(library.Favorites.Contains(file.FilePath!));
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.FilePath == file.FilePath);
+        Assert.Equal(file.FilePath, playlist.Items[0].Path);
+        Assert.Empty(library.Playback.Calls);
     }
 
     /// <summary>

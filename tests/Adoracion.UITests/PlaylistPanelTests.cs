@@ -10,8 +10,11 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
@@ -69,6 +72,100 @@ public class PlaylistPanelTests
         Assert.Equal(new[] { "Holy", "Worthy", "Amen" }, Titles(viewModel));
         Assert.Equal(new[] { 1, 2, 3 }, viewModel.Items.Select(item => item.Index).ToArray());
         window.Close();
+    }
+
+    /// <summary>
+    /// Dragging a row onto another row reorders the playlist. A click does not.
+    /// </summary>
+    [AvaloniaFact]
+    public void Dragging_a_row_reorders_the_playlist()
+    {
+        var session = new PlaylistSession();
+        var viewModel = new PlaylistViewModel(session, new IdlePlayback(), new IdleDialog());
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        viewModel.Add(File("Amen"));
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+        window.UpdateLayout();
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        session.BeginPlayback(0);
+        var start = RowCenter(list, 0, window);
+        var end = RowCenter(list, 2, window);
+        Drag(list, window, start, end);
+
+        Assert.Equal(new[] { "Worthy", "Amen", "Holy" }, Titles(viewModel));
+        Assert.Equal("Holy", session.NowPlaying?.File.Name);
+
+        Drag(list, window, start, start);
+        Assert.Equal(new[] { "Worthy", "Amen", "Holy" }, Titles(viewModel));
+        window.Close();
+    }
+
+    /// <summary>
+    /// A press that starts on the remove button does not reorder the other rows.
+    /// </summary>
+    [AvaloniaFact]
+    public void Dragging_from_the_remove_button_does_not_reorder()
+    {
+        var viewModel = new PlaylistViewModel(new PlaylistSession(), new IdlePlayback(), new IdleDialog());
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        viewModel.Add(File("Amen"));
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+        window.UpdateLayout();
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        var button = list.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>().Single();
+        var start = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        Drag(button, window, start, RowCenter(list, 2, window));
+
+        var remaining = viewModel.Items.Select(item => item.Title).ToArray();
+        Assert.True(remaining is ["Holy", "Worthy", "Amen"] or ["Worthy", "Amen"]);
+        window.Close();
+    }
+
+    private static void Drag(Control origin, Window window, Point start, Point end)
+    {
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+        origin.RaiseEvent(new PointerPressedEventArgs(
+            origin,
+            pointer,
+            window,
+            start,
+            1,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None));
+        origin.RaiseEvent(new PointerEventArgs(
+            InputElement.PointerMovedEvent,
+            origin,
+            pointer,
+            window,
+            end,
+            2,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other),
+            KeyModifiers.None));
+        origin.RaiseEvent(new PointerReleasedEventArgs(
+            origin,
+            pointer,
+            window,
+            end,
+            3,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+            KeyModifiers.None,
+            MouseButton.Left));
+    }
+
+    private static Point RowCenter(ListBox list, int index, Window window)
+    {
+        var row = Assert.IsAssignableFrom<ListBoxItem>(list.ContainerFromIndex(index));
+        return row.TranslatePoint(new Point(24, row.Bounds.Height / 2), window)!.Value;
     }
 
     private static MediaFile File(string name) => new()

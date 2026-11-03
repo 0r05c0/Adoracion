@@ -55,6 +55,28 @@ namespace Adoracion.App.Views
         public VideoSurface? Preview => this.GetVisualDescendants().OfType<VideoSurface>().FirstOrDefault();
 
         /// <summary>
+        /// Makes the operator miniature show the same picture as the audience window.
+        /// </summary>
+        /// <param name="audience">The audience state.</param>
+        public void MatchAudience(AudienceViewModel audience)
+        {
+            var preview = Preview;
+            if (preview is null)
+                return;
+
+            if (audience.IsVideoVisible)
+                return;
+
+            if (audience.IsImageVisible && !string.IsNullOrWhiteSpace(audience.ImagePath))
+            {
+                preview.ShowStill(audience.ImagePath);
+                return;
+            }
+
+            preview.Clear();
+        }
+
+        /// <summary>
         /// Connects previous and next on the transport to the playlist.
         /// </summary>
         /// <param name="playlist">The playlist panel.</param>

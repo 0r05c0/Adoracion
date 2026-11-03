@@ -111,6 +111,28 @@ public class OperatorShellTests
         window.Close();
     }
 
+    /// <summary>
+    /// The miniature drops its picture when the audience window hides the video.
+    /// </summary>
+    [AvaloniaFact]
+    public void Preview_clears_when_the_audience_hides_video()
+    {
+        var audience = new AudienceViewModel();
+        var window = new MainWindow { DataContext = new object(), Width = 900, Height = 600 };
+        window.Show();
+        audience.Show("sermon.mp4");
+        window.Preview!.Present(new Adoracion.Core.Media.VideoFrame(4, 4, 16, new byte[4 * 16]));
+        window.MatchAudience(audience);
+        Assert.True(window.Preview.HasFrame);
+
+        audience.Show("hymn.mp3");
+        window.MatchAudience(audience);
+
+        Assert.False(audience.IsVideoVisible);
+        Assert.False(window.Preview.HasFrame);
+        window.Close();
+    }
+
     private sealed class IdlePlayback : IPlaybackService
     {
         public bool IsPlaying => false;

@@ -130,11 +130,27 @@ namespace Adoracion.App
                         playback,
                         AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
+                    audience.PropertyChanged += (_, change) =>
+                    {
+                        if (change.PropertyName is nameof(AudienceViewModel.IsVideoVisible)
+                            or nameof(AudienceViewModel.IsImageVisible)
+                            or nameof(AudienceViewModel.ImagePath)
+                            or nameof(AudienceViewModel.Phase))
+                            Dispatcher.UIThread.Post(() =>
+                            {
+                                if (!audience.IsVideoVisible)
+                                    mediaWindow.VideoSurface?.Clear();
+                                mainWindow.MatchAudience(audience);
+                            });
+                    };
                     if (playback is EnginePlayback engine)
                     {
                         engine.FrameReady += (_, frame) =>
                             Dispatcher.UIThread.Post(() =>
                             {
+                                if (!audience.IsVideoVisible)
+                                    return;
+
                                 mediaWindow.VideoSurface?.Present(frame);
                                 mainWindow.Preview?.Present(frame);
                             });

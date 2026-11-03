@@ -11,6 +11,7 @@
  */
 
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -27,6 +28,7 @@ namespace Adoracion.App.Views;
 public partial class PlaylistView : UserControl
 {
     private const double DragThreshold = 4;
+    private Grid? _header;
     private ListBox? _rows;
     private int _dragFrom = -1;
     private int _dropIndex = -1;
@@ -40,7 +42,13 @@ public partial class PlaylistView : UserControl
     public PlaylistView()
     {
         InitializeComponent();
-        Loaded += (_, _) => WireRows();
+        Loaded += (_, _) =>
+        {
+            WireRows();
+            _header = this.FindControl<Grid>("PlaylistHeaderGrid");
+            if (_header is not null)
+                _header.SizeChanged += (_, _) => SyncColumnWidth();
+        };
     }
 
     /// <inheritdoc />
@@ -48,7 +56,32 @@ public partial class PlaylistView : UserControl
     {
         var size = base.ArrangeOverride(finalSize);
         WireRows();
+        SyncColumnWidth();
         return size;
+    }
+
+    private void SyncColumnWidth()
+    {
+        _header ??= this.FindControl<Grid>("PlaylistHeaderGrid");
+        if (_header is null || _rows is null || _rows.Bounds.Width <= 0)
+            return;
+
+        var width = _rows.Bounds.Width;
+        _header.Width = width;
+        _rows.MinWidth = width;
+        foreach (var container in _rows.GetRealizedContainers())
+        {
+            if (container is ListBoxItem item)
+                ApplyRowWidth(item, width);
+        }
+    }
+
+    private static void ApplyRowWidth(ListBoxItem item, double width)
+    {
+        var border = item.GetVisualDescendants().OfType<Border>()
+            .FirstOrDefault(row => row.Classes.Contains("playlist-row"));
+        if (border?.Child is Grid grid)
+            grid.Width = width;
     }
 
     private void WireRows()
@@ -298,6 +331,9 @@ public partial class PlaylistView : UserControl
             item.Classes.Set("current", playlistRow.IsCurrent);
             item.Classes.Set("selected", playlistRow.IsSelected);
         }
+
+        if (_header is not null && _header.Bounds.Width > 0)
+            ApplyRowWidth(item, _header.Bounds.Width);
 
         PaintRow(item, e.Index);
     }

@@ -31,6 +31,47 @@ namespace Adoracion.UITests;
 public class PlaylistPanelTests
 {
     /// <summary>
+    /// The type icon and duration text line up with their column headers.
+    /// </summary>
+    [AvaloniaFact]
+    public void Type_and_duration_line_up_with_the_headers()
+    {
+        var session = new PlaylistSession();
+        session.Insert(new MediaFile { Name = "Holy", FilePath = "holy.mp4", Type = MediaType.Video, Duration = "02:20" });
+        var viewModel = new PlaylistViewModel(session, new IdlePlayback(), new IdleDialog());
+        var view = new PlaylistView { DataContext = viewModel, Width = 640, Height = 320 };
+        var window = new Window { Content = view, Width = 640, Height = 320 };
+        window.Show();
+        window.UpdateLayout();
+        window.UpdateLayout();
+
+        var headerGrid = view.FindControl<Grid>("PlaylistHeaderGrid")!;
+        var typeHeaderCell = headerGrid.Children[2];
+        var durationHeaderCell = headerGrid.Children[3];
+        var list = view.FindControl<ListBox>("PlaylistItems")!;
+        var row = list.ContainerFromIndex(0)!;
+        var rowGrid = row.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("playlist-row"))
+            .Child as Grid;
+        Assert.NotNull(rowGrid);
+        Assert.InRange(rowGrid.Bounds.Width - headerGrid.Bounds.Width, -1, 1);
+
+        var typeIcon = row.GetVisualDescendants().OfType<Avalonia.Controls.PathIcon>()
+            .First(icon => ReferenceEquals(icon.Data, Application.Current!.FindResource("ClapperboardIcon")));
+        var durationText = row.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == "02:20");
+
+        var typeHeaderLeft = typeHeaderCell.TranslatePoint(default, view)!.Value.X;
+        var typeHeaderRight = typeHeaderLeft + typeHeaderCell.Bounds.Width;
+        var typeIconCenter = typeIcon.TranslatePoint(new Point(typeIcon.Bounds.Width / 2, 0), view)!.Value.X;
+        Assert.InRange(typeIconCenter, typeHeaderLeft - 1, typeHeaderRight + 1);
+
+        var durationLeft = durationText.TranslatePoint(default, view)!.Value.X;
+        var durationHeaderLeft = durationHeaderCell.TranslatePoint(default, view)!.Value.X;
+        Assert.InRange(durationLeft - durationHeaderLeft, -1, 1);
+        window.Close();
+    }
+
+    /// <summary>
     /// The list contains the session titles.
     /// </summary>
     [AvaloniaFact]

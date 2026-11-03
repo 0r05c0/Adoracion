@@ -6,50 +6,70 @@
              x:DataType="vm:PlaylistViewModel">
     <DockPanel>
         <controls:PlaylistToolbar Theme="{DynamicResource PlaylistToolbarTheme}" DockPanel.Dock="Top"/>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="40,2*,Auto,Auto,Auto" Margin="0,0,0,4">
-            <Border Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnIndex}"/></Border>
-            <Border Grid.Column="1" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnName}"/></Border>
-            <Border Grid.Column="2" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnType}"/></Border>
-            <Border Grid.Column="3" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnDuration}"/></Border>
-            <Border Grid.Column="4" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnActions}"/></Border>
+        <Grid Margin="8,0,8,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid x:Name="PlaylistHeaderGrid" Grid.Row="0" Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="48"/>
+                    <ColumnDefinition Width="72"/>
+                    <ColumnDefinition Width="56"/>
+                </Grid.ColumnDefinitions>
+                <Border Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnIndex}"/></Border>
+                <Border Grid.Column="1" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnName}"/></Border>
+                <Border Grid.Column="2" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnType}"/></Border>
+                <Border Grid.Column="3" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnDuration}"/></Border>
+                <Border Grid.Column="4" Classes="column-header"><TextBlock Classes="column-header" Text="{Binding ColumnActions}"/></Border>
+            </Grid>
+            <Panel Grid.Row="1">
+                <StackPanel x:Name="PlaylistEmpty" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                    <PathIcon Data="{DynamicResource MusicNoteIcon}" Width="48" Height="48" Foreground="{DynamicResource TextMuted}"/>
+                    <TextBlock Classes="muted" Text="{Binding EmptyText}" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <ListBox x:Name="PlaylistItems" Classes="playlist" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" IsVisible="{Binding !IsEmpty}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PlaylistItem">
+                            <Border Classes="playlist-row" Classes.missing="{Binding IsMissing}" HorizontalAlignment="Stretch">
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="48"/>
+                                        <ColumnDefinition Width="72"/>
+                                        <ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Index}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
+                                    <Panel Grid.Column="2" VerticalAlignment="Center">
+                                        <PathIcon Data="{DynamicResource MusicNoteIcon}" Width="16" Height="16" IsVisible="{Binding IsAudio}"/>
+                                        <PathIcon Data="{DynamicResource ClapperboardIcon}" Width="16" Height="16" IsVisible="{Binding IsVideo}"/>
+                                        <PathIcon Data="{DynamicResource ImageIcon}" Width="16" Height="16" IsVisible="{Binding IsImage}"/>
+                                    </Panel>
+                                    <TextBlock Grid.Column="3" Text="{Binding DurationText}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Classes="icon" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}">
+                                            <Panel Width="16" Height="16">
+                                                <PathIcon Data="{DynamicResource StarOutlineIcon}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" Foreground="{DynamicResource TextPrimary}"/>
+                                                <PathIcon Data="{DynamicResource StarFilledIcon}" Width="16" Height="16" IsVisible="{Binding IsFavorite}" Foreground="{DynamicResource Favorite}"/>
+                                            </Panel>
+                                        </Button>
+                                        <Button Classes="icon row-remove" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveTip}">
+                                            <PathIcon Data="{DynamicResource CloseIcon}" Width="16" Height="16"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Border x:Name="DropLine" Height="3" Margin="8,0" CornerRadius="1"
+                        Background="{DynamicResource Primary}" IsVisible="False" IsHitTestVisible="False"
+                        VerticalAlignment="Top" HorizontalAlignment="Stretch"/>
+            </Panel>
         </Grid>
-        <Panel>
-            <StackPanel x:Name="PlaylistEmpty" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                <PathIcon Data="{DynamicResource MusicNoteIcon}" Width="48" Height="48" Foreground="{DynamicResource TextMuted}"/>
-                <TextBlock Classes="muted" Text="{Binding EmptyText}" HorizontalAlignment="Center"/>
-            </StackPanel>
-            <ListBox x:Name="PlaylistItems" Classes="playlist" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" IsVisible="{Binding !IsEmpty}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PlaylistItem">
-                        <Border Classes="playlist-row" Classes.missing="{Binding IsMissing}">
-                            <Grid ColumnDefinitions="40,2*,Auto,Auto,Auto">
-                                <TextBlock Text="{Binding Index}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
-                                <Panel Grid.Column="2">
-                                    <PathIcon Data="{DynamicResource MusicNoteIcon}" IsVisible="{Binding IsAudio}"/>
-                                    <PathIcon Data="{DynamicResource ClapperboardIcon}" IsVisible="{Binding IsVideo}"/>
-                                    <PathIcon Data="{DynamicResource ImageIcon}" IsVisible="{Binding IsImage}"/>
-                                </Panel>
-                                <TextBlock Grid.Column="3" Text="{Binding DurationText}" VerticalAlignment="Center" Margin="8,0"/>
-                                <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                    <Button Classes="icon" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}">
-                                        <Panel>
-                                            <PathIcon Data="{DynamicResource StarOutlineIcon}" IsVisible="{Binding !IsFavorite}" Foreground="{DynamicResource TextPrimary}"/>
-                                            <PathIcon Data="{DynamicResource StarFilledIcon}" IsVisible="{Binding IsFavorite}" Foreground="{DynamicResource Favorite}"/>
-                                        </Panel>
-                                    </Button>
-                                    <Button Classes="icon" Command="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveRowCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding $parent[UserControl].((vm:PlaylistViewModel)DataContext).RemoveTip}">
-                                        <PathIcon Data="{DynamicResource CloseIcon}"/>
-                                    </Button>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-            <Border x:Name="DropLine" Height="3" Margin="8,0" CornerRadius="1"
-                    Background="{DynamicResource Primary}" IsVisible="False" IsHitTestVisible="False"
-                    VerticalAlignment="Top" HorizontalAlignment="Stretch"/>
-        </Panel>
     </DockPanel>
 </UserControl>

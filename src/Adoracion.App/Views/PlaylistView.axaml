@@ -39,6 +39,9 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <Border x:Name="DropLine" Height="3" Margin="8,0" CornerRadius="1"
+                    Background="{DynamicResource Primary}" IsVisible="False" IsHitTestVisible="False"
+                    VerticalAlignment="Top" HorizontalAlignment="Stretch"/>
         </Panel>
     </DockPanel>
 </UserControl>

@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Avalonia;
@@ -19,9 +20,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Adoracion.App.Controls;
+using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
+using Adoracion.Core.Localization;
+using Adoracion.Core.Settings;
 
 namespace Adoracion.UITests;
 
@@ -113,7 +118,42 @@ public class SplashThemeTests
     }
 
     /// <summary>
+    /// The status line and the moving progress bar are on the splash after the dispatcher paints.
+    /// </summary>
+    [AvaloniaFact]
+    public void Splash_status_shows_after_a_dispatcher_turn()
+    {
+        var catalog = new Dictionary<string, IReadOnlyDictionary<string, string>>
+        {
+            ["en"] = new Dictionary<string, string>
+            {
+                ["Splash_Hymns"] = "Loading hymn files..."
+            }
+        };
+        var model = new SplashViewModel(new Translations(new IdleSettings(), catalog));
+        var splash = new SplashWindow { DataContext = model };
+        splash.Show();
+        model.SetStatus("Splash_Hymns");
+
+        string? shown = null;
+        var busy = false;
+        Dispatcher.UIThread.Post(() =>
+        {
+            var card = splash.FindControl<SplashCard>("Card");
+            Assert.NotNull(card);
+            shown = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "PART_Status").Text;
+            busy = card.GetVisualDescendants().OfType<ProgressBar>().First(bar => bar.Name == "PART_Progress").IsIndeterminate;
+        }, DispatcherPriority.Background);
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
+
+        Assert.Equal("Loading hymn files...", shown);
+        Assert.True(busy);
+        splash.Close();
+    }
+
+    /// <summary>
     /// Closing the splash must not end the session before the operator window is the main window.
+    /// The splash stays up until a posted step finishes startup.
     /// </summary>
     [AvaloniaFact]
     public void Closing_the_splash_keeps_the_operator_window()
@@ -138,9 +178,28 @@ public class SplashThemeTests
         }
 
         var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "Adoracion.App", "App.axaml.cs"));
-        var hold = source.IndexOf("ShutdownMode.OnExplicitShutdown", StringComparison.Ordinal);
+        var show = source.IndexOf("splash.Show()", StringComparison.Ordinal);
+        var post = source.IndexOf("Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background)", StringComparison.Ordinal);
+        var hymns = source.IndexOf("Splash_Hymns", StringComparison.Ordinal);
+        var visualizer = source.IndexOf("Splash_Visualizer", StringComparison.Ordinal);
         var close = source.IndexOf("splash.Close()", StringComparison.Ordinal);
-        Assert.True(hold >= 0 && close > hold);
+        var release = source.LastIndexOf("ShutdownMode.OnLastWindowClose", StringComparison.Ordinal);
+        Assert.True(show >= 0 && post > show && hymns > post && visualizer > hymns && close > visualizer && release > close);
+    }
+
+    private sealed class IdleSettings : ISettingsStore
+    {
+        public event EventHandler<SettingChangedEventArgs>? SettingChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public string GetSetting(string key, string defaultValue = "") => defaultValue;
+
+        public void SetSetting(string key, string value)
+        {
+        }
     }
 
     private static string FindRepositoryRoot()

@@ -54,7 +54,13 @@ public sealed class PlaylistItem
     /// <summary>
     /// Gets a value indicating whether this row is the operator selection.
     /// </summary>
-    public bool IsSelected { get; }
+    public bool IsSelected { get; private set; }
+
+    /// <summary>
+    /// Marks this row as the operator selection.
+    /// </summary>
+    /// <param name="selected">True when this row is selected.</param>
+    public void SetSelected(bool selected) => IsSelected = selected;
 
     /// <summary>
     /// Gets a value indicating whether this row is the one playing.

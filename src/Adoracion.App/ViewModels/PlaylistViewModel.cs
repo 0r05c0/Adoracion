@@ -34,6 +34,7 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly ISettingsStore? _settings;
     private readonly Translations? _translations;
+    private int _reloadDepth;
 
     /// <summary>
     /// Creates the panel.
@@ -165,15 +166,19 @@ public partial class PlaylistViewModel : ObservableObject
         get => _selectedItem;
         set
         {
+            if (_reloadDepth > 0)
+                return;
+
             if (!SetProperty(ref _selectedItem, value))
                 return;
+
+            foreach (var row in Items)
+                row.SetSelected(ReferenceEquals(row, value));
 
             if (value is null)
                 _session.SelectRow(-1);
             else
                 _session.SelectRow(value.Index - 1);
-
-            Reload();
         }
     }
 
@@ -361,13 +366,21 @@ public partial class PlaylistViewModel : ObservableObject
 
     private void Reload()
     {
-        var selectedIndex = _session.SelectedIndex;
-        Items.Clear();
-        foreach (var entry in _session.Items)
-            Items.Add(new PlaylistItem(entry, entry.Index - 1 == selectedIndex));
+        _reloadDepth++;
+        try
+        {
+            var selectedIndex = _session.SelectedIndex;
+            Items.Clear();
+            foreach (var entry in _session.Items)
+                Items.Add(new PlaylistItem(entry, entry.Index - 1 == selectedIndex));
 
-        _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
-        OnPropertyChanged(nameof(SelectedItem));
-        OnPropertyChanged(nameof(IsEmpty));
+            _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
+            OnPropertyChanged(nameof(SelectedItem));
+            OnPropertyChanged(nameof(IsEmpty));
+        }
+        finally
+        {
+            _reloadDepth--;
+        }
     }
 }

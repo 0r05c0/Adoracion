@@ -45,7 +45,7 @@ public class SplashThemeTests
         "TextPrimary", "TextSecondary", "TextMuted", "BorderColor", "Danger", "MissingBackground",
         "MissingForeground", "DisplayInfoBackground", "PrimaryColor", "OnPrimaryColor", "TextSecondaryColor",
         "Size_PlayerControl", "Size_LargeButton", "Size_MiniButton", "Size_PillButton_Height", "Size_PlayIcon",
-        "Size_Icon", "Size_TitleBar_Height", "Size_Sidebar_Width",
+        "Size_Icon", "Size_TitleBar_Height", "Size_TitleChrome", "Size_TitleChromeIcon", "Size_Sidebar_Width",
         "Radius_Small", "Radius_Control", "Radius_Card", "Radius_Pill", "Spacing_Panel",
         "FontSize_Title", "FontSize_Body", "FontSize_Caption"
     ];

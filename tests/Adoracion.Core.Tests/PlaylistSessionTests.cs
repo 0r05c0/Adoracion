@@ -161,6 +161,47 @@ public class PlaylistSessionTests
     }
 
     /// <summary>
+    /// Shuffle keeps the playing row first, so Next starts another row instead of stopping.
+    /// </summary>
+    [Fact]
+    public void Shuffle_keeps_the_playing_row_and_next_continues()
+    {
+        var session = Three();
+        session.BeginPlayback(0);
+        session.SetShuffleEnabled(true, _ => 0);
+
+        Assert.Equal(0, session.ShuffleOrder[0]);
+        Assert.Equal(0, session.ShuffleCursor);
+
+        session.Next(isPlaying: true);
+
+        Assert.NotEqual(-1, session.NowPlayingIndex);
+        Assert.NotEqual(0, session.NowPlayingIndex);
+        Assert.Equal(session.NowPlayingIndex, session.SelectedIndex);
+    }
+
+    /// <summary>
+    /// Rows started from the library stay in the shuffle walk, and Next does not stop on the newest row.
+    /// </summary>
+    [Fact]
+    public void Playing_rows_while_shuffle_is_on_leaves_a_next_row()
+    {
+        var session = new PlaylistSession();
+        session.SetShuffleEnabled(true, _ => 0);
+        session.PlayFromLibrary(File("a"));
+        session.PlayFromLibrary(File("b"));
+        session.PlayFromLibrary(File("c"));
+
+        Assert.Equal(3, session.ShuffleOrder.Count);
+        Assert.Equal(new[] { 0, 1, 2 }, session.ShuffleOrder.OrderBy(index => index).ToArray());
+
+        session.Next(isPlaying: true);
+
+        Assert.NotEqual(-1, session.NowPlayingIndex);
+        Assert.NotEqual("c", session.NowPlaying!.File.Name);
+    }
+
+    /// <summary>
     /// Shuffle Next and Previous walk one order. Previous undoes Next.
     /// </summary>
     [Fact]

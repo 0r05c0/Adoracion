@@ -35,6 +35,7 @@ namespace Adoracion.App.ViewModels
         private readonly EventHandler _playbackStateChangedHandler;
         private bool _isUpdatingFromClock;
         private bool _endOfTrackRaised;
+        private bool _wasPlaying;
         private bool _disposed;
 
         /// <summary>
@@ -251,8 +252,13 @@ namespace Adoracion.App.ViewModels
 
         private void ApplyPlaybackState()
         {
+            var playing = _playbackService.IsPlaying;
             OnPropertyChanged(nameof(IsPlaying));
-            if (_playbackService.IsPlaying)
+            if (playing && !_wasPlaying)
+                _endOfTrackRaised = false;
+
+            _wasPlaying = playing;
+            if (playing)
                 _clock.Start(OnClockTick);
             else
             {
@@ -270,7 +276,7 @@ namespace Adoracion.App.ViewModels
             {
                 CurrentTimeMs = _playbackService.GetTime();
                 DurationMs = _playbackService.GetDuration();
-                if (!_playbackService.IsPlaying || DurationMs <= 0 || CurrentTimeMs < DurationMs || _endOfTrackRaised)
+                if (!_playbackService.IsPlaying || DurationMs <= 0 || CurrentTimeMs <= 0 || CurrentTimeMs < DurationMs || _endOfTrackRaised)
                     return;
 
                 _endOfTrackRaised = true;

@@ -118,9 +118,10 @@ public sealed class PlaylistSession
         {
             Insert(file);
             index = _items.Count - 1;
-            if (ShuffleEnabled && _items.Count > 1)
-                PlaceAppendedIndexInRemainingShuffle(index, _ => 0);
         }
+
+        if (ShuffleEnabled)
+            PlacePlayingIndexInShuffle(index);
 
         _selectedIndex = index;
         SetNowPlaying(index);
@@ -403,6 +404,9 @@ public sealed class PlaylistSession
 
     private void MoveSelectionNext()
     {
+        if (TryMoveSelectionInShuffle(1))
+            return;
+
         if (_selectedIndex < 0)
             _selectedIndex = 0;
         else if (_selectedIndex < _items.Count - 1)
@@ -411,10 +415,40 @@ public sealed class PlaylistSession
 
     private void MoveSelectionPrevious()
     {
+        if (TryMoveSelectionInShuffle(-1))
+            return;
+
         if (_selectedIndex <= 0)
             _selectedIndex = _items.Count - 1;
         else
             _selectedIndex--;
+    }
+
+    private bool TryMoveSelectionInShuffle(int direction)
+    {
+        if (!ShuffleEnabled || _shuffleOrder.Count == 0)
+            return false;
+
+        var cursor = _shuffleOrder.IndexOf(_selectedIndex);
+        if (cursor < 0)
+            cursor = _shuffleCursor;
+
+        if (direction > 0)
+        {
+            if (cursor < 0)
+                _selectedIndex = _shuffleOrder[0];
+            else if (cursor >= _shuffleOrder.Count - 1)
+                return true;
+            else
+                _selectedIndex = _shuffleOrder[cursor + 1];
+        }
+        else if (cursor <= 0)
+            _selectedIndex = _shuffleOrder[^1];
+        else
+            _selectedIndex = _shuffleOrder[cursor - 1];
+
+        _shuffleCursor = _shuffleOrder.IndexOf(_selectedIndex);
+        return true;
     }
 
     private void AdvanceWhilePlaying()
@@ -466,12 +500,20 @@ public sealed class PlaylistSession
 
     private void BuildShuffleOrder(Func<int, int> randomInt)
     {
-        _shuffleOrder.Clear();
+        var upcoming = new List<int>();
         for (var i = 0; i < _items.Count; i++)
-            _shuffleOrder.Add(i);
+        {
+            if (i != _nowPlayingIndex)
+                upcoming.Add(i);
+        }
 
-        FisherYates(_shuffleOrder, randomInt);
-        _shuffleCursor = _nowPlayingIndex >= 0 ? _shuffleOrder.IndexOf(_nowPlayingIndex) : -1;
+        FisherYates(upcoming, randomInt);
+        _shuffleOrder.Clear();
+        if (_nowPlayingIndex >= 0)
+            _shuffleOrder.Add(_nowPlayingIndex);
+
+        _shuffleOrder.AddRange(upcoming);
+        _shuffleCursor = _nowPlayingIndex >= 0 ? 0 : -1;
     }
 
     private static void FisherYates(List<int> order, Func<int, int> randomInt)
@@ -488,8 +530,27 @@ public sealed class PlaylistSession
         }
     }
 
+    private void PlacePlayingIndexInShuffle(int listIndex)
+    {
+        var existing = _shuffleOrder.IndexOf(listIndex);
+        if (existing >= 0)
+        {
+            _shuffleOrder.RemoveAt(existing);
+            if (_shuffleCursor > existing)
+                _shuffleCursor--;
+        }
+
+        var at = _shuffleCursor < 0 ? 0 : Math.Clamp(_shuffleCursor, 0, _shuffleOrder.Count);
+        _shuffleOrder.Insert(at, listIndex);
+        _shuffleCursor = at;
+    }
+
     private void PlaceAppendedIndexInRemainingShuffle(int listIndex, Func<int, int> randomSlot)
     {
+        var existing = _shuffleOrder.IndexOf(listIndex);
+        if (existing >= 0)
+            _shuffleOrder.RemoveAt(existing);
+
         if (_shuffleOrder.Count == 0)
         {
             _shuffleOrder.Add(listIndex);
@@ -517,6 +578,9 @@ public sealed class PlaylistSession
             if (_shuffleOrder[i] >= listIndex)
                 _shuffleOrder[i]++;
         }
+
+        if (!_shuffleOrder.Contains(listIndex))
+            _shuffleOrder.Add(listIndex);
     }
 
     private void RemoveIndexFromShuffle(int removedIndex)

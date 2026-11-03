@@ -122,6 +122,37 @@ public class PlayerLayoutTests
     }
 
     /// <summary>
+    /// An open display list marks the current screen with a dot and leaves the row dark.
+    /// </summary>
+    [AvaloniaFact]
+    public void Open_display_list_marks_the_selection_with_a_dot()
+    {
+        var window = new MainWindow { Width = 900, Height = 600 };
+        window.Show();
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().First(box => box.Name == "PART_DisplayPicker");
+        combo.ItemsSource = new[] { "screen-0 (Primary)", "screen-1 (Secondary)" };
+        combo.SelectedIndex = 0;
+        combo.IsDropDownOpen = true;
+        window.UpdateLayout();
+
+        var items = window.GetVisualDescendants().OfType<ComboBoxItem>().ToList();
+        Assert.Equal(2, items.Count);
+        var selected = Assert.Single(items, item => item.IsSelected);
+        var bullet = selected.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Single(shape => shape.Name == "SelectedBullet");
+        Assert.True(bullet.IsVisible);
+        Assert.False(items.Single(item => !item.IsSelected).GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Single(shape => shape.Name == "SelectedBullet").IsVisible);
+
+        var accent = Avalonia.Media.Color.Parse("#1e4ddc");
+        Assert.NotEqual(accent, BrushColor(selected.Background));
+        foreach (var border in selected.GetVisualDescendants().OfType<Border>())
+            Assert.NotEqual(accent, BrushColor(border.Background));
+        foreach (var presenter in selected.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>())
+            Assert.NotEqual(accent, BrushColor(presenter.Background));
+
+        window.Close();
+    }
+
+    /// <summary>
     /// The empty state shows only when the playlist has no rows.
     /// </summary>
     [AvaloniaFact]
@@ -142,6 +173,9 @@ public class PlayerLayoutTests
         Assert.False(empty.IsVisible);
         window.Close();
     }
+
+    private static Avalonia.Media.Color BrushColor(Avalonia.Media.IBrush? brush) =>
+        brush is Avalonia.Media.ISolidColorBrush solid ? solid.Color : default;
 
     /// <summary>
     /// Replacing TransportBarTheme moves the stop button in front of play.

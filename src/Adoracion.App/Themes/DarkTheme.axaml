@@ -60,6 +60,12 @@
         <SolidColorBrush x:Key="Favorite" Color="{DynamicResource Palette_Favorite}"/>
         <SolidColorBrush x:Key="MissingBackground" Color="{DynamicResource Palette_MissingBackground}"/>
         <SolidColorBrush x:Key="MissingForeground" Color="{DynamicResource Palette_MissingForeground}"/>
+        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="Transparent"/>
+        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="{DynamicResource Palette_Hover}"/>
+        <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="{DynamicResource Palette_Hover}"/>
+        <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{DynamicResource Palette_TextStrong}"/>
+        <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="{DynamicResource Palette_TextStrong}"/>
+        <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="{DynamicResource Palette_TextStrong}"/>
         <LinearGradientBrush x:Key="DisplayInfoBackground" StartPoint="50%,0%" EndPoint="50%,100%">
             <GradientStop Offset="0" Color="#02003A"/>
             <GradientStop Offset="1" Color="#00000e"/>
@@ -395,37 +401,52 @@
         <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
-        <Setter Property="Padding" Value="4"/>
+        <Setter Property="Padding" Value="6"/>
     </Style>
     <Style Selector="ComboBox:disabled">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
     <Style Selector="ComboBoxItem">
+        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-        <Setter Property="Padding" Value="8,8"/>
-        <Setter Property="Margin" Value="0,1"/>
+        <Setter Property="Padding" Value="10,8"/>
+        <Setter Property="Margin" Value="4,2"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Name="ItemRoot" Background="Transparent" CornerRadius="{DynamicResource Radius_Control}" Padding="{TemplateBinding Padding}">
+                <Border Name="ItemRoot" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
                     <Grid ColumnDefinitions="20,*">
-                        <Ellipse Name="SelectedBullet" Width="8" Height="8" Fill="{DynamicResource Primary}" IsVisible="False"/>
-                        <ContentPresenter Name="ItemLabel" Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"/>
+                        <Ellipse Name="SelectedBullet" Width="8" Height="8" Fill="{DynamicResource Primary}" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        <ContentPresenter Name="ItemLabel" Grid.Column="1" Background="Transparent" Foreground="{TemplateBinding Foreground}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
     <Style Selector="ComboBoxItem:selected /template/ Ellipse#SelectedBullet">
         <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#ItemLabel">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
     <Style Selector="ComboBoxItem:pointerover /template/ Border#ItemRoot">
         <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
     </Style>
     <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#ItemLabel">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
-    <Style Selector="ComboBoxItem:pointerover /template/ Ellipse#SelectedBullet">
-        <Setter Property="Fill" Value="{DynamicResource Primary}"/>
+    <Style Selector="ComboBoxItem:selected:pointerover /template/ Border#ItemRoot">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected:pointerover /template/ ContentPresenter#ItemLabel">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
     <Style Selector="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>

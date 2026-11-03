@@ -29,6 +29,8 @@ namespace Adoracion.Infrastructure.DependencyInjection
                 new Lazy<ISettingsStore>(() => provider.GetRequiredService<ISettingsStore>()),
                 provider.GetRequiredService<IEngineAvailability>(),
                 provider.GetRequiredService<ILoggingService>()));
+            services.AddSingleton<IDurationProbe>(provider => (IDurationProbe)provider.GetRequiredService<IPlaybackService>());
+            services.AddSingleton(provider => new DurationReader(provider.GetRequiredService<IDurationProbe>()));
             services.AddSingleton<ISettingsStore>(_ => CreateSettingsStore());
             services.AddSingleton<IFavoriteStore>(_ => CreateFavoriteStore());
             services.AddSingleton<IPlaylistStore>(_ => CreatePlaylistStore());

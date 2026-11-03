@@ -20,7 +20,7 @@ namespace Adoracion.Infrastructure.Engines;
 /// <summary>
 /// Plays through the native engine, or through LibVLC when that saved choice is available.
 /// </summary>
-public sealed class EnginePlayback : IPlaybackService
+public sealed class EnginePlayback : IPlaybackService, IDurationProbe
 {
     private readonly Lazy<ISettingsStore> _settings;
     private readonly IEngineAvailability _availability;
@@ -126,6 +126,20 @@ public sealed class EnginePlayback : IPlaybackService
     /// </summary>
     /// <returns>The duration in milliseconds.</returns>
     public long GetDuration() => _engine?.GetDuration() ?? 0;
+
+    /// <summary>
+    /// Reads the length through the active engine without starting playback of that file.
+    /// </summary>
+    /// <param name="path">The media file.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The duration in milliseconds, or null.</returns>
+    public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+    {
+        EnsureEngine();
+        return _engine is IDurationProbe probe
+            ? probe.TryGetDurationAsync(path, cancellationToken)
+            : Task.FromResult<long?>(null);
+    }
 
     /// <summary>
     /// Stops and releases the active engine.

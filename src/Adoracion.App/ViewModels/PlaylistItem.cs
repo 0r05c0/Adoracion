@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.ComponentModel;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
 
@@ -18,7 +19,7 @@ namespace Adoracion.App.ViewModels;
 /// <summary>
 /// One row in the playlist panel.
 /// </summary>
-public sealed class PlaylistItem
+public sealed class PlaylistItem : INotifyPropertyChanged
 {
     /// <summary>
     /// Creates a row for <paramref name="entry"/>.
@@ -68,9 +69,19 @@ public sealed class PlaylistItem
     public bool IsCurrent => Entry.File.IsNowPlaying;
 
     /// <summary>
+    /// Occurs when the duration text changes.
+    /// </summary>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
     /// Gets the formatted length from the duration probe.
     /// </summary>
     public string DurationText => Entry.File.Duration ?? string.Empty;
+
+    /// <summary>
+    /// Tells the row that <see cref="MediaFile.Duration"/> was filled.
+    /// </summary>
+    public void PublishDuration() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DurationText)));
 
     /// <summary>
     /// Gets a value indicating whether the file is missing.

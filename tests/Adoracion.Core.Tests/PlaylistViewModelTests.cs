@@ -83,6 +83,28 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// Next while shuffle is on and a row is playing starts that next file.
+    /// </summary>
+    [Fact]
+    public async Task Shuffle_next_while_playing_starts_the_next_file()
+    {
+        var playback = new FakePlaybackService();
+        var viewModel = Create(playback, out var session);
+        session.SetShuffleEnabled(true, _ => 0);
+        await viewModel.PlayFromLibraryAsync(File("Holy"));
+        await viewModel.PlayFromLibraryAsync(File("Worthy"));
+        await viewModel.PlayFromLibraryAsync(File("Amen"));
+        var calls = playback.Calls.Count;
+
+        await viewModel.PlayNextCommand.ExecuteAsync(null);
+
+        Assert.NotEqual(-1, session.NowPlayingIndex);
+        Assert.True(playback.Calls.Count > calls);
+        Assert.StartsWith("play:", playback.Calls[^1]);
+        Assert.DoesNotContain("stop", playback.Calls.Skip(calls));
+    }
+
+    /// <summary>
     /// Next while stopped does not call play.
     /// </summary>
     [Fact]

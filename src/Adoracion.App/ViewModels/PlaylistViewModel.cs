@@ -268,9 +268,13 @@ public partial class PlaylistViewModel : ObservableObject
     [RelayCommand]
     private Task PlayPrevious()
     {
-        _session.Previous(_playback.IsPlaying);
+        var playing = _playback.IsPlaying;
+        _session.Previous(playing);
         Reload();
-        return _playback.IsPlaying ? PlayCurrentAsync() : Task.CompletedTask;
+        if (!playing)
+            return Task.CompletedTask;
+
+        return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync();
     }
 
     /// <summary>
@@ -279,18 +283,19 @@ public partial class PlaylistViewModel : ObservableObject
     [RelayCommand]
     private Task PlayNext()
     {
-        _session.Next(_playback.IsPlaying);
+        var playing = _playback.IsPlaying;
+        _session.Next(playing);
         Reload();
-        if (!_playback.IsPlaying)
+        if (!playing)
             return Task.CompletedTask;
 
-        if (_session.NowPlayingIndex < 0)
-        {
-            _playback.Stop();
-            return Task.CompletedTask;
-        }
+        return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync();
+    }
 
-        return PlayCurrentAsync();
+    private Task StopTransport()
+    {
+        _playback.Stop();
+        return Task.CompletedTask;
     }
 
     /// <summary>

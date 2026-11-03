@@ -105,10 +105,19 @@ namespace Adoracion.App
                         if (playlist.Files is not null)
                             mainWindow.AttachPlaylistFiles(playlist.Files);
                         if (mainWindow.Library?.DataContext is LibraryViewModel library)
+                        {
                             library.Enqueue = playlist.Add;
+                            library.PlayInPlaylist = playlist.PlayFromLibraryAsync;
+                        }
                     }
 
                     var playback = provider.GetRequiredService<IPlaybackService>();
+                    if (mainWindow.DataContext is PlayerViewModel transport && playlist is not null)
+                    {
+                        transport.EndOfTrack += (_, _) => _ = playlist.HandleEndOfTrackAsync();
+                        playback.PlaybackStateChanged += (_, _) =>
+                            Dispatcher.UIThread.Post(playlist.Refresh);
+                    }
                     var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
                     var audience = new AudienceViewModel(playback, provider.GetRequiredService<IUiScheduler>());

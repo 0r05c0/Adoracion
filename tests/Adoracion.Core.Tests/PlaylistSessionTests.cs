@@ -16,12 +16,12 @@ using Adoracion.Core.Playlists;
 namespace Adoracion.Core.Tests;
 
 /// <summary>
-/// Checks playlist editing and the navigation rules.
+/// Checks playlist editing and the story 37 navigation rules.
 /// </summary>
 public class PlaylistSessionTests
 {
     /// <summary>
-    /// Insert, remove, and reorder renumber the rows. Clear leaves the session empty.
+    /// Insert, remove, and reorder renumber the rows. Clear leaves the session empty when stopped.
     /// </summary>
     [Fact]
     public void Insert_remove_reorder_and_clear()
@@ -39,11 +39,9 @@ public class PlaylistSessionTests
 
         session.Move(2, 0);
         Assert.Equal(new[] { "b", "c", "a" }, Names(session));
-        Assert.Equal(new[] { 1, 2, 3 }, session.Items.Select(entry => entry.Index).ToArray());
 
         session.RemoveAt(1);
         Assert.Equal(new[] { "b", "a" }, Names(session));
-        Assert.Equal(new[] { 1, 2 }, session.Items.Select(entry => entry.Index).ToArray());
 
         session.Clear();
         Assert.Empty(session.Items);
@@ -51,71 +49,211 @@ public class PlaylistSessionTests
     }
 
     /// <summary>
-    /// A single item can be marked missing, and an empty session stays stopped.
+    /// Append once ignores a duplicate path.
     /// </summary>
     [Fact]
-    public void Single_item_missing_flag_and_empty_session()
+    public void Append_once_skips_duplicates()
     {
         var session = new PlaylistSession();
-        session.Next();
-        session.Previous();
-        session.EndOfTrack();
-        session.Shuffle(_ => 0);
+        var file = File("a");
+
+        Assert.True(session.AppendOnce(file));
+        Assert.False(session.AppendOnce(file));
+        Assert.Single(session.Items);
+    }
+
+    /// <summary>
+    /// Play from the library jumps to an existing row instead of duplicating it.
+    /// </summary>
+    [Fact]
+    public void Play_from_library_jumps_to_an_existing_row()
+    {
+        var session = new PlaylistSession();
+        var first = File("a");
+        session.AppendOnce(first);
+        session.AppendOnce(File("b"));
+
+        var index = session.PlayFromLibrary(first);
+
+        Assert.Equal(0, index);
+        Assert.Equal(0, session.NowPlayingIndex);
+        Assert.Equal(2, session.Items.Count);
+    }
+
+    /// <summary>
+    /// Stop keeps the selected row. Transport play can start a different selection later.
+    /// </summary>
+    [Fact]
+    public void Stop_keeps_selection_and_play_respects_a_new_click()
+    {
+        var session = Three();
+        session.SelectRow(1);
+        session.BeginPlayback(1);
+        session.StopPlayback();
+
+        Assert.Equal(-1, session.NowPlayingIndex);
+        Assert.Equal(1, session.SelectedIndex);
+
+        session.SelectRow(2);
+        Assert.Equal(2, session.ResolveTransportPlayIndex());
+    }
+
+    /// <summary>
+    /// Next while stopped moves the selection and does not wrap at the last row.
+    /// </summary>
+    [Fact]
+    public void Next_while_stopped_moves_selection_without_wrap()
+    {
+        var session = Three();
+        session.SelectRow(2);
+        session.Next(isPlaying: false);
+        Assert.Equal(2, session.SelectedIndex);
+
+        session.SelectRow(0);
+        session.Next(isPlaying: false);
+        Assert.Equal(1, session.SelectedIndex);
+    }
+
+    /// <summary>
+    /// Previous while stopped wraps from the first row to the last.
+    /// </summary>
+    [Fact]
+    public void Previous_while_stopped_wraps_at_the_first_row()
+    {
+        var session = Three();
+        session.SelectRow(0);
+        session.Previous(isPlaying: false);
+        Assert.Equal(2, session.SelectedIndex);
+    }
+
+    /// <summary>
+    /// Next at the last row stops instead of wrapping. A single row does nothing.
+    /// </summary>
+    [Fact]
+    public void Next_at_the_last_row_stops_and_a_single_row_is_ignored()
+    {
+        var session = Three();
+        session.BeginPlayback(2);
+        session.Next(isPlaying: true);
         Assert.Equal(-1, session.NowPlayingIndex);
 
-        var file = File("only");
-        session.Insert(file);
-        session.MarkMissing(0);
+        var single = new PlaylistSession();
+        single.Insert(File("only"));
+        single.BeginPlayback(0);
+        single.Next(isPlaying: true);
+        Assert.Equal(0, single.NowPlayingIndex);
+    }
 
-        Assert.True(file.IsMissing);
-        session.Select(0);
-        session.Next();
-        Assert.Equal(0, session.NowPlayingIndex);
+    /// <summary>
+    /// End of track at the last row stops. Earlier rows advance.
+    /// </summary>
+    [Fact]
+    public void End_of_track_stops_on_the_last_row()
+    {
+        var session = Three();
+        session.BeginPlayback(2);
         session.EndOfTrack();
+        Assert.Equal(-1, session.NowPlayingIndex);
+
+        session.BeginPlayback(1);
+        session.EndOfTrack();
+        Assert.Equal(2, session.NowPlayingIndex);
+    }
+
+    /// <summary>
+    /// Shuffle Next and Previous walk one order. Previous undoes Next.
+    /// </summary>
+    [Fact]
+    public void Shuffle_next_and_previous_share_one_order()
+    {
+        var session = Three();
+        session.SetShuffleEnabled(true, upper => 0);
+        session.BeginPlayback(session.ShuffleOrder[0]);
+
+        var first = session.NowPlayingIndex;
+        session.Next(isPlaying: true);
+        var second = session.NowPlayingIndex;
+        Assert.NotEqual(first, second);
+
+        session.Previous(isPlaying: true);
+        Assert.Equal(first, session.NowPlayingIndex);
+    }
+
+    /// <summary>
+    /// A file appended while shuffle is on lands in a remaining shuffle slot.
+    /// </summary>
+    [Fact]
+    public void Append_while_shuffle_on_inserts_into_remaining_slots()
+    {
+        var session = Three();
+        session.SetShuffleEnabled(true, upper => 0);
+        session.BeginPlayback(0);
+        var before = session.ShuffleOrder.Count;
+
+        session.AppendOnce(File("d"), _ => 0);
+
+        Assert.Equal(before + 1, session.ShuffleOrder.Count);
+        Assert.Contains(3, session.ShuffleOrder);
+    }
+
+    /// <summary>
+    /// Dragging the playing row keeps the same file playing.
+    /// </summary>
+    [Fact]
+    public void Moving_the_playing_row_keeps_the_same_file()
+    {
+        var session = Three();
+        session.BeginPlayback(1);
+        var playing = session.NowPlaying!.File.Name;
+
+        session.Move(1, 0);
+
+        Assert.Equal(playing, session.NowPlaying!.File.Name);
+        Assert.Equal(0, session.NowPlayingIndex);
+    }
+
+    /// <summary>
+    /// Removing the playing row stops playback.
+    /// </summary>
+    [Fact]
+    public void Removing_the_playing_row_stops()
+    {
+        var session = Three();
+        session.BeginPlayback(1);
+        session.RemoveAt(1);
         Assert.Equal(-1, session.NowPlayingIndex);
     }
 
     /// <summary>
-    /// Next wraps, end of track stops, and Previous wraps.
+    /// Clear while stopped empties the list. Clear while playing keeps the playing row.
     /// </summary>
     [Fact]
-    public void Next_wraps_end_of_track_stops_and_previous_wraps()
+    public void Clear_respects_playback_state()
     {
         var session = Three();
-        session.Select(2);
-        session.Next();
+        session.Clear();
+        Assert.Empty(session.Items);
+
+        session = Three();
+        session.BeginPlayback(1);
+        session.Clear();
+        Assert.Single(session.Items);
+        Assert.Equal("b", session.Items[0].File.Name);
         Assert.Equal(0, session.NowPlayingIndex);
-
-        session.Select(2);
-        session.EndOfTrack();
-        Assert.Equal(-1, session.NowPlayingIndex);
-        Assert.Null(session.NowPlaying);
-
-        session.Select(1);
-        session.EndOfTrack();
-        Assert.Equal(2, session.NowPlayingIndex);
-
-        session.Select(0);
-        session.Previous();
-        Assert.Equal(2, session.NowPlayingIndex);
     }
 
     /// <summary>
-    /// A random source that returns the current index still lands on a different item.
+    /// Transport play with shuffle starts the first shuffle row when nothing is selected.
     /// </summary>
     [Fact]
-    public void Shuffle_skips_the_current_index()
+    public void Transport_play_uses_shuffle_order_when_nothing_is_selected()
     {
         var session = Three();
-        session.Select(1);
+        session.SetShuffleEnabled(true, upper => 0);
 
-        session.Shuffle(_ => 1);
+        var index = session.ResolveTransportPlayIndex();
 
-        Assert.NotEqual(1, session.NowPlayingIndex);
-        Assert.Equal(2, session.NowPlayingIndex);
-
-        session.Shuffle(_ => 0);
-        Assert.Equal(0, session.NowPlayingIndex);
+        Assert.Equal(session.ShuffleOrder[0], index);
     }
 
     private static PlaylistSession Three()

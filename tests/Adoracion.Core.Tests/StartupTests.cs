@@ -16,6 +16,7 @@ using Adoracion.App;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Playlists;
 using Adoracion.Core.Media;
 using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
@@ -43,6 +44,7 @@ public class StartupTests
         services.AddSingleton<IFilePickerService, IdlePicker>();
         services.AddSingleton<IUiScheduler, ImmediateScheduler>();
         services.AddSingleton<IPlaybackClock, IdleClock>();
+        services.AddSingleton<PlaylistSession>();
         services.AddTransient<PlayerViewModel>();
         using var provider = services.BuildServiceProvider();
 

@@ -33,7 +33,7 @@ public class PlayerLayoutViewModelTests
     public void Mute_restores_the_volume()
     {
         using var player = new PlayerViewModel(
-            new FakePlaybackService(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+            new FakePlaybackService(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
         player.Volume = 40;
 
         player.ToggleMuteCommand.Execute(null);
@@ -56,7 +56,7 @@ public class PlayerLayoutViewModelTests
         var playlist = new PlaylistViewModel(session, playback, new ScriptedDialogs(DialogOutcome.Accept));
         playlist.Add(File("Holy"));
         playlist.Add(File("Worthy"));
-        await playlist.PlayCommand.ExecuteAsync(playlist.Items[0]);
+        await playlist.PlayFromLibraryAsync(File("Holy"));
 
         await playlist.PlayNextCommand.ExecuteAsync(null);
         Assert.Equal(1, session.NowPlayingIndex);

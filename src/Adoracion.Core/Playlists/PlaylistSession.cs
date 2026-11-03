@@ -20,15 +20,17 @@ namespace Adoracion.Core.Playlists;
 /// The playlist the operator is playing. It does not write SQL.
 /// </summary>
 /// <remarks>
-/// Next wraps from the last item to the first.
-/// End of track at the last item stops and does not wrap.
-/// Previous wraps from the first item to the last.
-/// Shuffle picks an index other than the current one when another item exists.
+/// Story 37: the selected row and the playing row differ while playback is stopped.
+/// Next at the last row stops and does not wrap. Previous at the first row wraps.
+/// Shuffle uses one Fisher-Yates order; Next and Previous walk it.
 /// </remarks>
 public sealed class PlaylistSession
 {
     private readonly List<PlaylistEntry> _items = [];
+    private readonly List<int> _shuffleOrder = [];
     private int _nowPlayingIndex = -1;
+    private int _selectedIndex = -1;
+    private int _shuffleCursor = -1;
 
     /// <summary>
     /// Gets the rows in playback order.
@@ -36,9 +38,14 @@ public sealed class PlaylistSession
     public IReadOnlyList<PlaylistEntry> Items => _items;
 
     /// <summary>
-    /// Gets the zero-based index of the current item, or -1 when playback is stopped.
+    /// Gets the zero-based index of the row that is playing, or -1 when playback is stopped.
     /// </summary>
     public int NowPlayingIndex => _nowPlayingIndex;
+
+    /// <summary>
+    /// Gets the zero-based index of the selected row, or -1 when nothing is selected.
+    /// </summary>
+    public int SelectedIndex => _selectedIndex;
 
     /// <summary>
     /// Gets the current item, or null when playback is stopped.
@@ -47,9 +54,19 @@ public sealed class PlaylistSession
         _nowPlayingIndex >= 0 && _nowPlayingIndex < _items.Count ? _items[_nowPlayingIndex] : null;
 
     /// <summary>
-    /// Gets or sets whether the next track is chosen at random.
+    /// Gets whether shuffle uses a fixed walk order.
     /// </summary>
-    public bool ShuffleEnabled { get; set; }
+    public bool ShuffleEnabled { get; private set; }
+
+    /// <summary>
+    /// Gets the shuffle walk order for tests. Empty when shuffle is off.
+    /// </summary>
+    public IReadOnlyList<int> ShuffleOrder => _shuffleOrder;
+
+    /// <summary>
+    /// Gets the position in <see cref="ShuffleOrder"/> for the playing row, or -1.
+    /// </summary>
+    public int ShuffleCursor => _shuffleCursor;
 
     /// <summary>
     /// Inserts <paramref name="file"/> at <paramref name="index"/>, or at the end when the index is past the list.
@@ -60,16 +77,80 @@ public sealed class PlaylistSession
     {
         ArgumentNullException.ThrowIfNull(file);
         var entry = new PlaylistEntry(file);
-        if (index < 0 || index > _items.Count)
-            _items.Add(entry);
-        else
+        var insertAt = index < 0 || index > _items.Count ? _items.Count : index;
+        _items.Insert(insertAt, entry);
+        AdjustIndexAfterInsert(insertAt);
+        Renumber();
+        if (ShuffleEnabled)
+            InsertIndexIntoShuffle(insertAt);
+    }
+
+    /// <summary>
+    /// Appends <paramref name="file"/> when no row already has the same path.
+    /// </summary>
+    /// <param name="file">The file to add.</param>
+    /// <param name="randomSlot">Picks a slot among not-yet-played shuffle rows when shuffle is on.</param>
+    /// <returns>False when the file is already in the list.</returns>
+    public bool AppendOnce(MediaFile file, Func<int, int>? randomSlot = null)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var existing = IndexOfPath(file.FilePath);
+        if (existing >= 0)
+            return false;
+
+        Insert(file);
+        if (ShuffleEnabled && _items.Count > 1)
+            PlaceAppendedIndexInRemainingShuffle(_items.Count - 1, randomSlot ?? (_ => 0));
+
+        return true;
+    }
+
+    /// <summary>
+    /// Selects an existing row or appends <paramref name="file"/>, then marks it as playing.
+    /// </summary>
+    /// <param name="file">The library row.</param>
+    /// <returns>The list index that will play.</returns>
+    public int PlayFromLibrary(MediaFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var index = IndexOfPath(file.FilePath);
+        if (index < 0)
         {
-            _items.Insert(index, entry);
-            if (_nowPlayingIndex >= index)
-                _nowPlayingIndex++;
+            Insert(file);
+            index = _items.Count - 1;
+            if (ShuffleEnabled && _items.Count > 1)
+                PlaceAppendedIndexInRemainingShuffle(index, _ => 0);
         }
 
-        Renumber();
+        _selectedIndex = index;
+        SetNowPlaying(index);
+        if (ShuffleEnabled)
+            _shuffleCursor = _shuffleOrder.IndexOf(index);
+
+        return index;
+    }
+
+    /// <summary>
+    /// Finds a row by path, using the current platform path comparison.
+    /// </summary>
+    /// <param name="path">The file path.</param>
+    /// <returns>The zero-based index, or -1.</returns>
+    public int IndexOfPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return -1;
+
+        for (var i = 0; i < _items.Count; i++)
+        {
+            var candidate = _items[i].File.FilePath;
+            if (string.IsNullOrWhiteSpace(candidate))
+                continue;
+
+            if (string.Equals(candidate, path, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -81,26 +162,43 @@ public sealed class PlaylistSession
         if (index < 0 || index >= _items.Count)
             return;
 
+        var wasPlaying = _nowPlayingIndex == index;
         _items[index].File.IsNowPlaying = false;
         _items.RemoveAt(index);
-        if (_nowPlayingIndex == index)
-            _nowPlayingIndex = -1;
-        else if (_nowPlayingIndex > index)
-            _nowPlayingIndex--;
+        AdjustIndicesAfterRemove(index);
+        if (wasPlaying)
+            StopPlayback();
+
+        if (ShuffleEnabled)
+            RemoveIndexFromShuffle(index);
 
         Renumber();
     }
 
     /// <summary>
-    /// Removes every row and stops playback.
+    /// Removes every row when nothing is playing, or keeps the playing row when something is playing.
     /// </summary>
     public void Clear()
+    {
+        if (_nowPlayingIndex >= 0)
+            ClearKeepPlaying();
+        else
+            ClearAll();
+    }
+
+    /// <summary>
+    /// Removes every row and stops playback.
+    /// </summary>
+    public void ClearAll()
     {
         foreach (var entry in _items)
             entry.File.IsNowPlaying = false;
 
         _items.Clear();
         _nowPlayingIndex = -1;
+        _selectedIndex = -1;
+        _shuffleOrder.Clear();
+        _shuffleCursor = -1;
     }
 
     /// <summary>
@@ -123,95 +221,148 @@ public sealed class PlaylistSession
         var entry = _items[fromIndex];
         _items.RemoveAt(fromIndex);
         _items.Insert(toIndex, entry);
-        if (_nowPlayingIndex == fromIndex)
-            _nowPlayingIndex = toIndex;
-        else if (fromIndex < _nowPlayingIndex && toIndex >= _nowPlayingIndex)
-            _nowPlayingIndex--;
-        else if (fromIndex > _nowPlayingIndex && toIndex <= _nowPlayingIndex)
-            _nowPlayingIndex++;
+        AdjustIndicesAfterMove(fromIndex, toIndex);
+        if (ShuffleEnabled)
+            RemapShuffleAfterMove(fromIndex, toIndex);
 
         Renumber();
     }
 
     /// <summary>
-    /// Makes <paramref name="index"/> the current item.
+    /// Selects a row without starting playback.
     /// </summary>
-    /// <param name="index">The zero-based position. An invalid index stops playback.</param>
-    public void Select(int index)
+    /// <param name="index">The zero-based position. An invalid index clears the selection.</param>
+    public void SelectRow(int index)
     {
         if (index < 0 || index >= _items.Count)
         {
-            Stop();
+            _selectedIndex = -1;
             return;
         }
 
-        SetNowPlaying(index);
+        _selectedIndex = index;
     }
 
     /// <summary>
-    /// Advances, wrapping from the last item to the first.
+    /// Stops playback and keeps the selected row.
     /// </summary>
-    public void Next()
+    public void StopPlayback()
+    {
+        foreach (var entry in _items)
+            entry.File.IsNowPlaying = false;
+
+        _nowPlayingIndex = -1;
+    }
+
+    /// <summary>
+    /// Marks <paramref name="index"/> as playing and selected.
+    /// </summary>
+    /// <param name="index">The zero-based position.</param>
+    public void BeginPlayback(int index)
+    {
+        if (index < 0 || index >= _items.Count)
+        {
+            StopPlayback();
+            return;
+        }
+
+        _selectedIndex = index;
+        SetNowPlaying(index);
+        if (ShuffleEnabled)
+            _shuffleCursor = _shuffleOrder.IndexOf(index);
+    }
+
+    /// <summary>
+    /// Picks the row transport play should start when nothing is playing.
+    /// </summary>
+    /// <returns>The list index, or -1 when the playlist is empty.</returns>
+    public int ResolveTransportPlayIndex()
     {
         if (_items.Count == 0)
-            return;
+            return -1;
 
-        var next = _nowPlayingIndex < 0 ? 0 : (_nowPlayingIndex + 1) % _items.Count;
-        SetNowPlaying(next);
+        if (_selectedIndex >= 0 && _selectedIndex < _items.Count)
+            return _selectedIndex;
+
+        if (ShuffleEnabled && _shuffleOrder.Count > 0)
+            return _shuffleOrder[0];
+
+        return 0;
     }
 
     /// <summary>
-    /// Advances, and stops when the current item is the last one.
+    /// Turns shuffle on with a Fisher-Yates order, or off to return to list order.
+    /// </summary>
+    /// <param name="enabled">True to shuffle.</param>
+    /// <param name="randomInt">Returns a value in [0, upper). Required when enabling.</param>
+    public void SetShuffleEnabled(bool enabled, Func<int, int>? randomInt = null)
+    {
+        if (enabled == ShuffleEnabled)
+            return;
+
+        ShuffleEnabled = enabled;
+        if (!enabled)
+        {
+            _shuffleOrder.Clear();
+            _shuffleCursor = -1;
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(randomInt);
+        BuildShuffleOrder(randomInt);
+    }
+
+    /// <summary>
+    /// Advances at end of track. The last row stops instead of wrapping.
     /// </summary>
     public void EndOfTrack()
     {
         if (_items.Count == 0 || _nowPlayingIndex < 0)
             return;
 
-        if (_nowPlayingIndex >= _items.Count - 1)
+        AdvanceWhilePlaying();
+    }
+
+    /// <summary>
+    /// Moves next or previous. When <paramref name="isPlaying"/> is false, only the selection moves.
+    /// </summary>
+    /// <param name="isPlaying">True when the transport is playing.</param>
+    public void Next(bool isPlaying)
+    {
+        if (_items.Count == 0)
+            return;
+
+        if (!isPlaying)
         {
-            Stop();
+            MoveSelectionNext();
             return;
         }
 
-        SetNowPlaying(_nowPlayingIndex + 1);
-    }
-
-    /// <summary>
-    /// Moves back, wrapping from the first item to the last.
-    /// </summary>
-    public void Previous()
-    {
-        if (_items.Count == 0)
-            return;
-
-        var previous = _nowPlayingIndex <= 0 ? _items.Count - 1 : _nowPlayingIndex - 1;
-        SetNowPlaying(previous);
-    }
-
-    /// <summary>
-    /// Jumps to an index from <paramref name="nextIndex"/> other than the current one when another item exists.
-    /// </summary>
-    /// <param name="nextIndex">Returns a candidate index for the given item count.</param>
-    public void Shuffle(Func<int, int> nextIndex)
-    {
-        ArgumentNullException.ThrowIfNull(nextIndex);
-        if (_items.Count == 0)
-            return;
         if (_items.Count == 1)
+            return;
+
+        AdvanceWhilePlaying();
+    }
+
+    /// <summary>
+    /// Moves back. When <paramref name="isPlaying"/> is false, only the selection moves and the first row wraps.
+    /// </summary>
+    /// <param name="isPlaying">True when the transport is playing.</param>
+    public void Previous(bool isPlaying)
+    {
+        if (_items.Count == 0)
+            return;
+
+        if (!isPlaying)
         {
-            SetNowPlaying(0);
+            MoveSelectionPrevious();
             return;
         }
 
-        var choice = nextIndex(_items.Count);
-        if (choice == _nowPlayingIndex || choice < 0 || choice >= _items.Count)
-        {
-            var start = _nowPlayingIndex < 0 ? 0 : _nowPlayingIndex;
-            choice = (start + 1) % _items.Count;
-        }
+        if (_items.Count == 1)
+            return;
 
-        SetNowPlaying(choice);
+        RetreatWhilePlaying();
     }
 
     /// <summary>
@@ -227,12 +378,212 @@ public sealed class PlaylistSession
         _items[index].File.IsMissing = missing;
     }
 
-    private void Stop()
+    private void ClearKeepPlaying()
     {
+        var keep = _nowPlayingIndex;
+        if (keep < 0 || keep >= _items.Count)
+        {
+            ClearAll();
+            return;
+        }
+
+        var playing = _items[keep];
         foreach (var entry in _items)
             entry.File.IsNowPlaying = false;
 
-        _nowPlayingIndex = -1;
+        _items.Clear();
+        _items.Add(playing);
+        playing.File.IsNowPlaying = true;
+        _nowPlayingIndex = 0;
+        _selectedIndex = 0;
+        _shuffleOrder.Clear();
+        _shuffleCursor = -1;
+        Renumber();
+    }
+
+    private void MoveSelectionNext()
+    {
+        if (_selectedIndex < 0)
+            _selectedIndex = 0;
+        else if (_selectedIndex < _items.Count - 1)
+            _selectedIndex++;
+    }
+
+    private void MoveSelectionPrevious()
+    {
+        if (_selectedIndex <= 0)
+            _selectedIndex = _items.Count - 1;
+        else
+            _selectedIndex--;
+    }
+
+    private void AdvanceWhilePlaying()
+    {
+        if (ShuffleEnabled && _shuffleOrder.Count > 0)
+        {
+            if (_shuffleCursor < 0)
+                _shuffleCursor = _shuffleOrder.IndexOf(_nowPlayingIndex);
+
+            if (_shuffleCursor >= _shuffleOrder.Count - 1)
+            {
+                StopPlayback();
+                return;
+            }
+
+            _shuffleCursor++;
+            BeginPlayback(_shuffleOrder[_shuffleCursor]);
+            return;
+        }
+
+        if (_nowPlayingIndex >= _items.Count - 1)
+        {
+            StopPlayback();
+            return;
+        }
+
+        BeginPlayback(_nowPlayingIndex + 1);
+    }
+
+    private void RetreatWhilePlaying()
+    {
+        if (ShuffleEnabled && _shuffleOrder.Count > 0)
+        {
+            if (_shuffleCursor < 0)
+                _shuffleCursor = _shuffleOrder.IndexOf(_nowPlayingIndex);
+
+            if (_shuffleCursor <= 0)
+                _shuffleCursor = _shuffleOrder.Count - 1;
+            else
+                _shuffleCursor--;
+
+            BeginPlayback(_shuffleOrder[_shuffleCursor]);
+            return;
+        }
+
+        var previous = _nowPlayingIndex <= 0 ? _items.Count - 1 : _nowPlayingIndex - 1;
+        BeginPlayback(previous);
+    }
+
+    private void BuildShuffleOrder(Func<int, int> randomInt)
+    {
+        _shuffleOrder.Clear();
+        for (var i = 0; i < _items.Count; i++)
+            _shuffleOrder.Add(i);
+
+        FisherYates(_shuffleOrder, randomInt);
+        _shuffleCursor = _nowPlayingIndex >= 0 ? _shuffleOrder.IndexOf(_nowPlayingIndex) : -1;
+    }
+
+    private static void FisherYates(List<int> order, Func<int, int> randomInt)
+    {
+        for (var i = order.Count - 1; i > 0; i--)
+        {
+            var j = randomInt(i + 1);
+            if (j < 0)
+                j = 0;
+            if (j > i)
+                j = i;
+
+            (order[i], order[j]) = (order[j], order[i]);
+        }
+    }
+
+    private void PlaceAppendedIndexInRemainingShuffle(int listIndex, Func<int, int> randomSlot)
+    {
+        if (_shuffleOrder.Count == 0)
+        {
+            _shuffleOrder.Add(listIndex);
+            return;
+        }
+
+        var start = _shuffleCursor < 0 ? 0 : _shuffleCursor + 1;
+        if (start > _shuffleOrder.Count)
+            start = _shuffleOrder.Count;
+
+        var remaining = _shuffleOrder.Count - start;
+        var slot = remaining <= 0 ? _shuffleOrder.Count : start + randomSlot(remaining);
+        if (slot < start)
+            slot = start;
+        if (slot > _shuffleOrder.Count)
+            slot = _shuffleOrder.Count;
+
+        _shuffleOrder.Insert(slot, listIndex);
+    }
+
+    private void InsertIndexIntoShuffle(int listIndex)
+    {
+        for (var i = 0; i < _shuffleOrder.Count; i++)
+        {
+            if (_shuffleOrder[i] >= listIndex)
+                _shuffleOrder[i]++;
+        }
+    }
+
+    private void RemoveIndexFromShuffle(int removedIndex)
+    {
+        for (var i = _shuffleOrder.Count - 1; i >= 0; i--)
+        {
+            if (_shuffleOrder[i] == removedIndex)
+                _shuffleOrder.RemoveAt(i);
+            else if (_shuffleOrder[i] > removedIndex)
+                _shuffleOrder[i]--;
+        }
+
+        if (_shuffleCursor >= _shuffleOrder.Count)
+            _shuffleCursor = _shuffleOrder.Count - 1;
+    }
+
+    private void RemapShuffleAfterMove(int fromIndex, int toIndex)
+    {
+        for (var i = 0; i < _shuffleOrder.Count; i++)
+            _shuffleOrder[i] = RemapIndexAfterMove(_shuffleOrder[i], fromIndex, toIndex);
+
+        if (_nowPlayingIndex >= 0)
+            _shuffleCursor = _shuffleOrder.IndexOf(_nowPlayingIndex);
+    }
+
+    private static int RemapIndexAfterMove(int index, int fromIndex, int toIndex)
+    {
+        if (index == fromIndex)
+            return toIndex;
+
+        if (fromIndex < toIndex)
+        {
+            if (index > fromIndex && index <= toIndex)
+                return index - 1;
+        }
+        else if (index >= toIndex && index < fromIndex)
+            return index + 1;
+
+        return index;
+    }
+
+    private void AdjustIndexAfterInsert(int insertAt)
+    {
+        if (_nowPlayingIndex >= insertAt)
+            _nowPlayingIndex++;
+        if (_selectedIndex >= insertAt)
+            _selectedIndex++;
+    }
+
+    private void AdjustIndicesAfterRemove(int removedIndex)
+    {
+        if (_nowPlayingIndex == removedIndex)
+            _nowPlayingIndex = -1;
+        else if (_nowPlayingIndex > removedIndex)
+            _nowPlayingIndex--;
+
+        if (_selectedIndex == removedIndex)
+            _selectedIndex = -1;
+        else if (_selectedIndex > removedIndex)
+            _selectedIndex--;
+    }
+
+    private void AdjustIndicesAfterMove(int fromIndex, int toIndex)
+    {
+        _nowPlayingIndex = RemapIndexAfterMove(_nowPlayingIndex, fromIndex, toIndex);
+        if (_selectedIndex >= 0)
+            _selectedIndex = RemapIndexAfterMove(_selectedIndex, fromIndex, toIndex);
     }
 
     private void SetNowPlaying(int index)

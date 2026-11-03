@@ -38,7 +38,11 @@ public partial class PlaylistView : UserControl
 
         var row = e.Index >= 0 && e.Index < list.ItemCount ? list.Items[e.Index] : null;
         item.Classes.Set("playlist", true);
-        item.Classes.Set("current", row is PlaylistItem current && current.IsCurrent);
+        if (row is PlaylistItem playlistRow)
+        {
+            item.Classes.Set("current", playlistRow.IsCurrent);
+            item.Classes.Set("selected", playlistRow.IsSelected);
+        }
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

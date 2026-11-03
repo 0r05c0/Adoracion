@@ -24,9 +24,11 @@ public sealed class PlaylistItem
     /// Creates a row for <paramref name="entry"/>.
     /// </summary>
     /// <param name="entry">The session row.</param>
-    public PlaylistItem(PlaylistEntry entry)
+    /// <param name="isSelected">True when this row is the operator selection.</param>
+    public PlaylistItem(PlaylistEntry entry, bool isSelected = false)
     {
         Entry = entry;
+        IsSelected = isSelected;
     }
 
     /// <summary>
@@ -48,6 +50,11 @@ public sealed class PlaylistItem
     /// Gets the 1-based position.
     /// </summary>
     public int Index => Entry.Index;
+
+    /// <summary>
+    /// Gets a value indicating whether this row is the operator selection.
+    /// </summary>
+    public bool IsSelected { get; }
 
     /// <summary>
     /// Gets a value indicating whether this row is the one playing.

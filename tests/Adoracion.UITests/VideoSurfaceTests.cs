@@ -47,4 +47,20 @@ public class VideoSurfaceTests
 
         window.Close();
     }
+
+    /// <summary>
+    /// Clear removes the picture left behind after playback stops.
+    /// </summary>
+    [AvaloniaFact]
+    public void Clear_removes_the_frame()
+    {
+        var surface = new VideoSurface();
+        surface.Present(new VideoFrame(8, 8, 32, new byte[8 * 32]));
+
+        surface.Clear();
+
+        Assert.False(surface.HasFrame);
+        Assert.Equal(0, surface.FrameWidth);
+        Assert.Equal(0, surface.FrameHeight);
+    }
 }

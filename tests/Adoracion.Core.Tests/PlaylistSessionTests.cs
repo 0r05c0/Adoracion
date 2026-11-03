@@ -202,6 +202,45 @@ public class PlaylistSessionTests
     }
 
     /// <summary>
+    /// Next after the last shuffled row builds a new order and keeps playing.
+    /// </summary>
+    [Fact]
+    public void Next_after_the_last_shuffle_row_starts_a_new_order()
+    {
+        var session = Three();
+        session.BeginPlayback(0);
+        session.SetShuffleEnabled(true, _ => 0);
+        var firstOrder = session.ShuffleOrder.ToArray();
+
+        session.Next(isPlaying: true);
+        session.Next(isPlaying: true);
+        Assert.Equal(firstOrder[^1], session.NowPlayingIndex);
+
+        session.Next(isPlaying: true);
+
+        Assert.NotEqual(-1, session.NowPlayingIndex);
+        Assert.NotEqual(firstOrder[^1], session.NowPlayingIndex);
+        Assert.Equal(session.NowPlayingIndex, session.ShuffleOrder[1]);
+    }
+
+    /// <summary>
+    /// The track ending on the last shuffled row stops. Only the Next click starts a new order.
+    /// </summary>
+    [Fact]
+    public void End_of_track_on_the_last_shuffle_row_stops()
+    {
+        var session = Three();
+        session.BeginPlayback(0);
+        session.SetShuffleEnabled(true, _ => 0);
+        session.Next(isPlaying: true);
+        session.Next(isPlaying: true);
+
+        session.EndOfTrack();
+
+        Assert.Equal(-1, session.NowPlayingIndex);
+    }
+
+    /// <summary>
     /// Shuffle Next and Previous walk one order. Previous undoes Next.
     /// </summary>
     [Fact]

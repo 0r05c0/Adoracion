@@ -11,6 +11,7 @@
  */
 
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -46,6 +47,11 @@ public class VideoSurface : UserControl
     public int FrameHeight { get; private set; }
 
     /// <summary>
+    /// Gets whether the surface is showing a frame or a still image.
+    /// </summary>
+    public bool HasFrame => _image.Source is not null;
+
+    /// <summary>
     /// Copies <paramref name="frame"/> into the image and records its size. The host decides how large the surface is.
     /// </summary>
     /// <param name="frame">The BGRA frame.</param>
@@ -69,5 +75,33 @@ public class VideoSurface : UserControl
         _image.Source = bitmap;
         FrameWidth = frame.Width;
         FrameHeight = frame.Height;
+    }
+
+    /// <summary>
+    /// Shows a still image, the same picture the audience window shows for an image file.
+    /// </summary>
+    /// <param name="path">The image file.</param>
+    public void ShowStill(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            Clear();
+            return;
+        }
+
+        var bitmap = new Bitmap(path);
+        _image.Source = bitmap;
+        FrameWidth = bitmap.PixelSize.Width;
+        FrameHeight = bitmap.PixelSize.Height;
+    }
+
+    /// <summary>
+    /// Removes the picture so the surface matches a hidden audience video.
+    /// </summary>
+    public void Clear()
+    {
+        _image.Source = null;
+        FrameWidth = 0;
+        FrameHeight = 0;
     }
 }

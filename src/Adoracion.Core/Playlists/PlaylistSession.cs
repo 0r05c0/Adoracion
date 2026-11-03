@@ -21,13 +21,14 @@ namespace Adoracion.Core.Playlists;
 /// </summary>
 /// <remarks>
 /// Story 37: the selected row and the playing row differ while playback is stopped.
-/// Next at the last row stops and does not wrap. Previous at the first row wraps.
+/// Next at the last row stops in list order. With shuffle on, that click builds a new order and plays the next song.
 /// Shuffle uses one Fisher-Yates order; Next and Previous walk it.
 /// </remarks>
 public sealed class PlaylistSession
 {
     private readonly List<PlaylistEntry> _items = [];
     private readonly List<int> _shuffleOrder = [];
+    private Func<int, int>? _shuffleRandom;
     private int _nowPlayingIndex = -1;
     private int _selectedIndex = -1;
     private int _shuffleCursor = -1;
@@ -306,10 +307,12 @@ public sealed class PlaylistSession
         {
             _shuffleOrder.Clear();
             _shuffleCursor = -1;
+            _shuffleRandom = null;
             return;
         }
 
         ArgumentNullException.ThrowIfNull(randomInt);
+        _shuffleRandom = randomInt;
         BuildShuffleOrder(randomInt);
     }
 
@@ -321,7 +324,7 @@ public sealed class PlaylistSession
         if (_items.Count == 0 || _nowPlayingIndex < 0)
             return;
 
-        AdvanceWhilePlaying();
+        AdvanceWhilePlaying(reshuffleAtEnd: false);
     }
 
     /// <summary>
@@ -342,7 +345,7 @@ public sealed class PlaylistSession
         if (_items.Count == 1)
             return;
 
-        AdvanceWhilePlaying();
+        AdvanceWhilePlaying(reshuffleAtEnd: true);
     }
 
     /// <summary>
@@ -451,7 +454,7 @@ public sealed class PlaylistSession
         return true;
     }
 
-    private void AdvanceWhilePlaying()
+    private void AdvanceWhilePlaying(bool reshuffleAtEnd)
     {
         if (ShuffleEnabled && _shuffleOrder.Count > 0)
         {
@@ -460,8 +463,11 @@ public sealed class PlaylistSession
 
             if (_shuffleCursor >= _shuffleOrder.Count - 1)
             {
-                StopPlayback();
-                return;
+                if (!reshuffleAtEnd || !RestartShuffle())
+                {
+                    StopPlayback();
+                    return;
+                }
             }
 
             _shuffleCursor++;
@@ -496,6 +502,15 @@ public sealed class PlaylistSession
 
         var previous = _nowPlayingIndex <= 0 ? _items.Count - 1 : _nowPlayingIndex - 1;
         BeginPlayback(previous);
+    }
+
+    private bool RestartShuffle()
+    {
+        if (_items.Count <= 1 || _shuffleRandom is null)
+            return false;
+
+        BuildShuffleOrder(_shuffleRandom);
+        return _shuffleOrder.Count > 1;
     }
 
     private void BuildShuffleOrder(Func<int, int> randomInt)

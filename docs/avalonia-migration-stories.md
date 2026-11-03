@@ -1508,7 +1508,7 @@ Transport:
 - **Stop** stops playback and keeps the selected row. **Play** after that starts the selected row. If the operator clicked a different row after stopping, **Play** starts that newer selection.
 - **Next** and **Previous** while stopped only move the selection. They do not start playback.
 - **Next** and **Previous** while playing start the neighbor and the audience follows.
-- **Next** at the last row stops, in list order and in shuffle order. It does not wrap. With one row, **Next** does nothing.
+- **Next** at the last row stops in list order. It does not wrap. With one row, **Next** does nothing. With shuffle on, **Next** at the last row of the current order builds a new order and plays the next song in it. The track ending on that last row still stops.
 - **Previous** at the first row still wraps to the last row (story 10). While stopped, that only moves the selection.
 
 Shuffle is a bag, not `Math.random()` on every skip. Turning shuffle on builds one order with a Fisher-Yates shuffle. The playing row stays put. Next and Previous walk that order. Previous goes back through it, so it undoes Next. Turning shuffle off returns to list order and continues from the playing row.
@@ -1531,7 +1531,7 @@ Order, remove, and clear:
 - Row play appends and interrupts, or jumps to the existing row and interrupts.
 - Transport play starts the selection. After stop, a different click then play starts the new selection.
 - Next and Previous while stopped do not start audio or video.
-- Next on the last row stops. Previous on the first row wraps the selection.
+- Next on the last row stops in list order. With shuffle on, that click starts a new order and plays its next song. Previous on the first row wraps the selection.
 - Shuffle Next and Previous follow one order. A test double supplies the shuffle, so the test does not call `Random`.
 - Dragging the playing row does not change which file is playing.
 - Removing the playing row stops. Clear All while playing leaves that one row and keeps it playing. Clear All while stopped leaves an empty list.

@@ -18,7 +18,7 @@
     <StreamGeometry x:Key="MonitorIcon">M21,3 H3 C1.9,3 1,3.9 1,5 V17 C1,18.1 1.9,19 3,19 H10 V21 H14 V19 H21 C22.1,19 23,18.1 23,17 V5 C23,3.9 22.1,3 21,3 Z M21,17 H3 V5 H21 V17 Z</StreamGeometry>
     <StreamGeometry x:Key="LayoutIcon">M19 18H5V6h14v12zm0-15H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 9h-4V8h4v4z</StreamGeometry>
     <StreamGeometry x:Key="SettingsIcon">M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.62l-1.92-3.32c-.12-.22-.39-.3-.61-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.25-.41-.5-.41h-3.84c-.25 0-.46.17-.49.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.09-.49 0-.61.22L2.74 8.87c-.12.21-.08.48.12.62l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.62l1.92 3.32c.12.22.39.3.61.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.5.41h3.84c.25 0 .46-.17.49-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.49 0 .61-.22l1.92-3.32c.12-.22.07-.47-.12-.62l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z</StreamGeometry>
-    <StreamGeometry x:Key="MinimizeIcon">M20,13H4V11H20V13Z</StreamGeometry>
+    <StreamGeometry x:Key="MinimizeIcon">M6,17 H18 V18 H6 Z</StreamGeometry>
     <StreamGeometry x:Key="MaximizeIcon">M4,4 H20 V20 H4 Z M6,6 V18 H18 V6 Z</StreamGeometry>
     <StreamGeometry x:Key="CloseIcon">M19,6.4 L17.6,5 L12,10.6 L6.4,5 L5,6.4 L10.6,12 L5,17.6 L6.4,19 L12,13.4 L17.6,19 L19,17.6 L13.4,12 Z</StreamGeometry>
     <StreamGeometry x:Key="SkipPreviousIcon">M 16.8913 20.8219 L 16.9059 0.00212252 L 4.13646 10.4 Z M 2.94406 0.00757514 H 0.002487 V 20.7673 h 2.94157 z</StreamGeometry>

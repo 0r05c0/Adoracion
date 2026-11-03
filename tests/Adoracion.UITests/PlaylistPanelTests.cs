@@ -47,6 +47,40 @@ public class PlaylistPanelTests
         window.Close();
     }
 
+    /// <summary>
+    /// A shown list keeps one row per file when play and add rebuild it.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Shown_list_does_not_duplicate_rows_when_play_or_add_rebuilds_it()
+    {
+        var session = new PlaylistSession();
+        var viewModel = new PlaylistViewModel(session, new IdlePlayback(), new IdleDialog());
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+
+        await viewModel.PlayFromLibraryAsync(File("Holy"));
+        await viewModel.PlayFromLibraryAsync(File("Worthy"));
+        viewModel.Add(File("Amen"));
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        Assert.Equal(3, list.ItemCount);
+        Assert.Equal(new[] { "Holy", "Worthy", "Amen" }, Titles(viewModel));
+        Assert.Equal(new[] { 1, 2, 3 }, viewModel.Items.Select(item => item.Index).ToArray());
+        window.Close();
+    }
+
+    private static MediaFile File(string name) => new()
+    {
+        Name = name,
+        FilePath = name.ToLowerInvariant() + ".mp3",
+        Type = MediaType.Audio
+    };
+
+    private static string[] Titles(PlaylistViewModel viewModel) =>
+        viewModel.Items.Select(item => item.Title).ToArray();
+
     private sealed class IdlePlayback : IPlaybackService
     {
         public bool IsPlaying => false;

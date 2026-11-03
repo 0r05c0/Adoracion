@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Collections.Specialized;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Media;
@@ -138,6 +139,27 @@ public class PlaylistViewModelTests
         dialogs.Calls = 0;
         await viewModel.ClearCommand.ExecuteAsync(null);
         Assert.Equal(0, dialogs.Calls);
+    }
+
+    /// <summary>
+    /// Clearing the list selection during a reload must not append the rows a second time.
+    /// </summary>
+    [Fact]
+    public void Reload_does_not_duplicate_rows_when_selection_clears()
+    {
+        var viewModel = Create(new FakePlaybackService(), out var session);
+        viewModel.Items.CollectionChanged += (_, change) =>
+        {
+            if (change.Action == NotifyCollectionChangedAction.Reset)
+                viewModel.SelectedItem = null;
+        };
+
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+
+        Assert.Equal(2, session.Items.Count);
+        Assert.Equal(new[] { "Holy", "Worthy" }, viewModel.Items.Select(item => item.Title).ToArray());
+        Assert.Equal(new[] { 1, 2 }, viewModel.Items.Select(item => item.Index).ToArray());
     }
 
     /// <summary>

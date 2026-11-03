@@ -43,7 +43,7 @@ public class PlaylistLibraryIntegrationTests
         var file = library.ViewModel.Visible[0];
         library.ViewModel.AddToPlaylistCommand.Execute(file);
         library.ViewModel.AddToPlaylistCommand.Execute(file);
-        Assert.Equal(1, session.Items.Count);
+        Assert.Single(session.Items);
 
         await library.ViewModel.PlayCommand.ExecuteAsync(library.ViewModel.Visible[1]);
         Assert.Equal(2, session.Items.Count);

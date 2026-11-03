@@ -151,7 +151,7 @@ public class PlaylistViewModelTests
         viewModel.Add(file);
         viewModel.Add(file);
 
-        Assert.Equal(1, session.Items.Count);
+        Assert.Single(session.Items);
     }
 
     private static PlaylistViewModel Create(FakePlaybackService playback, out PlaylistSession session, ScriptedDialogs? dialogs = null)

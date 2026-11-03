@@ -24,6 +24,7 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 - The default hymns library is `Adoracion` under the user's Music folder. It is a fixed, non-deletable row on the Settings folders tab. A writable legacy `Hymns` folder next to the executable is kept when it already contains files.
 - Ship Windows and Linux, including a Flatpak. macOS is a later plan. Do not start it while stories 1–36 are open.
 - .NET 10, Avalonia 12, CommunityToolkit.Mvvm, xUnit.
+- A test that checks a collection has one item uses `Assert.Single`, not `Assert.Equal(1, collection.Count)`. `Assert.Equal(1, …)` stays for indexes and counters. xUnit rule xUnit2013.
 - Official Avalonia and Flatpak notes live in the stories file.
 
 ## Themes

@@ -81,21 +81,20 @@ namespace Adoracion.App
             {
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                try
+                ApplySavedTheme(provider);
+
+                var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
+                var splash = new SplashWindow { DataContext = splashModel };
+                splash.Show();
+                // Background runs after Render, so the splash can paint before the next step.
+                Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background);
+
+                void BuildOperatorShell()
                 {
-                    ApplySavedTheme(provider);
-
-                    var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
-                    var splash = new SplashWindow { DataContext = splashModel };
-                    splash.Show();
-
-                    // Resolve the main window and inject dependencies
-                    var mainWindow = new Views.MainWindow
+                    var mainWindow = new MainWindow
                     {
                         DataContext = provider.GetRequiredService<PlayerViewModel>()
                     };
-                    if (mainWindow.Library is not null)
-                        mainWindow.Library.DataContext = provider.GetRequiredService<LibraryViewModel>();
                     PlaylistViewModel? playlist = null;
                     if (mainWindow.Playlist is not null)
                     {
@@ -104,13 +103,68 @@ namespace Adoracion.App
                         mainWindow.WirePlaylist(playlist);
                         if (playlist.Files is not null)
                             mainWindow.AttachPlaylistFiles(playlist.Files);
-                        if (mainWindow.Library?.DataContext is LibraryViewModel library)
+                    }
+
+                    var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
+                    mainWindow.Initialize(filePicker);
+                    mainWindow.UseSettings(() =>
+                    {
+                        var translations = provider.GetRequiredService<Translations>();
+                        var settings = provider.GetRequiredService<ISettingsStore>();
+                        var hymns = new HymnLibraryLocation().Resolve(
+                            MusicRoot(),
+                            HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
+                            _ => true);
+                        return new SettingsViewModel(
+                            translations,
+                            new GeneralSettingsViewModel(
+                                settings,
+                                translations,
+                                provider.GetRequiredService<IEngineAvailability>().IsLibVlcAvailable,
+                                EngineHost()),
+                            new FoldersSettingsViewModel(
+                                settings,
+                                provider.GetRequiredService<IDialogService>(),
+                                hymns,
+                                translations),
+                            new TextWallpaperViewModel(settings, translations),
+                            new ScreenSettingsViewModel(
+                                settings,
+                                new AvaloniaDisplayLayout(mainWindow.Screens),
+                                translations),
+                            new AppearanceSettingsViewModel(
+                                settings,
+                                provider.GetRequiredService<IThemeApplier>(),
+                                provider.GetRequiredService<IFileReveal>(),
+                                Path.Combine(AppDataLocation.GetDirectory(), "Themes"),
+                                () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
+                                    .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
+                                translations));
+                    });
+
+                    splashModel.SetStatus("Splash_Hymns");
+                    Dispatcher.UIThread.Post(() => LoadHymns(mainWindow, playlist), DispatcherPriority.Background);
+                }
+
+                void LoadHymns(MainWindow mainWindow, PlaylistViewModel? playlist)
+                {
+                    if (mainWindow.Library is not null)
+                    {
+                        var library = provider.GetRequiredService<LibraryViewModel>();
+                        mainWindow.Library.DataContext = library;
+                        if (playlist is not null)
                         {
                             library.Enqueue = playlist.Add;
                             library.PlayInPlaylist = playlist.PlayFromLibraryAsync;
                         }
                     }
 
+                    splashModel.SetStatus("Splash_Visualizer");
+                    Dispatcher.UIThread.Post(() => OpenAudience(mainWindow, playlist), DispatcherPriority.Background);
+                }
+
+                void OpenAudience(MainWindow mainWindow, PlaylistViewModel? playlist)
+                {
                     var playback = provider.GetRequiredService<IPlaybackService>();
                     if (mainWindow.DataContext is PlayerViewModel transport && playlist is not null)
                     {
@@ -118,7 +172,6 @@ namespace Adoracion.App
                         playback.PlaybackStateChanged += (_, _) =>
                             Dispatcher.UIThread.Post(playlist.Refresh);
                     }
-                    var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
 
                     var audience = new AudienceViewModel(playback, provider.GetRequiredService<IUiScheduler>());
                     var mediaWindow = new MediaWindow
@@ -156,19 +209,8 @@ namespace Adoracion.App
                             });
                     }
 
-                    mainWindow.Initialize(filePicker);
-
-                    // Wire up closing logic
-                    mainWindow.Closed += (s, e) => mediaWindow.Shutdown();
-
-                    splashModel.SetStatus("Splash_Visualizer");
-                    splash.Close();
-
-                    // Open MediaWindow alongside the main window
-                    mediaWindow.Show();
-
-                    // Ensure MediaWindow closes when the application exits
-                    desktop.Exit += (s, e) => mediaWindow.Shutdown();
+                    mainWindow.Closed += (_, _) => mediaWindow.Shutdown();
+                    desktop.Exit += (_, _) => mediaWindow.Shutdown();
 
                     WindowArrangement? arrangement = null;
                     mainWindow.Opened += (_, _) =>
@@ -184,45 +226,11 @@ namespace Adoracion.App
                     };
                     mediaWindow.Opened += (_, _) => arrangement?.Apply();
 
-                    mainWindow.UseSettings(() =>
-                    {
-                        var translations = provider.GetRequiredService<Translations>();
-                        var settings = provider.GetRequiredService<ISettingsStore>();
-                        var hymns = new HymnLibraryLocation().Resolve(
-                            MusicRoot(),
-                            HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
-                            _ => true);
-                        return new SettingsViewModel(
-                            translations,
-                            new GeneralSettingsViewModel(
-                                settings,
-                                translations,
-                                provider.GetRequiredService<IEngineAvailability>().IsLibVlcAvailable,
-                                EngineHost()),
-                            new FoldersSettingsViewModel(
-                                settings,
-                                provider.GetRequiredService<IDialogService>(),
-                                hymns,
-                                translations),
-                            new TextWallpaperViewModel(settings, translations),
-                            new ScreenSettingsViewModel(
-                                settings,
-                                new AvaloniaDisplayLayout(mainWindow.Screens),
-                                translations),
-                            new AppearanceSettingsViewModel(
-                                settings,
-                                provider.GetRequiredService<IThemeApplier>(),
-                                provider.GetRequiredService<IFileReveal>(),
-                                Path.Combine(AppDataLocation.GetDirectory(), "Themes"),
-                                () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
-                                    .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
-                                translations));
-                    });
                     desktop.MainWindow = mainWindow;
-                    desktop.Exit += (s, e) => provider.Dispose();
-                }
-                finally
-                {
+                    mainWindow.Show();
+                    mediaWindow.Show();
+                    splash.Close();
+                    desktop.Exit += (_, _) => provider.Dispose();
                     desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
                 }
             }

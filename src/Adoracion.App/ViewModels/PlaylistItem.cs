@@ -69,9 +69,27 @@ public sealed class PlaylistItem : INotifyPropertyChanged
     public bool IsCurrent => Entry.File.IsNowPlaying;
 
     /// <summary>
-    /// Occurs when the duration text changes.
+    /// Occurs when the duration text or the favorite mark changes.
     /// </summary>
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// Gets whether this file is a favorite.
+    /// </summary>
+    public bool IsFavorite { get; private set; }
+
+    /// <summary>
+    /// Shows or clears the star for this row.
+    /// </summary>
+    /// <param name="favorite">True when the path is in the favorite store.</param>
+    public void SetFavorite(bool favorite)
+    {
+        if (IsFavorite == favorite)
+            return;
+
+        IsFavorite = favorite;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsFavorite)));
+    }
 
     /// <summary>
     /// Gets the formatted length from the duration probe.

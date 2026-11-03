@@ -160,7 +160,8 @@ public class PlaylistPanelTests
 
         var list = view.FindControl<ListBox>("PlaylistItems");
         Assert.NotNull(list);
-        var button = list.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>().Single();
+        var button = list.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>()
+            .Single(candidate => candidate.Command == viewModel.RemoveRowCommand);
         var start = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         Drag(button, window, start, RowCenter(list, 2, window));
 

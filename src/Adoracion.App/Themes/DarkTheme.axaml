@@ -38,6 +38,7 @@
         <Color x:Key="Palette_TextSoft">#64748b</Color>
         <Color x:Key="Palette_TextFaint">#64748b</Color>
         <Color x:Key="Palette_Danger">#ef4444</Color>
+        <Color x:Key="Palette_Favorite">#f5c518</Color>
         <Color x:Key="Palette_MissingBackground">#44FF0000</Color>
         <Color x:Key="Palette_MissingForeground">#FFFF9999</Color>
 
@@ -56,6 +57,7 @@
         <SolidColorBrush x:Key="TextMuted" Color="{DynamicResource Palette_TextFaint}"/>
         <SolidColorBrush x:Key="BorderColor" Color="{DynamicResource Palette_Border}"/>
         <SolidColorBrush x:Key="Danger" Color="{DynamicResource Palette_Danger}"/>
+        <SolidColorBrush x:Key="Favorite" Color="{DynamicResource Palette_Favorite}"/>
         <SolidColorBrush x:Key="MissingBackground" Color="{DynamicResource Palette_MissingBackground}"/>
         <SolidColorBrush x:Key="MissingForeground" Color="{DynamicResource Palette_MissingForeground}"/>
         <LinearGradientBrush x:Key="DisplayInfoBackground" StartPoint="50%,0%" EndPoint="50%,100%">

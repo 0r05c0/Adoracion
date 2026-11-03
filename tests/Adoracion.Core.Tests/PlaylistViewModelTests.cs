@@ -243,6 +243,68 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// The star adds a favorite, and a second click removes it. Playback does not start.
+    /// </summary>
+    [Fact]
+    public void Star_toggle_adds_a_favorite_and_a_second_click_removes_it()
+    {
+        var playback = new FakePlaybackService();
+        var store = new FakeFavoriteStore();
+        var viewModel = WithFavorites(playback, store, out var session);
+        viewModel.Add(File("Holy"));
+
+        viewModel.ToggleFavoriteCommand.Execute(viewModel.Items[0]);
+        Assert.True(viewModel.Items[0].IsFavorite);
+        Assert.True(store.Contains(viewModel.Items[0].Path!));
+        Assert.Empty(playback.Calls);
+        Assert.Null(session.NowPlaying);
+        Assert.Single(viewModel.Items);
+
+        viewModel.ToggleFavoriteCommand.Execute(viewModel.Items[0]);
+        Assert.False(viewModel.Items[0].IsFavorite);
+        Assert.Empty(store.GetAll());
+        Assert.Empty(playback.Calls);
+    }
+
+    /// <summary>
+    /// Two rows of one path share one favorite.
+    /// </summary>
+    [Fact]
+    public void Two_rows_of_the_same_path_share_one_star()
+    {
+        var session = new PlaylistSession();
+        session.Insert(File("Holy"));
+        session.Insert(File("Holy"));
+        var store = new FakeFavoriteStore();
+        var viewModel = new PlaylistViewModel(session, new FakePlaybackService(), new ScriptedDialogs(DialogOutcome.Accept), favorites: store);
+
+        viewModel.ToggleFavoriteCommand.Execute(viewModel.Items[0]);
+
+        Assert.True(viewModel.Items[0].IsFavorite);
+        Assert.True(viewModel.Items[1].IsFavorite);
+        Assert.Single(store.GetAll());
+        Assert.Equal(2, session.Items.Count);
+    }
+
+    /// <summary>
+    /// Removing a playlist row leaves the favorite in the store.
+    /// </summary>
+    [Fact]
+    public void Removing_a_playlist_row_leaves_the_favorite()
+    {
+        var store = new FakeFavoriteStore();
+        var viewModel = WithFavorites(new FakePlaybackService(), store, out _);
+        var file = File("Holy");
+        viewModel.Add(file);
+        viewModel.ToggleFavoriteCommand.Execute(viewModel.Items[0]);
+
+        viewModel.RemoveRowCommand.Execute(viewModel.Items[0]);
+
+        Assert.Empty(viewModel.Items);
+        Assert.True(store.Contains(file.FilePath!));
+    }
+
+    /// <summary>
     /// Append once ignores a duplicate from the library enqueue path.
     /// </summary>
     [Fact]
@@ -260,6 +322,12 @@ public class PlaylistViewModelTests
     {
         session = new PlaylistSession();
         return new PlaylistViewModel(session, playback, dialogs ?? new ScriptedDialogs(DialogOutcome.Accept));
+    }
+
+    private static PlaylistViewModel WithFavorites(FakePlaybackService playback, FakeFavoriteStore store, out PlaylistSession session)
+    {
+        session = new PlaylistSession();
+        return new PlaylistViewModel(session, playback, new ScriptedDialogs(DialogOutcome.Accept), favorites: store);
     }
 
     private static PlaylistViewModel WithDurations(FixedDuration probe) =>

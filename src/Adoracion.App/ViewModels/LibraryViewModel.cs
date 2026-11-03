@@ -108,7 +108,7 @@ public partial class LibraryViewModel : ObservableObject
         {
             DisplayTitle = translations?.GetString("Tab_Hymns", "Hymns") ?? "Hymns"
         });
-        _favoritesTab = new LibraryTab(FavoritesTitle, folder: null, hymns.Where(file => file.IsFavorite), canClose: false)
+        _favoritesTab = new LibraryTab(FavoritesTitle, folder: null, Array.Empty<MediaFile>(), canClose: false)
         {
             DisplayTitle = translations?.GetString("Tab_Favorites", "Favorites") ?? "Favorites"
         };
@@ -117,6 +117,7 @@ public partial class LibraryViewModel : ObservableObject
         {
             DisplayTitle = translations?.GetString("Tab_USB", "USB") ?? "USB"
         });
+        RebuildFavorites();
         SelectedTab = Tabs[0];
         SearchPlaceholder = translations?.GetString("Placeholder_SearchLibrary", "Search library...") ?? "Search library...";
         EmptyLibraryText = translations?.GetString("Label_LibraryEmpty", "No media files found in this folder.") ?? "No media files found in this folder.";
@@ -155,6 +156,11 @@ public partial class LibraryViewModel : ObservableObject
     /// Appends or jumps to a library row and starts playback. The operator window sets this.
     /// </summary>
     public Func<MediaFile, Task>? PlayInPlaylist { get; set; }
+
+    /// <summary>
+    /// Runs after a favorite is removed so playlist stars can clear.
+    /// </summary>
+    public Action? FavoritesChanged { get; set; }
 
     /// <summary>
     /// Clears the search box.
@@ -302,16 +308,32 @@ public partial class LibraryViewModel : ObservableObject
             return;
 
         if (_favorites.Contains(file.FilePath))
-        {
             _favorites.Remove(file.FilePath);
-            file.IsFavorite = false;
-        }
         else
-        {
             _favorites.Add(file.FilePath);
-            file.IsFavorite = true;
-        }
 
+        PublishFavorites();
+    }
+
+    /// <summary>
+    /// Removes a favorite. The file and any playlist row stay.
+    /// </summary>
+    /// <param name="file">The Favoritos row.</param>
+    [RelayCommand]
+    private void RemoveFavorite(MediaFile? file)
+    {
+        if (string.IsNullOrWhiteSpace(file?.FilePath) || !_favorites.Contains(file.FilePath))
+            return;
+
+        _favorites.Remove(file.FilePath);
+        PublishFavorites();
+    }
+
+    /// <summary>
+    /// Rebuilds the Favoritos tab from the store. A playlist star calls this.
+    /// </summary>
+    public void RefreshFavorites()
+    {
         RebuildFavorites();
         RefreshVisible();
     }
@@ -337,10 +359,16 @@ public partial class LibraryViewModel : ObservableObject
         return copy;
     }
 
+    private void PublishFavorites()
+    {
+        RebuildFavorites();
+        RefreshVisible();
+        FavoritesChanged?.Invoke();
+    }
+
     private void RebuildFavorites()
     {
-        _favoritesTab.Files.Clear();
-        var seen = new HashSet<string>(_paths);
+        var known = new Dictionary<string, MediaFile>(_paths);
         foreach (var tab in Tabs)
         {
             if (ReferenceEquals(tab, _favoritesTab))
@@ -349,11 +377,31 @@ public partial class LibraryViewModel : ObservableObject
             foreach (var file in tab.Files)
             {
                 file.IsFavorite = file.FilePath is not null && _favorites.Contains(file.FilePath);
-                if (!file.IsFavorite || file.FilePath is null || !seen.Add(file.FilePath))
+                if (file.FilePath is null || !file.IsFavorite || known.ContainsKey(file.FilePath))
                     continue;
 
-                _favoritesTab.Files.Add(file);
+                known[file.FilePath] = file;
             }
+        }
+
+        _favoritesTab.Files.Clear();
+        foreach (var path in _favorites.GetAll())
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                continue;
+
+            if (!known.TryGetValue(path, out var file))
+            {
+                file = new MediaFile
+                {
+                    FilePath = path,
+                    Name = Path.GetFileName(path),
+                    Type = MediaClassifier.DetermineMediaType(path),
+                    IsFavorite = true
+                };
+            }
+
+            _favoritesTab.Files.Add(file);
         }
     }
 

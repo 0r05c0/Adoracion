@@ -19,27 +19,48 @@ using Adoracion.Core.Tests.Fakes;
 namespace Adoracion.Core.Tests;
 
 /// <summary>
-/// Playlist play, reorder, remove, clear, and the current-item flag.
+/// Playlist selection, library play, reorder, remove, clear, and transport next.
 /// </summary>
 public class PlaylistViewModelTests
 {
     /// <summary>
-    /// Double-click plays the row and marks it current.
+    /// Selecting a row does not start playback.
     /// </summary>
     [Fact]
-    public async Task Double_click_plays_the_row_and_marks_it_current()
+    public void Selecting_a_row_does_not_play()
+    {
+        var playback = new FakePlaybackService();
+        var viewModel = Create(playback, out _);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+
+        viewModel.SelectRowCommand.Execute(viewModel.Items[1]);
+
+        Assert.Empty(playback.Calls);
+        Assert.True(viewModel.Items[1].IsSelected);
+        Assert.False(viewModel.Items[1].IsCurrent);
+    }
+
+    /// <summary>
+    /// Library play appends and interrupts, or jumps to an existing row.
+    /// </summary>
+    [Fact]
+    public async Task Library_play_starts_the_row()
     {
         var playback = new FakePlaybackService();
         var viewModel = Create(playback, out var session);
         viewModel.Add(File("Holy"));
-        viewModel.Add(File("Worthy"));
 
-        await viewModel.PlayCommand.ExecuteAsync(viewModel.Items[1]);
+        await viewModel.PlayFromLibraryAsync(File("Worthy"));
 
+        Assert.Equal(2, session.Items.Count);
         Assert.Contains("play:worthy.mp3", playback.Calls);
-        Assert.False(viewModel.Items[0].IsCurrent);
         Assert.True(viewModel.Items[1].IsCurrent);
-        Assert.Equal(1, session.NowPlayingIndex);
+
+        await viewModel.PlayFromLibraryAsync(File("Holy"));
+        Assert.Equal(2, session.Items.Count);
+        Assert.Contains("play:holy.mp3", playback.Calls);
+        Assert.True(viewModel.Items[0].IsCurrent);
     }
 
     /// <summary>
@@ -51,13 +72,30 @@ public class PlaylistViewModelTests
         var playback = new FakePlaybackService();
         var audience = new AudienceViewModel(playback);
         var viewModel = Create(playback, out _);
-        viewModel.Add(new MediaFile { Name = "Sermon", FilePath = "sermon.mp4", Type = MediaType.Video });
 
-        await viewModel.PlayCommand.ExecuteAsync(viewModel.Items[0]);
+        await viewModel.PlayFromLibraryAsync(new MediaFile { Name = "Sermon", FilePath = "sermon.mp4", Type = MediaType.Video });
+
         Assert.True(audience.IsVideoVisible);
 
         playback.Stop();
         Assert.False(audience.IsVideoVisible);
+    }
+
+    /// <summary>
+    /// Next while stopped does not call play.
+    /// </summary>
+    [Fact]
+    public async Task Next_while_stopped_does_not_play()
+    {
+        var playback = new FakePlaybackService();
+        var viewModel = Create(playback, out _);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        viewModel.SelectRowCommand.Execute(viewModel.Items[0]);
+
+        await viewModel.PlayNextCommand.ExecuteAsync(null);
+
+        Assert.DoesNotContain(playback.Calls, call => call.StartsWith("play:", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -100,6 +138,20 @@ public class PlaylistViewModelTests
         dialogs.Calls = 0;
         await viewModel.ClearCommand.ExecuteAsync(null);
         Assert.Equal(0, dialogs.Calls);
+    }
+
+    /// <summary>
+    /// Append once ignores a duplicate from the library enqueue path.
+    /// </summary>
+    [Fact]
+    public void Add_ignores_a_duplicate()
+    {
+        var viewModel = Create(new FakePlaybackService(), out var session);
+        var file = File("Holy");
+        viewModel.Add(file);
+        viewModel.Add(file);
+
+        Assert.Equal(1, session.Items.Count);
     }
 
     private static PlaylistViewModel Create(FakePlaybackService playback, out PlaylistSession session, ScriptedDialogs? dialogs = null)

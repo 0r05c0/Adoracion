@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core;
+using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
 using Adoracion.Core.Tests.Fakes;
 
@@ -141,7 +142,7 @@ public class PlayerViewModelTests
     }
 
     private static PlayerViewModel Create(FakePlaybackService playback, ManualPlaybackClock clock) =>
-        new(playback, new UnusedFilePicker(), new ImmediateScheduler(), clock);
+        new(playback, new UnusedFilePicker(), new ImmediateScheduler(), clock, new PlaylistSession());
 
     private static string FindRepositoryRoot()
     {

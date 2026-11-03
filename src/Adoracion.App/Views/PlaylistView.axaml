@@ -18,7 +18,7 @@
                 <PathIcon Data="{DynamicResource MusicNoteIcon}" Width="48" Height="48" Foreground="{DynamicResource TextMuted}"/>
                 <TextBlock Classes="muted" Text="{Binding EmptyText}" HorizontalAlignment="Center"/>
             </StackPanel>
-            <ListBox x:Name="PlaylistItems" Classes="playlist" ItemsSource="{Binding Items}" IsVisible="{Binding !IsEmpty}">
+            <ListBox x:Name="PlaylistItems" Classes="playlist" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" IsVisible="{Binding !IsEmpty}">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:PlaylistItem">
                         <Border Classes="playlist-row" Classes.missing="{Binding IsMissing}">

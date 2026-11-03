@@ -94,7 +94,7 @@ public partial class PlaylistViewModel : ObservableObject
         get => _session.ShuffleEnabled;
         set
         {
-            _session.ShuffleEnabled = value;
+            _session.SetShuffleEnabled(value, value ? count => Random.Shared.Next(count) : null);
             OnPropertyChanged();
         }
     }
@@ -158,29 +158,61 @@ public partial class PlaylistViewModel : ObservableObject
     public ObservableCollection<PlaylistItem> Items { get; } = new();
 
     /// <summary>
-    /// Adds <paramref name="file"/> at the end.
+    /// Gets or sets the selected row for the list box.
+    /// </summary>
+    public PlaylistItem? SelectedItem
+    {
+        get => _selectedItem;
+        set
+        {
+            if (!SetProperty(ref _selectedItem, value))
+                return;
+
+            if (value is null)
+                _session.SelectRow(-1);
+            else
+                _session.SelectRow(value.Index - 1);
+
+            Reload();
+        }
+    }
+
+    private PlaylistItem? _selectedItem;
+
+    /// <summary>
+    /// Appends <paramref name="file"/> once at the end of the list.
     /// </summary>
     /// <param name="file">The media file.</param>
     public void Add(MediaFile file)
     {
-        _session.Insert(file);
+        if (!_session.AppendOnce(file, count => Random.Shared.Next(count)))
+            return;
+
         Reload();
     }
 
     /// <summary>
-    /// Plays the row. A double-click in the view calls this command.
+    /// Appends or jumps to a library row and starts it immediately.
     /// </summary>
-    /// <param name="item">The row to play.</param>
+    /// <param name="file">The library row.</param>
+    public async Task PlayFromLibraryAsync(MediaFile file)
+    {
+        _session.PlayFromLibrary(file);
+        Reload();
+        await PlayCurrentAsync();
+    }
+
+    /// <summary>
+    /// Selects a row without starting playback.
+    /// </summary>
+    /// <param name="item">The row to select.</param>
     [RelayCommand]
-    private async Task Play(PlaylistItem? item)
+    private void SelectRow(PlaylistItem? item)
     {
         if (item is null)
             return;
 
-        _session.Select(item.Index - 1);
-        Reload();
-        if (!string.IsNullOrWhiteSpace(item.Path))
-            await _playback.PlayAsync(item.Path);
+        SelectedItem = item;
     }
 
     /// <summary>
@@ -200,7 +232,11 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="index">The zero-based position.</param>
     public void Remove(int index)
     {
+        var wasPlaying = _session.NowPlayingIndex == index;
         _session.RemoveAt(index);
+        if (wasPlaying)
+            _playback.Stop();
+
         Reload();
     }
 
@@ -222,27 +258,64 @@ public partial class PlaylistViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Plays the previous row. Shuffle picks a different row when it is on.
+    /// Moves to the previous row. Playback follows only when the transport is playing.
     /// </summary>
     [RelayCommand]
     private Task PlayPrevious()
     {
-        _session.Previous();
-        return PlayCurrent();
+        _session.Previous(_playback.IsPlaying);
+        Reload();
+        return _playback.IsPlaying ? PlayCurrentAsync() : Task.CompletedTask;
     }
 
     /// <summary>
-    /// Plays the next row. Shuffle picks a different row when it is on.
+    /// Moves to the next row. Playback follows only when the transport is playing.
     /// </summary>
     [RelayCommand]
     private Task PlayNext()
     {
-        if (_session.ShuffleEnabled && _session.Items.Count > 1)
-            _session.Shuffle(count => Random.Shared.Next(count));
-        else
-            _session.Next();
+        _session.Next(_playback.IsPlaying);
+        Reload();
+        if (!_playback.IsPlaying)
+            return Task.CompletedTask;
 
-        return PlayCurrent();
+        if (_session.NowPlayingIndex < 0)
+        {
+            _playback.Stop();
+            return Task.CompletedTask;
+        }
+
+        return PlayCurrentAsync();
+    }
+
+    /// <summary>
+    /// Advances at end of track and plays the next row when one exists.
+    /// </summary>
+    public async Task HandleEndOfTrackAsync()
+    {
+        _session.EndOfTrack();
+        Reload();
+        if (_session.NowPlayingIndex < 0)
+        {
+            _playback.Stop();
+            return;
+        }
+
+        await PlayCurrentAsync();
+    }
+
+    /// <summary>
+    /// Starts the row the transport chose while stopped.
+    /// </summary>
+    public async Task StartTransportPlayAsync()
+    {
+        var index = _session.ResolveTransportPlayIndex();
+        if (index < 0)
+            return;
+
+        _session.BeginPlayback(index);
+        Reload();
+        await PlayCurrentAsync();
     }
 
     /// <summary>
@@ -277,9 +350,8 @@ public partial class PlaylistViewModel : ObservableObject
     /// </summary>
     public void Refresh() => Reload();
 
-    private async Task PlayCurrent()
+    private async Task PlayCurrentAsync()
     {
-        Reload();
         var path = _session.NowPlaying?.File.FilePath;
         if (!string.IsNullOrWhiteSpace(path))
             await _playback.PlayAsync(path);
@@ -289,9 +361,13 @@ public partial class PlaylistViewModel : ObservableObject
 
     private void Reload()
     {
+        var selectedIndex = _session.SelectedIndex;
         Items.Clear();
         foreach (var entry in _session.Items)
-            Items.Add(new PlaylistItem(entry));
+            Items.Add(new PlaylistItem(entry, entry.Index - 1 == selectedIndex));
+
+        _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
+        OnPropertyChanged(nameof(SelectedItem));
         OnPropertyChanged(nameof(IsEmpty));
     }
 }

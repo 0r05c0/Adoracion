@@ -22,6 +22,7 @@ using Avalonia.VisualTree;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
 
 namespace Adoracion.UITests;
@@ -37,7 +38,7 @@ public class OperatorShellTests
     [AvaloniaFact]
     public void Regions_exist_and_play_is_bound()
     {
-        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
         var window = new MainWindow { DataContext = viewModel };
         window.Show();
 
@@ -58,7 +59,7 @@ public class OperatorShellTests
     [AvaloniaFact]
     public void A_large_frame_stays_in_the_small_preview()
     {
-        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
         var window = new MainWindow { DataContext = viewModel, Width = 900, Height = 600 };
         window.Show();
 
@@ -77,7 +78,7 @@ public class OperatorShellTests
     [AvaloniaFact]
     public void Preview_sits_to_the_right_of_the_playback_controls()
     {
-        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
         var window = new MainWindow { DataContext = viewModel, Width = 900, Height = 600 };
         window.Show();
 
@@ -99,7 +100,7 @@ public class OperatorShellTests
     [AvaloniaFact]
     public void Idle_seek_thumb_rests_at_the_start()
     {
-        var player = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock());
+        var player = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
         var window = new MainWindow { DataContext = player, Width = 900, Height = 600 };
         window.Show();
 

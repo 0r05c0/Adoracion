@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
 using Adoracion.App.Services;
 
@@ -30,6 +31,7 @@ namespace Adoracion.App.ViewModels
         private readonly IFilePickerService _filePickerService;
         private readonly IUiScheduler _scheduler;
         private readonly IPlaybackClock _clock;
+        private readonly PlaylistSession _playlist;
         private readonly EventHandler _playbackStateChangedHandler;
         private bool _isUpdatingFromClock;
         private bool _endOfTrackRaised;
@@ -42,16 +44,19 @@ namespace Adoracion.App.ViewModels
         /// <param name="filePickerService">The file picker used by the open command.</param>
         /// <param name="scheduler">Posts clock and playback updates onto the operator thread.</param>
         /// <param name="clock">Ticks while media is playing.</param>
+        /// <param name="playlist">The in-memory playlist for transport play and stop.</param>
         public PlayerViewModel(
             IPlaybackService playbackService,
             IFilePickerService filePickerService,
             IUiScheduler scheduler,
-            IPlaybackClock clock)
+            IPlaybackClock clock,
+            PlaylistSession playlist)
         {
             _playbackService = playbackService ?? throw new ArgumentNullException(nameof(playbackService));
             _filePickerService = filePickerService ?? throw new ArgumentNullException(nameof(filePickerService));
             _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
 
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
@@ -205,10 +210,26 @@ namespace Adoracion.App.ViewModels
         /// Plays or pauses the current item.
         /// </summary>
         [RelayCommand]
-        private void TogglePlayPause()
+        private async Task TogglePlayPauseAsync()
         {
             if (!IsPlaying)
+            {
                 _endOfTrackRaised = false;
+                if (_playlist.NowPlayingIndex < 0 && _playlist.Items.Count > 0)
+                {
+                    var index = _playlist.ResolveTransportPlayIndex();
+                    if (index >= 0)
+                    {
+                        _playlist.BeginPlayback(index);
+                        var path = _playlist.NowPlaying?.File.FilePath;
+                        if (!string.IsNullOrWhiteSpace(path))
+                            await _playbackService.PlayAsync(path, CancellationToken.None);
+                    }
+
+                    OnPropertyChanged(nameof(IsPlaying));
+                    return;
+                }
+            }
 
             _playbackService.TogglePlayPause();
             OnPropertyChanged(nameof(IsPlaying));
@@ -221,6 +242,7 @@ namespace Adoracion.App.ViewModels
         private void Stop()
         {
             _playbackService.Stop();
+            _playlist.StopPlayback();
             OnPropertyChanged(nameof(IsPlaying));
         }
 

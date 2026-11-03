@@ -102,7 +102,7 @@ public partial class PlaylistFileViewModel : ObservableObject
             return Task.CompletedTask;
 
         var items = _store.Load(name);
-        _session.Clear();
+        _session.ClearAll();
         foreach (var item in items)
             _session.Insert(item);
 

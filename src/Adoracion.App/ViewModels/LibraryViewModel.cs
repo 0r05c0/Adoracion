@@ -152,6 +152,11 @@ public partial class LibraryViewModel : ObservableObject
     public Action<MediaFile>? Enqueue { get; set; }
 
     /// <summary>
+    /// Appends or jumps to a library row and starts playback. The operator window sets this.
+    /// </summary>
+    public Func<MediaFile, Task>? PlayInPlaylist { get; set; }
+
+    /// <summary>
     /// Clears the search box.
     /// </summary>
     [RelayCommand]
@@ -243,6 +248,12 @@ public partial class LibraryViewModel : ObservableObject
         {
             file.IsMissing = true;
             await _dialogs.ShowErrorAsync("The file is missing.", "Missing file");
+            return;
+        }
+
+        if (PlayInPlaylist is not null)
+        {
+            await PlayInPlaylist(file);
             return;
         }
 

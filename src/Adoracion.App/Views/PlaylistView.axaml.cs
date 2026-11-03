@@ -29,6 +29,8 @@ public partial class PlaylistView : UserControl
     private const double DragThreshold = 4;
     private ListBox? _rows;
     private int _dragFrom = -1;
+    private int _dropIndex = -1;
+    private double _gap;
     private Point _dragStart;
     private bool _dragMoved;
 
@@ -64,6 +66,7 @@ public partial class PlaylistView : UserControl
         list.AddHandler(PointerPressedEvent, OnRowPressed, routes, handledEventsToo: true);
         list.AddHandler(PointerMovedEvent, OnRowMoved, routes, handledEventsToo: true);
         list.AddHandler(PointerReleasedEvent, OnRowReleased, routes, handledEventsToo: true);
+        list.AddHandler(PointerCaptureLostEvent, OnCaptureLost, routes, handledEventsToo: true);
     }
 
     private void OnRowPressed(object? sender, PointerPressedEventArgs e)
@@ -98,6 +101,8 @@ public partial class PlaylistView : UserControl
             return;
 
         _dragMoved = true;
+        RememberGap();
+        ShowDrop(IndexAt(point));
         e.Handled = true;
     }
 
@@ -105,20 +110,143 @@ public partial class PlaylistView : UserControl
     {
         var from = _dragFrom;
         var moved = _dragMoved;
+        var rows = _rows;
         _dragFrom = -1;
         _dragMoved = false;
-        if (_rows is not null && ReferenceEquals(e.Pointer.Captured, _rows))
+        var to = moved && rows is not null ? IndexAt(e.GetPosition(rows)) : -1;
+        ClearDrop();
+        if (rows is not null && ReferenceEquals(e.Pointer.Captured, rows))
             e.Pointer.Capture(null);
 
-        if (!moved || from < 0 || _rows is null || e.InitialPressMouseButton != MouseButton.Left)
+        if (!moved || from < 0 || e.InitialPressMouseButton != MouseButton.Left)
             return;
 
-        var to = IndexAt(e.GetPosition(_rows));
         if (to < 0 || to == from || DataContext is not PlaylistViewModel playlist)
             return;
 
         playlist.Drop(from, to);
         e.Handled = true;
+    }
+
+    private void OnCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_dragFrom < 0)
+            return;
+
+        _dragFrom = -1;
+        _dragMoved = false;
+        ClearDrop();
+    }
+
+    private void RememberGap()
+    {
+        if (_gap > 0 || _rows?.ContainerFromIndex(_dragFrom) is not ListBoxItem source)
+            return;
+
+        if (source.Bounds.Height > 0)
+            _gap = source.Bounds.Height;
+    }
+
+    private void ShowDrop(int to)
+    {
+        _dropIndex = to;
+        var openedGap = false;
+        if (_rows is not null)
+        {
+            for (var index = 0; index < _rows.ItemCount; index++)
+            {
+                if (_rows.ContainerFromIndex(index) is not ListBoxItem row)
+                    continue;
+
+                PaintRow(row, index);
+                if (row.Margin != default)
+                    openedGap = true;
+            }
+        }
+
+        if (openedGap || to < 0 || to == _dragFrom)
+            HideLine();
+        else
+            ShowLine(to);
+    }
+
+    private void PaintRow(ListBoxItem row, int index)
+    {
+        var dragging = _dragMoved && index == _dragFrom;
+        row.Classes.Set("dragging", dragging);
+        row.Opacity = dragging ? 0.4 : 1;
+        var margin = DropMargin(index);
+        if (row.Margin != margin)
+            row.Margin = margin;
+    }
+
+    private Thickness DropMargin(int index)
+    {
+        if (!_dragMoved || _gap <= 0 || index != _dropIndex || index == _dragFrom)
+            return default;
+
+        return _dragFrom < index ? new Thickness(0, 0, 0, _gap) : new Thickness(0, _gap, 0, 0);
+    }
+
+    private void ShowLine(int to)
+    {
+        var line = this.FindControl<Border>("DropLine");
+        if (line?.Parent is not Visual parent || _rows is null)
+            return;
+
+        double y = 0;
+        var placed = false;
+        for (var index = 0; index < _rows.ItemCount; index++)
+        {
+            if (_rows.ContainerFromIndex(index) is not ListBoxItem row)
+                continue;
+
+            var origin = row.TranslatePoint(default, _rows);
+            if (origin is null)
+                continue;
+
+            if (index >= to)
+            {
+                y = origin.Value.Y - row.Margin.Top;
+                placed = true;
+                break;
+            }
+
+            y = origin.Value.Y + row.Bounds.Height + row.Margin.Bottom;
+            placed = true;
+        }
+
+        if (!placed)
+            return;
+
+        var onParent = _rows.TranslatePoint(new Point(0, y), parent);
+        if (onParent is null)
+            return;
+
+        line.Margin = new Thickness(8, Math.Max(0, onParent.Value.Y - 1), 8, 0);
+        line.IsVisible = true;
+    }
+
+    private void HideLine()
+    {
+        if (this.FindControl<Border>("DropLine") is { } line)
+            line.IsVisible = false;
+    }
+
+    private void ClearDrop()
+    {
+        _dropIndex = -1;
+        _gap = 0;
+        if (_rows is not null)
+        {
+            for (var index = 0; index < _rows.ItemCount; index++)
+            {
+                if (_rows.ContainerFromIndex(index) is ListBoxItem row)
+                    PaintRow(row, index);
+            }
+        }
+
+        HideLine();
     }
 
     private int IndexAt(Point point)
@@ -135,7 +263,9 @@ public partial class PlaylistView : UserControl
             if (origin is null)
                 continue;
 
-            if (new Rect(origin.Value, row.Bounds.Size).Contains(point))
+            var top = origin.Value.Y - row.Margin.Top;
+            var bottom = origin.Value.Y + row.Bounds.Height + row.Margin.Bottom;
+            if (point.X >= origin.Value.X && point.X < origin.Value.X + row.Bounds.Width && point.Y >= top && point.Y < bottom)
                 return index;
         }
 
@@ -156,7 +286,7 @@ public partial class PlaylistView : UserControl
         return false;
     }
 
-    private static void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
         if (e.Container is not ListBoxItem item || sender is not ListBox list)
             return;
@@ -168,6 +298,8 @@ public partial class PlaylistView : UserControl
             item.Classes.Set("current", playlistRow.IsCurrent);
             item.Classes.Set("selected", playlistRow.IsSelected);
         }
+
+        PaintRow(item, e.Index);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

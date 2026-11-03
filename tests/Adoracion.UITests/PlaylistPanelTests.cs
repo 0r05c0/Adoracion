@@ -106,6 +106,44 @@ public class PlaylistPanelTests
     }
 
     /// <summary>
+    /// While a row is moving, that row fades and an empty slot opens where it will land.
+    /// </summary>
+    [AvaloniaFact]
+    public void Dragging_fades_the_row_and_opens_a_gap()
+    {
+        var viewModel = new PlaylistViewModel(new PlaylistSession(), new IdlePlayback(), new IdleDialog());
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        viewModel.Add(File("Amen"));
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+        window.UpdateLayout();
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        var down = Hold(list, window, RowCenter(list, 0, window), RowCenter(list, 2, window));
+        var moving = Assert.IsAssignableFrom<ListBoxItem>(list.ContainerFromIndex(0));
+        var landing = Assert.IsAssignableFrom<ListBoxItem>(list.ContainerFromIndex(2));
+        Assert.Contains("dragging", moving.Classes);
+        Assert.True(moving.Opacity < 1);
+        Assert.True(landing.Margin.Bottom > 0);
+        Assert.False(view.FindControl<Border>("DropLine")!.IsVisible);
+
+        Release(list, window, down, RowCenter(list, 2, window));
+        window.UpdateLayout();
+        Assert.Equal(new[] { "Worthy", "Amen", "Holy" }, Titles(viewModel));
+        Assert.DoesNotContain(list.GetRealizedContainers().OfType<ListBoxItem>(), row => row.Classes.Contains("dragging") || row.Margin != default);
+
+        var up = Hold(list, window, RowCenter(list, 2, window), RowCenter(list, 0, window));
+        Assert.True(Assert.IsAssignableFrom<ListBoxItem>(list.ContainerFromIndex(0)).Margin.Top > 0);
+        Assert.Contains("dragging", Assert.IsAssignableFrom<ListBoxItem>(list.ContainerFromIndex(2)).Classes);
+        Release(list, window, up, RowCenter(list, 0, window));
+        Assert.Equal(new[] { "Holy", "Worthy", "Amen" }, Titles(viewModel));
+        window.Close();
+    }
+
+    /// <summary>
     /// A press that starts on the remove button does not reorder the other rows.
     /// </summary>
     [AvaloniaFact]
@@ -133,6 +171,12 @@ public class PlaylistPanelTests
 
     private static void Drag(Control origin, Window window, Point start, Point end)
     {
+        var pointer = Hold(origin, window, start, end);
+        Release(origin, window, pointer, end);
+    }
+
+    private static Pointer Hold(Control origin, Window window, Point start, Point end)
+    {
         var pointer = new Pointer(1, PointerType.Mouse, true);
         origin.RaiseEvent(new PointerPressedEventArgs(
             origin,
@@ -151,6 +195,11 @@ public class PlaylistPanelTests
             2,
             new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other),
             KeyModifiers.None));
+        return pointer;
+    }
+
+    private static void Release(Control origin, Window window, Pointer pointer, Point end)
+    {
         origin.RaiseEvent(new PointerReleasedEventArgs(
             origin,
             pointer,

@@ -14,6 +14,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
@@ -52,6 +53,8 @@ public class FavoriteMarksTests
         Assert.Equal(viewModel.ToggleFavoriteCommand, buttons[0].Command);
         Assert.Equal(viewModel.RemoveRowCommand, buttons[1].Command);
         Assert.DoesNotContain("danger", buttons[1].Classes);
+        Assert.Contains("row-remove", buttons[1].Classes);
+        Assert.Equal(Avalonia.Media.Color.Parse("#FFFFFF"), ((ISolidColorBrush)buttons[1].Foreground!).Color);
         var starX = buttons[0].TranslatePoint(default, window)!.Value.X;
         var closeX = buttons[1].TranslatePoint(default, window)!.Value.X;
         Assert.True(starX < closeX);
@@ -63,6 +66,8 @@ public class FavoriteMarksTests
         Assert.DoesNotContain(icons, icon => SameIcon(icon, "DeleteIcon"));
         Assert.True(filled.IsVisible);
         Assert.False(outline.IsVisible);
+        Assert.True(filled.Bounds.Width > 0);
+        Assert.True(filled.Bounds.Height > 0);
         window.Close();
     }
 

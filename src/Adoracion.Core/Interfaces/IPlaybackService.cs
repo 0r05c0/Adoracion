@@ -19,6 +19,12 @@ namespace Adoracion.Core.Interfaces
         void TogglePlayPause();
         void Stop();
         void SetVolume(int volume);
+
+        /// <summary>
+        /// Gets the playback volume from 0 to 100. A crossfade reads it when the track changes.
+        /// </summary>
+        int Volume => 80;
+
         long GetTime();
         void SetTime(long time);
         long GetDuration();

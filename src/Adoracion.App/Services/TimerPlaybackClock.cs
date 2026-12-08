@@ -27,13 +27,15 @@ public sealed class TimerPlaybackClock : IPlaybackClock, IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Creates a clock that ticks every 250 milliseconds.
+    /// Creates a clock that ticks every <paramref name="intervalMilliseconds"/>.
     /// </summary>
     /// <param name="scheduler">The operator-thread scheduler.</param>
-    public TimerPlaybackClock(IUiScheduler scheduler)
+    /// <param name="intervalMilliseconds">The time between ticks. 250 is the transport interval.</param>
+    public TimerPlaybackClock(IUiScheduler scheduler, int intervalMilliseconds = 250)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(intervalMilliseconds);
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
-        _timer = new Timer(250) { AutoReset = true };
+        _timer = new Timer(intervalMilliseconds) { AutoReset = true };
         _timer.Elapsed += OnElapsed;
     }
 

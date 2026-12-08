@@ -16,6 +16,7 @@ using Adoracion.Core.Playlists;
 using Adoracion.Core.Displays;
 using Adoracion.Core.Drives;
 using Adoracion.Infrastructure.Drives;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Localization;
@@ -70,6 +71,11 @@ namespace Adoracion.App
             services.AddTransient<PlaylistViewModel>();
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
+            // Each ramp step is 20 volume units. 100 ms per step is about half a second down and half a second up.
+            services.AddSingleton(provider => new Crossfade(
+                provider.GetRequiredService<IPlaybackService>(),
+                provider.GetRequiredService<ISettingsStore>(),
+                new TimerPlaybackClock(provider.GetRequiredService<IUiScheduler>(), 100)));
             services.AddTransient<PlayerViewModel>();
             services.AddSingleton<IThemeApplier>(provider => new AvaloniaThemeApplier(
                 provider.GetRequiredService<ILoggingService>(),

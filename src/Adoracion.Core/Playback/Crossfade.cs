@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Scheduling;
@@ -27,10 +28,14 @@ public sealed class Crossfade
     private readonly IPlaybackService _playback;
     private readonly ISettingsStore _settings;
     private readonly IPlaybackClock _clock;
+    private CancellationTokenSource _playCancel = new();
     private int[] _steps = [];
     private int _index;
     private int _target;
+    private int _generation;
     private bool _running;
+    private bool _active;
+    private TaskCompletionSource? _rampDone;
 
     /// <summary>
     /// Creates the fade.
@@ -61,12 +66,14 @@ public sealed class Crossfade
     public async Task StartAsync(string path, int currentVolume, int targetVolume)
     {
         _target = targetVolume;
+        _active = true;
         _running = false;
         _clock.Stop();
         await _playback.PlayAsync(path);
         if (!IsEnabled)
         {
             _playback.SetVolume(currentVolume);
+            _active = false;
             return;
         }
 
@@ -78,13 +85,75 @@ public sealed class Crossfade
     }
 
     /// <summary>
-    /// Stops the ramp and sets the target volume.
+    /// Starts <paramref name="path"/> at <paramref name="volume"/> when crossfade is off.
+    /// When it is on, fades the outgoing item to silence first if <paramref name="fadeOut"/> is set, then fades the new item up.
+    /// </summary>
+    /// <param name="path">The next item.</param>
+    /// <param name="volume">The operator volume. An in-progress fade keeps the volume it started from.</param>
+    /// <param name="fadeOut">True when the current item is still playing, such as next, previous, or a library interrupt.</param>
+    /// <returns>The transition task.</returns>
+    public async Task TransitionAsync(string path, int volume, bool fadeOut)
+    {
+        var target = _active ? _target : Math.Clamp(volume, 0, 100);
+        var from = Math.Clamp(_playback.Volume, 0, 100);
+        var generation = Begin(target);
+        if (!IsEnabled)
+        {
+            await PlayAsync(path, generation);
+            if (generation != _generation)
+                return;
+
+            _playback.SetVolume(target);
+            _active = false;
+            return;
+        }
+
+        if (fadeOut && from > 0)
+        {
+            await RampAsync(Ramp(from, 0), generation);
+            if (generation != _generation)
+                return;
+        }
+
+        _playback.SetVolume(0);
+        await PlayAsync(path, generation);
+        if (generation != _generation)
+            return;
+
+        if (_target > 0)
+            await RampAsync(Ramp(0, _target), generation);
+
+        if (generation == _generation)
+        {
+            _playback.SetVolume(_target);
+            _active = false;
+        }
+    }
+
+    /// <summary>
+    /// Points the rest of a running fade at <paramref name="volume"/>. A slider move during the fade uses this.
+    /// </summary>
+    /// <param name="volume">The operator volume, from 0 to 100.</param>
+    public void Follow(int volume)
+    {
+        if (!_active)
+            return;
+
+        _target = Math.Clamp(volume, 0, 100);
+    }
+
+    /// <summary>
+    /// Stops the ramp and restores the target volume when a fade is running.
     /// </summary>
     public void Cancel()
     {
-        _running = false;
-        _clock.Stop();
-        _playback.SetVolume(_target);
+        var restore = _active;
+        _active = false;
+        _generation++;
+        _playCancel.Cancel();
+        FinishRamp();
+        if (restore)
+            _playback.SetVolume(_target);
     }
 
     /// <summary>
@@ -107,12 +176,60 @@ public sealed class Crossfade
         return steps.ToArray();
     }
 
+    private int Begin(int target)
+    {
+        _target = target;
+        _active = true;
+        var generation = ++_generation;
+        _playCancel.Cancel();
+        _playCancel = new CancellationTokenSource();
+        FinishRamp();
+        return generation;
+    }
+
+    private async Task PlayAsync(string path, int generation)
+    {
+        if (generation != _generation)
+            return;
+
+        try
+        {
+            await _playback.PlayAsync(path, _playCancel.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task RampAsync(int[] steps, int generation)
+    {
+        if (generation != _generation)
+            return Task.CompletedTask;
+
+        _steps = steps;
+        _index = 0;
+        _running = true;
+        var done = new TaskCompletionSource();
+        _rampDone = done;
+        _clock.Start(ApplyStep);
+        ApplyStep();
+        return done.Task;
+    }
+
+    private void FinishRamp()
+    {
+        var done = _rampDone;
+        _rampDone = null;
+        _running = false;
+        _clock.Stop();
+        done?.TrySetResult();
+    }
+
     private void ApplyStep()
     {
         if (!_running || _index >= _steps.Length)
         {
-            _running = false;
-            _clock.Stop();
+            FinishRamp();
             return;
         }
 

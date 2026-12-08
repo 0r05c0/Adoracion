@@ -27,6 +27,8 @@ namespace Adoracion.Infrastructure.Services
         private int _frameWidth;
         private int _frameHeight;
         private int _framePitch;
+        private int _pictureWidth;
+        private int _pictureHeight;
 
         public bool IsPlaying => _mediaPlayer?.IsPlaying ?? false;
 
@@ -167,7 +169,23 @@ namespace Adoracion.Infrastructure.Services
                 _logger.Log($"PlaybackService.Play: Current media MRL before new play: {_mediaPlayer.Media?.Mrl}");
 
                 var oldMedia = _mediaPlayer.Media;
+                _pictureWidth = 0;
+                _pictureHeight = 0;
                 var media = await Task.Run(() => new Media(_libVLC, filePath, FromType.FromPath));
+                try
+                {
+                    await media.Parse(MediaParseOptions.ParseLocal, cancellationToken: token);
+                    RememberPicture(media);
+                }
+                catch (OperationCanceledException)
+                {
+                    media.Dispose();
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.Log($"PlaybackService parse: {ex.Message}");
+                }
 
                 await Task.Run(() =>
                 {
@@ -234,21 +252,21 @@ namespace Adoracion.Infrastructure.Services
         /// <param name="path">The media file.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         /// <returns>The duration in milliseconds, or null.</returns>
-        public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
+        public async Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
         {
             if (_libVLC is null || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-                return Task.FromResult<long?>(null);
+                return null;
 
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var media = new Media(_libVLC, path, FromType.FromPath);
-                media.Parse(MediaParseOptions.ParseLocal);
-                return Task.FromResult(media.Duration > 0 ? media.Duration : (long?)null);
+                await media.Parse(MediaParseOptions.ParseLocal, cancellationToken: cancellationToken);
+                return media.Duration > 0 ? media.Duration : null;
             }
             catch (Exception)
             {
-                return Task.FromResult<long?>(null);
+                return null;
             }
         }
 
@@ -296,12 +314,35 @@ namespace Adoracion.Infrastructure.Services
 
         private void OnVideoDisplay(IntPtr opaque, IntPtr picture)
         {
-            if (_frameBuffer is null || _frameWidth <= 0 || _frameHeight <= 0)
+            if (_frameBuffer is null || _frameWidth <= 0 || _frameHeight <= 0 || _framePitch <= 0)
                 return;
 
-            var copy = new byte[_frameBuffer.Length];
-            Buffer.BlockCopy(_frameBuffer, 0, copy, 0, copy.Length);
-            FrameReady?.Invoke(this, new Adoracion.Core.Media.VideoFrame(_frameWidth, _frameHeight, _framePitch, copy));
+            // LibVLC's callback size includes decoder padding. The track size is the picture.
+            var (width, height) = Adoracion.Core.Media.VideoPadding.Visible(_frameWidth, _frameHeight, _pictureWidth, _pictureHeight);
+            var bytes = _framePitch * height;
+            if (bytes <= 0 || bytes > _frameBuffer.Length)
+                return;
+
+            var copy = new byte[bytes];
+            Buffer.BlockCopy(_frameBuffer, 0, copy, 0, bytes);
+            FrameReady?.Invoke(this, new Adoracion.Core.Media.VideoFrame(width, height, _framePitch, copy));
+        }
+
+        private void RememberPicture(Media media)
+        {
+            foreach (var track in media.Tracks)
+            {
+                if (track.TrackType != TrackType.Video)
+                    continue;
+
+                var video = track.Data.Video;
+                if (video.Width == 0 || video.Height == 0)
+                    continue;
+
+                _pictureWidth = (int)video.Width;
+                _pictureHeight = (int)video.Height;
+                return;
+            }
         }
     }
 }

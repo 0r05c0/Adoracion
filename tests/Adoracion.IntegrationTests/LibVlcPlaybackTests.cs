@@ -12,23 +12,23 @@
 
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Media;
+using Adoracion.Infrastructure.Engines;
 using Adoracion.Infrastructure.Services;
 
 namespace Adoracion.IntegrationTests;
 
 /// <summary>
-/// Plays the sample clip through LibVLC callbacks when the LGPL libraries are beside the test.
+    /// Plays the sample clip through LibVLC callbacks when LibVLC is installed.
 /// </summary>
 public class LibVlcPlaybackTests
 {
     /// <summary>
-    /// The clip test runs only when a libvlc folder is present.
+    /// The clip test runs when the system library or a libvlc folder is present.
     /// </summary>
     [Fact]
     public async Task Sample_clip_plays_when_libvlc_is_available()
     {
-        var folder = Path.Combine(AppContext.BaseDirectory, "libvlc");
-        if (!Directory.Exists(folder))
+        if (!LibVlcPresent())
             return;
 
         var clip = Path.Combine(AppContext.BaseDirectory, "media", "sample.mp4");
@@ -45,9 +45,40 @@ public class LibVlcPlaybackTests
             Thread.Sleep(20);
 
         Assert.NotNull(frame);
+        Assert.Equal(64, frame.Width);
+        Assert.Equal(64, frame.Height);
         Assert.True(playback.GetDuration() > 0);
         playback.Stop();
     }
+
+    /// <summary>
+    /// A full HD clip arrives 1080 lines tall. Decoder padding below the picture is dropped.
+    /// </summary>
+    [Fact]
+    public async Task Full_hd_frame_has_no_padding_line()
+    {
+        if (!LibVlcPresent())
+            return;
+
+        var logger = new NoLog();
+        using var playback = new PlaybackService(logger);
+        playback.InitializeCore();
+        playback.CreateMediaPlayer();
+        VideoFrame? frame = null;
+        playback.FrameReady += (_, delivered) => frame ??= delivered;
+
+        await playback.PlayAsync(Path.Combine(AppContext.BaseDirectory, "media", "hd.mp4"));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (frame is null && watch.Elapsed < TimeSpan.FromSeconds(15))
+            Thread.Sleep(20);
+
+        VideoFrameAssert.IsRedPicture(frame);
+        playback.Stop();
+    }
+
+    private static bool LibVlcPresent() =>
+        new InstalledEngineAvailability(AppContext.BaseDirectory).IsLibVlcAvailable
+        || Directory.Exists(Path.Combine(AppContext.BaseDirectory, "libvlc"));
 
     private sealed class NoLog : ILoggingService
     {

@@ -26,6 +26,7 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     private readonly IEngineAvailability _availability;
     private readonly ILoggingService _logger;
     private IPlaybackService? _engine;
+    private MediaEngineKind? _active;
     private int _volume = 80;
     private bool _disposed;
 
@@ -64,7 +65,12 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     public EngineChoice ReadChoice() => new(_settings.Value, _availability);
 
     /// <summary>
-    /// Starts the chosen engine.
+    /// Gets the engine prepared for playback. A duration probe does not replace it. The next play does, when the saved choice changed.
+    /// </summary>
+    internal MediaEngineKind? ActiveKind => _active;
+
+    /// <summary>
+    /// Starts the chosen engine. A choice saved since the last play replaces the engine that a duration probe may already have opened.
     /// </summary>
     /// <param name="filePath">The media file.</param>
     /// <param name="token">Cancels the wait for the engine to open.</param>
@@ -72,7 +78,7 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     public async Task PlayAsync(string filePath, CancellationToken token = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        EnsureEngine();
+        EnsureEngine(followChoice: true);
         await _engine!.PlayAsync(filePath, token);
         if (_engine is MediaFoundationPlayback { AudioError: { } audioError })
             _logger.Log("Audio unavailable for " + filePath + ": " + audioError);
@@ -135,7 +141,7 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     /// <returns>The duration in milliseconds, or null.</returns>
     public Task<long?> TryGetDurationAsync(string path, CancellationToken cancellationToken = default)
     {
-        EnsureEngine();
+        EnsureEngine(followChoice: false);
         return _engine is IDurationProbe probe
             ? probe.TryGetDurationAsync(path, cancellationToken)
             : Task.FromResult<long?>(null);
@@ -150,46 +156,99 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
             return;
 
         _disposed = true;
-        _engine?.Dispose();
-        _engine = null;
+        ReleaseEngine();
     }
 
-    private void EnsureEngine()
+    /// <summary>
+    /// Opens an engine on first use. Playback replaces it when the saved choice changed. A duration probe keeps the one already open, so reading lengths does not stop the current item.
+    /// </summary>
+    /// <param name="followChoice">True when the saved choice should replace the open engine.</param>
+    private void EnsureEngine(bool followChoice)
     {
-        if (_engine is not null)
+        var kind = ReadChoice().Active;
+        if (_engine is not null && (!followChoice || _active == kind))
             return;
 
-        var choice = ReadChoice();
-        if (choice.Active == MediaEngineKind.LibVlc)
+        ReleaseEngine();
+        if (kind == MediaEngineKind.LibVlc && AttachLibVlc())
+            _active = MediaEngineKind.LibVlc;
+        else
         {
-            var libVlc = new PlaybackService(_logger);
-            libVlc.InitializeCore();
-            libVlc.CreateMediaPlayer();
-            libVlc.FrameReady += OnFrame;
-            libVlc.PlaybackStateChanged += OnState;
-            _engine = libVlc;
+            if (kind == MediaEngineKind.LibVlc)
+                _logger.Log("LibVLC did not start. Using the native engine.");
+
+            AttachNative();
+            _active = MediaEngineKind.Native;
         }
-        else if (OperatingSystem.IsWindows())
+
+        _engine!.SetVolume(_volume);
+    }
+
+    private bool AttachLibVlc()
+    {
+        var libVlc = new PlaybackService(_logger);
+        libVlc.InitializeCore();
+        libVlc.CreateMediaPlayer();
+        if (libVlc.GetLibVlcPlayer() is null)
+        {
+            libVlc.Dispose();
+            return false;
+        }
+
+        libVlc.FrameReady += OnFrame;
+        libVlc.PlaybackStateChanged += OnState;
+        _engine = libVlc;
+        return true;
+    }
+
+    private void AttachNative()
+    {
+        if (OperatingSystem.IsWindows())
         {
             var native = new MediaFoundationPlayback();
-            native.AudioFailed += (_, message) => _logger.Log("Audio failed: " + message);
+            native.AudioFailed += OnAudioFailed;
             native.FrameReady += OnFrame;
             native.PlaybackStateChanged += OnState;
             _engine = native;
+            return;
         }
-        else if (OperatingSystem.IsLinux())
+
+        if (OperatingSystem.IsLinux())
         {
             var native = new GStreamerPlayback();
             native.FrameReady += OnFrame;
             native.PlaybackStateChanged += OnState;
             _engine = native;
-        }
-        else
-        {
-            throw new PlatformNotSupportedException("The native engine runs on Windows and Linux.");
+            return;
         }
 
-        _engine.SetVolume(_volume);
+        throw new PlatformNotSupportedException("The native engine runs on Windows and Linux.");
+    }
+
+    private void OnAudioFailed(object? sender, string message) => _logger.Log("Audio failed: " + message);
+
+    private void ReleaseEngine()
+    {
+        switch (_engine)
+        {
+            case PlaybackService libVlc:
+                libVlc.FrameReady -= OnFrame;
+                libVlc.PlaybackStateChanged -= OnState;
+                break;
+            case MediaFoundationPlayback mediaFoundation:
+                mediaFoundation.AudioFailed -= OnAudioFailed;
+                mediaFoundation.FrameReady -= OnFrame;
+                mediaFoundation.PlaybackStateChanged -= OnState;
+                break;
+            case GStreamerPlayback gstreamer:
+                gstreamer.FrameReady -= OnFrame;
+                gstreamer.PlaybackStateChanged -= OnState;
+                break;
+        }
+
+        _engine?.Dispose();
+        _engine = null;
+        _active = null;
     }
 
     private void OnFrame(object? sender, VideoFrame frame) => FrameReady?.Invoke(this, frame);

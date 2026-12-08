@@ -116,6 +116,11 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     }
 
     /// <summary>
+    /// Gets the volume last passed to <see cref="SetVolume"/>.
+    /// </summary>
+    public int Volume => _volume;
+
+    /// <summary>
     /// Gets the playhead from the active engine.
     /// </summary>
     /// <returns>The position in milliseconds.</returns>

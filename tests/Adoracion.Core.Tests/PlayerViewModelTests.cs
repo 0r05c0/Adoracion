@@ -16,8 +16,10 @@ using System.Threading.Tasks;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
 
 namespace Adoracion.Core.Tests;
@@ -131,6 +133,30 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// Stop restores the operator volume and leaves the next item unstarted.
+    /// </summary>
+    [Fact]
+    public async Task Stop_cancels_a_running_crossfade()
+    {
+        using var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+        using var player = Create(playback, new ManualPlaybackClock(), fade);
+        var transition = fade.TransitionAsync("next.mp3", 80, fadeOut: true);
+
+        player.StopCommand.Execute(null);
+        clock.Tick();
+        await transition;
+
+        Assert.Contains("stop", playback.Calls);
+        Assert.DoesNotContain(playback.Calls, call => call == "play:next.mp3");
+        Assert.Equal(80, playback.Volume);
+        Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
     /// The transport view model source does not reference Avalonia.
     /// </summary>
     [Fact]
@@ -141,8 +167,8 @@ public class PlayerViewModelTests
         Assert.DoesNotContain("Avalonia", source, StringComparison.Ordinal);
     }
 
-    private static PlayerViewModel Create(FakePlaybackService playback, ManualPlaybackClock clock) =>
-        new(playback, new UnusedFilePicker(), new ImmediateScheduler(), clock, new PlaylistSession());
+    private static PlayerViewModel Create(FakePlaybackService playback, ManualPlaybackClock clock, Crossfade? crossfade = null) =>
+        new(playback, new UnusedFilePicker(), new ImmediateScheduler(), clock, new PlaylistSession(), crossfade);
 
     private static string FindRepositoryRoot()
     {

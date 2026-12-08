@@ -82,4 +82,126 @@ public class CrossfadeTests
         Assert.Equal(80, playback.Volume);
         Assert.Equal("volume:80", playback.Calls.Last(call => call.StartsWith("volume:", StringComparison.Ordinal)));
     }
+
+    /// <summary>
+    /// Crossfade off starts the next item at the current volume.
+    /// </summary>
+    [Fact]
+    public async Task Transition_off_keeps_the_current_volume()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(70);
+        var clock = new ManualPlaybackClock();
+        var fade = new Crossfade(playback, new FakeSettingsStore(), clock);
+
+        await fade.TransitionAsync("next.mp3", playback.Volume, fadeOut: true);
+
+        Assert.Contains("play:next.mp3", playback.Calls);
+        Assert.Equal(70, playback.Volume);
+        Assert.DoesNotContain("volume:0", playback.Calls);
+        Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
+    /// Crossfade on fades the current item out, starts the next at silence, then fades up to the operator volume.
+    /// </summary>
+    [Fact]
+    public async Task Transition_on_fades_out_before_the_next_item()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var transition = fade.TransitionAsync("next.mp3", playback.Volume, fadeOut: true);
+        Finish(clock, transition);
+        await transition;
+
+        var calls = playback.Calls.ToList();
+        var playAt = calls.IndexOf("play:next.mp3");
+        var before = calls.Take(playAt).Where(call => call.StartsWith("volume:", StringComparison.Ordinal)).ToArray();
+        Assert.True(playAt > 0);
+        Assert.Contains("volume:40", before);
+        Assert.Equal("volume:0", before[^1]);
+        Assert.Equal(80, playback.Volume);
+        Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
+    /// The end of a track fades the next item in and leaves the finished item alone.
+    /// </summary>
+    [Fact]
+    public async Task Transition_on_without_fade_out_starts_at_silence()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var transition = fade.TransitionAsync("next.mp3", 80, fadeOut: false);
+        Finish(clock, transition);
+        await transition;
+
+        var calls = playback.Calls.ToList();
+        var playAt = calls.IndexOf("play:next.mp3");
+        Assert.Equal("volume:0", calls.Take(playAt).Last(call => call.StartsWith("volume:", StringComparison.Ordinal)));
+        Assert.DoesNotContain(calls.Take(playAt), call => call == "volume:40");
+        Assert.Equal(80, playback.Volume);
+    }
+
+    /// <summary>
+    /// A slider move during the fade-out is the volume the next item rises to.
+    /// </summary>
+    [Fact]
+    public async Task Slider_move_during_fade_out_changes_the_rise()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var transition = fade.TransitionAsync("next.mp3", 80, fadeOut: true);
+        fade.Follow(40);
+        Finish(clock, transition);
+        await transition;
+
+        Assert.Equal(40, playback.Volume);
+        Assert.Contains("play:next.mp3", playback.Calls);
+    }
+
+    /// <summary>
+    /// Stop during the fade-out restores the operator volume and does not start the next item.
+    /// </summary>
+    [Fact]
+    public async Task Cancel_during_fade_out_does_not_start_the_next_item()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var transition = fade.TransitionAsync("next.mp3", 80, fadeOut: true);
+        fade.Cancel();
+        clock.Tick();
+        await transition;
+
+        Assert.DoesNotContain(playback.Calls, call => call.StartsWith("play:", StringComparison.Ordinal));
+        Assert.Equal(80, playback.Volume);
+        Assert.False(clock.IsRunning);
+    }
+
+    private static void Finish(ManualPlaybackClock clock, Task transition)
+    {
+        var guard = 0;
+        while (!transition.IsCompleted && guard++ < 40)
+            clock.Tick();
+    }
 }

@@ -19,6 +19,7 @@ using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
@@ -40,6 +41,7 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly DurationReader? _durations;
     private readonly IUiScheduler? _scheduler;
     private readonly IFavoriteStore? _favorites;
+    private readonly Crossfade? _crossfade;
     private int _reloadDepth;
     private int _durationPass;
 
@@ -55,6 +57,7 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="durations">Reads audio and video lengths. Tests omit it.</param>
     /// <param name="scheduler">Posts a filled duration back to the operator thread. Tests omit it.</param>
     /// <param name="favorites">Marks a path as a favorite. Tests omit it.</param>
+    /// <param name="crossfade">Fades a track change when the switch is on. Tests omit it.</param>
     public PlaylistViewModel(
         PlaylistSession session,
         IPlaybackService playback,
@@ -64,7 +67,8 @@ public partial class PlaylistViewModel : ObservableObject
         Translations? translations = null,
         DurationReader? durations = null,
         IUiScheduler? scheduler = null,
-        IFavoriteStore? favorites = null)
+        IFavoriteStore? favorites = null,
+        Crossfade? crossfade = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
@@ -74,6 +78,7 @@ public partial class PlaylistViewModel : ObservableObject
         _durations = durations;
         _scheduler = scheduler;
         _favorites = favorites;
+        _crossfade = crossfade;
         if (store is not null)
             Files = new PlaylistFileViewModel(session, store, dialogs, Reload);
         Reload();
@@ -228,9 +233,10 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="file">The library row.</param>
     public async Task PlayFromLibraryAsync(MediaFile file)
     {
+        var fadeOut = _playback.IsPlaying;
         _session.PlayFromLibrary(file);
         Reload();
-        await PlayCurrentAsync();
+        await PlayCurrentAsync(fadeOut);
     }
 
     /// <summary>
@@ -266,7 +272,7 @@ public partial class PlaylistViewModel : ObservableObject
         var wasPlaying = _session.NowPlayingIndex == index;
         _session.RemoveAt(index);
         if (wasPlaying)
-            _playback.Stop();
+            StopPlayback();
 
         Reload();
     }
@@ -300,7 +306,7 @@ public partial class PlaylistViewModel : ObservableObject
         if (!playing)
             return Task.CompletedTask;
 
-        return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync();
+        return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync(fadeOut: true);
     }
 
     /// <summary>
@@ -315,13 +321,19 @@ public partial class PlaylistViewModel : ObservableObject
         if (!playing)
             return Task.CompletedTask;
 
-        return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync();
+        return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync(fadeOut: true);
     }
 
     private Task StopTransport()
     {
-        _playback.Stop();
+        StopPlayback();
         return Task.CompletedTask;
+    }
+
+    private void StopPlayback()
+    {
+        _crossfade?.Cancel();
+        _playback.Stop();
     }
 
     /// <summary>
@@ -333,11 +345,11 @@ public partial class PlaylistViewModel : ObservableObject
         Reload();
         if (_session.NowPlayingIndex < 0)
         {
-            _playback.Stop();
+            StopPlayback();
             return;
         }
 
-        await PlayCurrentAsync();
+        await PlayCurrentAsync(fadeOut: false);
     }
 
     /// <summary>
@@ -351,7 +363,7 @@ public partial class PlaylistViewModel : ObservableObject
 
         _session.BeginPlayback(index);
         Reload();
-        await PlayCurrentAsync();
+        await PlayCurrentAsync(fadeOut: false);
     }
 
     /// <summary>
@@ -414,11 +426,19 @@ public partial class PlaylistViewModel : ObservableObject
     /// </summary>
     public void Refresh() => Reload();
 
-    private async Task PlayCurrentAsync()
+    private async Task PlayCurrentAsync(bool fadeOut)
     {
         var path = _session.NowPlaying?.File.FilePath;
-        if (!string.IsNullOrWhiteSpace(path))
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        if (_crossfade is null)
+        {
             await _playback.PlayAsync(path);
+            return;
+        }
+
+        await _crossfade.TransitionAsync(path, _playback.Volume, fadeOut && _playback.IsPlaying);
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;

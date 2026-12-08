@@ -14,8 +14,10 @@ using System.Collections.Specialized;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Media;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
 
 namespace Adoracion.Core.Tests;
@@ -305,6 +307,67 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// Crossfade on fades out before the next library item. Off starts that item at the current volume.
+    /// </summary>
+    [Fact]
+    public async Task Crossfade_changes_the_next_library_play()
+    {
+        var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        var fade = new Crossfade(playback, settings, clock);
+        var viewModel = new PlaylistViewModel(
+            new PlaylistSession(), playback, new ScriptedDialogs(DialogOutcome.Accept), settings, crossfade: fade);
+
+        await viewModel.PlayFromLibraryAsync(File("Holy"));
+        Assert.Contains("play:holy.mp3", playback.Calls);
+        Assert.DoesNotContain("volume:0", playback.Calls);
+
+        viewModel.IsCrossfadeOn = true;
+        var next = viewModel.PlayFromLibraryAsync(File("Worthy"));
+        Finish(clock, next);
+        await next;
+
+        var calls = playback.Calls.ToList();
+        var playAt = calls.IndexOf("play:worthy.mp3");
+        Assert.True(playAt > 0);
+        Assert.Equal("volume:0", calls.Take(playAt).Last(call => call.StartsWith("volume:", StringComparison.Ordinal)));
+        Assert.Equal(80, playback.Volume);
+        Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
+    /// The end of a track fades the next row in when the switch is on.
+    /// </summary>
+    [Fact]
+    public async Task Crossfade_on_fades_in_at_the_end_of_a_track()
+    {
+        var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+        var viewModel = new PlaylistViewModel(
+            new PlaylistSession(), playback, new ScriptedDialogs(DialogOutcome.Accept), settings, crossfade: fade);
+        var first = viewModel.PlayFromLibraryAsync(File("Holy"));
+        Finish(clock, first);
+        await first;
+        viewModel.Add(File("Worthy"));
+
+        var end = viewModel.HandleEndOfTrackAsync();
+        Finish(clock, end);
+        await end;
+
+        var calls = playback.Calls.ToList();
+        var playAt = calls.LastIndexOf("play:worthy.mp3");
+        Assert.True(playAt > 0);
+        Assert.Equal("volume:0", calls.Take(playAt).Last(call => call.StartsWith("volume:", StringComparison.Ordinal)));
+        Assert.Equal(80, playback.Volume);
+    }
+
+    /// <summary>
     /// Append once ignores a duplicate from the library enqueue path.
     /// </summary>
     [Fact]
@@ -316,6 +379,13 @@ public class PlaylistViewModelTests
         viewModel.Add(file);
 
         Assert.Single(session.Items);
+    }
+
+    private static void Finish(ManualPlaybackClock clock, Task transition)
+    {
+        var guard = 0;
+        while (!transition.IsCompleted && guard++ < 40)
+            clock.Tick();
     }
 
     private static PlaylistViewModel Create(FakePlaybackService playback, out PlaylistSession session, ScriptedDialogs? dialogs = null)

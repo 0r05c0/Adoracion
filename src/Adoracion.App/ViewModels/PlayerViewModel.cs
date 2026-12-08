@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
 using Adoracion.App.Services;
@@ -32,6 +33,7 @@ namespace Adoracion.App.ViewModels
         private readonly IUiScheduler _scheduler;
         private readonly IPlaybackClock _clock;
         private readonly PlaylistSession _playlist;
+        private readonly Crossfade? _crossfade;
         private readonly EventHandler _playbackStateChangedHandler;
         private bool _isUpdatingFromClock;
         private bool _endOfTrackRaised;
@@ -46,18 +48,21 @@ namespace Adoracion.App.ViewModels
         /// <param name="scheduler">Posts clock and playback updates onto the operator thread.</param>
         /// <param name="clock">Ticks while media is playing.</param>
         /// <param name="playlist">The in-memory playlist for transport play and stop.</param>
+        /// <param name="crossfade">Restores the volume when stop interrupts a fade. Tests omit it.</param>
         public PlayerViewModel(
             IPlaybackService playbackService,
             IFilePickerService filePickerService,
             IUiScheduler scheduler,
             IPlaybackClock clock,
-            PlaylistSession playlist)
+            PlaylistSession playlist,
+            Crossfade? crossfade = null)
         {
             _playbackService = playbackService ?? throw new ArgumentNullException(nameof(playbackService));
             _filePickerService = filePickerService ?? throw new ArgumentNullException(nameof(filePickerService));
             _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
+            _crossfade = crossfade;
 
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
@@ -132,6 +137,7 @@ namespace Adoracion.App.ViewModels
                 var clamped = Math.Clamp(value, MinimumVolume, MaximumVolume);
                 if (SetProperty(ref _volume, clamped))
                 {
+                    _crossfade?.Follow(clamped);
                     _playbackService.SetVolume(clamped);
                     OnPropertyChanged(nameof(IsQuiet));
                     OnPropertyChanged(nameof(IsLoud));
@@ -204,7 +210,7 @@ namespace Adoracion.App.ViewModels
 
             MediaPath = path;
             _endOfTrackRaised = false;
-            await _playbackService.PlayAsync(path, CancellationToken.None);
+            await PlayPathAsync(path, fadeOut: false);
         }
 
         /// <summary>
@@ -224,7 +230,7 @@ namespace Adoracion.App.ViewModels
                         _playlist.BeginPlayback(index);
                         var path = _playlist.NowPlaying?.File.FilePath;
                         if (!string.IsNullOrWhiteSpace(path))
-                            await _playbackService.PlayAsync(path, CancellationToken.None);
+                            await PlayPathAsync(path, fadeOut: false);
                     }
 
                     OnPropertyChanged(nameof(IsPlaying));
@@ -242,9 +248,21 @@ namespace Adoracion.App.ViewModels
         [RelayCommand]
         private void Stop()
         {
+            _crossfade?.Cancel();
             _playbackService.Stop();
             _playlist.StopPlayback();
             OnPropertyChanged(nameof(IsPlaying));
+        }
+
+        private async Task PlayPathAsync(string path, bool fadeOut)
+        {
+            if (_crossfade is null)
+            {
+                await _playbackService.PlayAsync(path, CancellationToken.None);
+                return;
+            }
+
+            await _crossfade.TransitionAsync(path, _playbackService.Volume, fadeOut);
         }
 
         private void OnPlaybackStateChanged(object? sender, EventArgs e) =>

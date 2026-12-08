@@ -14,6 +14,7 @@ using System.Windows.Input;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Displays;
 using Adoracion.Core.Input;
+using Adoracion.Core.Settings;
 
 namespace Adoracion.App.Views
 {
@@ -31,6 +32,7 @@ namespace Adoracion.App.Views
         private PlaylistFileViewModel? _playlistFiles;
         private SettingsWindow? _settings;
         private Func<SettingsViewModel>? _createSettings;
+        private ISettingsStore? _screenSettings;
         private Border? _frame;
         private const double RestoredWidth = 1100;
         private const double RestoredHeight = 720;
@@ -46,7 +48,22 @@ namespace Adoracion.App.Views
                 title.MaximizeCommand = new WindowCommand(ToggleWorkArea);
                 title.CloseCommand = new WindowCommand(Close);
                 title.OpenSettingsCommand = new WindowCommand(OpenSettings);
+                title.ScreenChosen += OnScreenChosen;
             }
+        }
+
+        /// <summary>
+        /// Follows the saved audience screen. A new choice in the title bar is stored, and a stored choice updates the picker.
+        /// </summary>
+        /// <param name="settings">The store that holds <see cref="SettingKeys.SelectedScreen"/>.</param>
+        public void UseScreenSelection(ISettingsStore settings)
+        {
+            if (_screenSettings is not null)
+                _screenSettings.SettingChanged -= OnScreenSettingChanged;
+
+            _screenSettings = settings ?? throw new ArgumentNullException(nameof(settings));
+            _screenSettings.SettingChanged += OnScreenSettingChanged;
+            ShowSavedScreen();
         }
 
         /// <summary>
@@ -152,7 +169,48 @@ namespace Adoracion.App.Views
             _filePickerService?.Initialize(this);
             var title = this.FindControl<TitleBar>("TitleBar");
             if (title is not null)
+            {
                 title.Screens = new AvaloniaDisplayLayout(Screens).Screens;
+                ShowSavedScreen();
+            }
+        }
+
+        private void OnScreenChosen(object? sender, EventArgs e)
+        {
+            if (_screenSettings is null || sender is not TitleBar title || title.SelectedScreen is not DisplayScreen screen)
+                return;
+
+            _screenSettings.SetSetting(SettingKeys.SelectedScreen, screen.Id);
+        }
+
+        private void OnScreenSettingChanged(object? sender, SettingChangedEventArgs args)
+        {
+            if (args.Key != SettingKeys.SelectedScreen)
+                return;
+
+            if (Dispatcher.UIThread.CheckAccess())
+                ShowSavedScreen();
+            else
+                Dispatcher.UIThread.Post(ShowSavedScreen);
+        }
+
+        private void ShowSavedScreen()
+        {
+            var title = this.FindControl<TitleBar>("TitleBar");
+            if (title is null || _screenSettings is null)
+                return;
+
+            var screens = title.Screens?.OfType<DisplayScreen>().ToList();
+            if (screens is null || screens.Count == 0)
+                return;
+
+            var saved = _screenSettings.GetSetting(SettingKeys.SelectedScreen, string.Empty);
+            var choice = DisplayPlacement.Select(screens, string.IsNullOrEmpty(saved) ? null : saved);
+            var match = screens.FirstOrDefault(screen => screen.Id == choice.AudienceId);
+            if (match is null || title.SelectedScreen?.Id == match.Id)
+                return;
+
+            title.SelectedScreen = match;
         }
 
         private void ToggleWorkArea()

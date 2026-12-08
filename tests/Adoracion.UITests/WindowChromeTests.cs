@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -19,8 +20,10 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Adoracion.App.Controls;
 using Adoracion.App.Services;
+using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
 using Adoracion.Core.Displays;
+using Adoracion.Core.Settings;
 
 namespace Adoracion.UITests;
 
@@ -148,6 +151,58 @@ public class WindowChromeTests
     }
 
     /// <summary>
+    /// Picking a display stores that screen, and a stored choice selects it in the picker.
+    /// </summary>
+    [AvaloniaFact]
+    public void Picker_selection_stores_the_audience_screen_and_follows_the_setting()
+    {
+        var store = new MemorySettings();
+        var window = new MainWindow();
+        window.UseScreenSelection(store);
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var title = window.FindControl<TitleBar>("TitleBar")!;
+        var primary = new DisplayScreen("primary", 0, 0, 1920, 1080, 0, 0, 1920, 1040, true, 1);
+        var second = new DisplayScreen("second", 1920, 0, 1920, 1080, 1920, 0, 1920, 1040, false, 1);
+        title.SelectedScreen = null;
+        title.Screens = new[] { primary, second };
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var picker = Named<ComboBox>(window, "PART_DisplayPicker");
+        Assert.Equal("second", ((DisplayScreen)picker.SelectedItem!).Id);
+        Assert.Equal(string.Empty, store.GetSetting(SettingKeys.SelectedScreen));
+
+        picker.SelectedItem = primary;
+
+        Assert.Equal("primary", store.GetSetting(SettingKeys.SelectedScreen));
+        store.SetSetting(SettingKeys.SelectedScreen, "second");
+        Assert.Equal("second", ((DisplayScreen)picker.SelectedItem!).Id);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The settings dropdown writes the audience screen when its selection changes.
+    /// </summary>
+    [AvaloniaFact]
+    public void Settings_screen_dropdown_stores_the_selection()
+    {
+        var store = new MemorySettings();
+        var primary = new DisplayScreen("primary", 0, 0, 1920, 1080, 0, 0, 1920, 1040, true, 1);
+        var second = new DisplayScreen("second", 1920, 0, 1920, 1080, 1920, 0, 1920, 1040, false, 1);
+        var page = new ScreenSettingsViewModel(store, new FixedLayout(primary, second));
+        var view = new ScreenSettingsView { DataContext = page };
+        var window = new Window { Content = view, Width = 400, Height = 200 };
+        window.Show();
+
+        var combo = view.GetVisualDescendants().OfType<ComboBox>().Single();
+        Assert.Equal("second", ((ScreenOption)combo.SelectedItem!).Id);
+        combo.SelectedItem = page.Screens.Single(screen => screen.Id == "primary");
+
+        Assert.Equal("primary", store.GetSetting(SettingKeys.SelectedScreen));
+        window.Close();
+    }
+
+    /// <summary>
     /// The playlist title is soft gray, and the pills are rounded rectangles in the same soft gray.
     /// </summary>
     [AvaloniaFact]
@@ -181,5 +236,22 @@ public class WindowChromeTests
         Assert.True(search.IsFocused);
         Assert.Equal(Resource("Primary"), ((ISolidColorBrush)border.BorderBrush!).Color);
         window.Close();
+    }
+
+    private sealed class FixedLayout : IDisplayLayout
+    {
+        public FixedLayout(params DisplayScreen[] screens) => Screens = screens;
+
+        public IReadOnlyList<DisplayScreen> Screens { get; }
+
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public void RequestScreenDetails()
+        {
+        }
     }
 }

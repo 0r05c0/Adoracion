@@ -107,6 +107,7 @@ namespace Adoracion.App
 
                     var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
                     mainWindow.Initialize(filePicker);
+                    mainWindow.UseScreenSelection(provider.GetRequiredService<ISettingsStore>());
                     mainWindow.UseSettings(() =>
                     {
                         var translations = provider.GetRequiredService<Translations>();
@@ -223,7 +224,8 @@ namespace Adoracion.App
                             mediaWindow,
                             new AvaloniaDisplayLayout(mainWindow.Screens),
                             () => settings.GetSetting(SettingKeys.SelectedScreen),
-                            provider.GetRequiredService<ILoggingService>());
+                            provider.GetRequiredService<ILoggingService>(),
+                            settings);
                         arrangement.Apply();
                     };
                     mediaWindow.Opened += (_, _) => arrangement?.Apply();

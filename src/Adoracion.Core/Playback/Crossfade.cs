@@ -51,10 +51,21 @@ public sealed class Crossfade
     }
 
     /// <summary>
+    /// Gets how far next and previous skip into the new item, in milliseconds.
+    /// Recordings often open with silence, and the fade would otherwise rise over that gap.
+    /// </summary>
+    public const long OpeningSkipMs = 3_000;
+
+    /// <summary>
     /// Gets whether the crossfade setting is on.
     /// </summary>
     public bool IsEnabled =>
         string.Equals(_settings.GetSetting(SettingKeys.Crossfade, "false"), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gets whether a fade is in progress.
+    /// </summary>
+    public bool IsBusy => _active;
 
     /// <summary>
     /// Starts <paramref name="path"/>. When crossfade is off, the item starts at <paramref name="currentVolume"/>.
@@ -120,6 +131,9 @@ public sealed class Crossfade
         if (generation != _generation)
             return;
 
+        if (fadeOut)
+            SkipOpeningSilence();
+
         if (_target > 0)
             await RampAsync(Ramp(0, _target), generation);
 
@@ -128,6 +142,60 @@ public sealed class Crossfade
             _playback.SetVolume(_target);
             _active = false;
         }
+    }
+
+    /// <summary>
+    /// Fades the current item to silence. Returns false when a newer fade or stop took over.
+    /// </summary>
+    /// <param name="operatorVolume">The slider volume to keep for a later fade-in.</param>
+    /// <returns>True when the fade finished.</returns>
+    public async Task<bool> FadeOutAsync(int operatorVolume)
+    {
+        if (!IsEnabled)
+            return true;
+
+        var from = Math.Clamp(_playback.Volume, 0, 100);
+        var generation = Begin(Math.Clamp(operatorVolume, 0, 100));
+        if (from <= 0)
+        {
+            if (generation == _generation)
+                _active = false;
+            return generation == _generation;
+        }
+
+        await RampAsync(Ramp(from, 0), generation);
+        if (generation != _generation)
+            return false;
+
+        _active = false;
+        return true;
+    }
+
+    /// <summary>
+    /// Fades from silence up to <paramref name="operatorVolume"/>. Returns false when a newer fade took over.
+    /// </summary>
+    /// <param name="operatorVolume">The slider volume.</param>
+    /// <returns>True when the fade finished.</returns>
+    public async Task<bool> FadeInAsync(int operatorVolume)
+    {
+        if (!IsEnabled)
+            return true;
+
+        var generation = Begin(Math.Clamp(operatorVolume, 0, 100));
+        if (_target <= 0)
+        {
+            _active = false;
+            return true;
+        }
+
+        _playback.SetVolume(0);
+        await RampAsync(Ramp(0, _target), generation);
+        if (generation != _generation)
+            return false;
+
+        _playback.SetVolume(_target);
+        _active = false;
+        return true;
     }
 
     /// <summary>
@@ -148,12 +216,21 @@ public sealed class Crossfade
     public void Cancel()
     {
         var restore = _active;
+        var target = _target;
+        Abort();
+        if (restore)
+            _playback.SetVolume(target);
+    }
+
+    /// <summary>
+    /// Stops the ramp and leaves the engine volume where it is.
+    /// </summary>
+    public void Abort()
+    {
         _active = false;
         _generation++;
         _playCancel.Cancel();
         FinishRamp();
-        if (restore)
-            _playback.SetVolume(_target);
     }
 
     /// <summary>
@@ -185,6 +262,15 @@ public sealed class Crossfade
         _playCancel = new CancellationTokenSource();
         FinishRamp();
         return generation;
+    }
+
+    private void SkipOpeningSilence()
+    {
+        var duration = _playback.GetDuration();
+        if (duration <= OpeningSkipMs + 1_000)
+            return;
+
+        _playback.SetTime(OpeningSkipMs);
     }
 
     private async Task PlayAsync(string path, int generation)

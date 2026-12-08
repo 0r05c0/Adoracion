@@ -157,6 +157,65 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// Pause fades out, and the next press fades back in.
+    /// </summary>
+    [Fact]
+    public async Task Pause_and_resume_fade_when_crossfade_is_on()
+    {
+        using var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+        var session = new PlaylistSession();
+        session.AppendOnce(new Adoracion.Core.Media.MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = Adoracion.Core.Media.MediaType.Audio }, _ => 0);
+        session.BeginPlayback(0);
+        using var player = new PlayerViewModel(playback, new UnusedFilePicker(), new ImmediateScheduler(), new ManualPlaybackClock(), session, fade);
+        playback.TogglePlayPause();
+
+        var pausing = player.TogglePlayPauseCommand.ExecuteAsync(null);
+        Finish(clock, pausing);
+        await pausing;
+
+        Assert.Contains("pause", playback.Calls);
+        Assert.Equal(0, playback.Volume);
+
+        var resuming = player.TogglePlayPauseCommand.ExecuteAsync(null);
+        Finish(clock, resuming);
+        await resuming;
+
+        Assert.Contains("play", playback.Calls);
+        Assert.Equal(80, playback.Volume);
+        Assert.True(player.IsPlaying);
+    }
+
+    /// <summary>
+    /// Stop fades out, then restores the slider volume on the stopped player.
+    /// </summary>
+    [Fact]
+    public async Task Stop_fades_out_when_crossfade_is_on()
+    {
+        using var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+        using var player = Create(playback, new ManualPlaybackClock(), fade);
+        playback.TogglePlayPause();
+
+        var stopping = player.StopCommand.ExecuteAsync(null);
+        Finish(clock, stopping);
+        await stopping;
+
+        var calls = playback.Calls.ToList();
+        var stopAt = calls.IndexOf("stop");
+        Assert.True(stopAt > 0);
+        Assert.Equal("volume:0", calls.Take(stopAt).Last(call => call.StartsWith("volume:", StringComparison.Ordinal)));
+        Assert.Equal(80, playback.Volume);
+        Assert.False(player.IsPlaying);
+    }
+
+    /// <summary>
     /// The transport view model source does not reference Avalonia.
     /// </summary>
     [Fact]
@@ -165,6 +224,13 @@ public class PlayerViewModelTests
         var root = FindRepositoryRoot();
         var source = File.ReadAllText(Path.Combine(root, "src", "Adoracion.App", "ViewModels", "PlayerViewModel.cs"));
         Assert.DoesNotContain("Avalonia", source, StringComparison.Ordinal);
+    }
+
+    private static void Finish(ManualPlaybackClock clock, Task transition)
+    {
+        var guard = 0;
+        while (!transition.IsCompleted && guard++ < 40)
+            clock.Tick();
     }
 
     private static PlayerViewModel Create(FakePlaybackService playback, ManualPlaybackClock clock, Crossfade? crossfade = null) =>

@@ -176,6 +176,75 @@ public class CrossfadeTests
     }
 
     /// <summary>
+    /// Next and previous skip the quiet opening when the new item is long enough.
+    /// </summary>
+    [Fact]
+    public async Task Next_skips_the_opening_silence()
+    {
+        using var playback = new FakePlaybackService { Duration = 180_000 };
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var transition = fade.TransitionAsync("next.mp3", 80, fadeOut: true);
+        Finish(clock, transition);
+        await transition;
+
+        var calls = playback.Calls.ToList();
+        var playAt = calls.IndexOf("play:next.mp3");
+        Assert.True(playAt > 0);
+        Assert.Equal("seek:" + Crossfade.OpeningSkipMs, calls[playAt + 1]);
+        Assert.Equal(80, playback.Volume);
+    }
+
+    /// <summary>
+    /// A short item stays at the start. Seeking ahead would land on the end.
+    /// </summary>
+    [Fact]
+    public async Task Next_keeps_a_short_item_at_the_start()
+    {
+        using var playback = new FakePlaybackService { Duration = 2_000 };
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var transition = fade.TransitionAsync("next.mp3", 80, fadeOut: true);
+        Finish(clock, transition);
+        await transition;
+
+        Assert.DoesNotContain(playback.Calls, call => call.StartsWith("seek:", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Pause fades to silence. Resume fades back to the operator volume.
+    /// </summary>
+    [Fact]
+    public async Task Fade_out_and_fade_in_move_in_order()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+
+        var down = fade.FadeOutAsync(80);
+        Finish(clock, down);
+        Assert.True(await down);
+        Assert.Equal(0, playback.Volume);
+
+        var up = fade.FadeInAsync(80);
+        Finish(clock, up);
+        Assert.True(await up);
+        Assert.Equal(80, playback.Volume);
+        Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
     /// Stop during the fade-out restores the operator volume and does not start the next item.
     /// </summary>
     [Fact]

@@ -219,6 +219,9 @@ namespace Adoracion.App.ViewModels
         [RelayCommand]
         private async Task TogglePlayPauseAsync()
         {
+            if (_crossfade is { IsBusy: true })
+                return;
+
             if (!IsPlaying)
             {
                 _endOfTrackRaised = false;
@@ -236,6 +239,28 @@ namespace Adoracion.App.ViewModels
                     OnPropertyChanged(nameof(IsPlaying));
                     return;
                 }
+
+                if (_playlist.NowPlayingIndex >= 0 && _crossfade is { IsEnabled: true })
+                {
+                    _playbackService.SetVolume(0);
+                    _playbackService.TogglePlayPause();
+                    OnPropertyChanged(nameof(IsPlaying));
+                    await _crossfade.FadeInAsync(Volume);
+                    return;
+                }
+
+                if (_playlist.NowPlayingIndex >= 0)
+                    _playbackService.SetVolume(Volume);
+            }
+            else if (_crossfade is { IsEnabled: true })
+            {
+                if (!await _crossfade.FadeOutAsync(Volume))
+                    return;
+
+                _playbackService.TogglePlayPause();
+                _playbackService.SetVolume(0);
+                OnPropertyChanged(nameof(IsPlaying));
+                return;
             }
 
             _playbackService.TogglePlayPause();
@@ -243,13 +268,21 @@ namespace Adoracion.App.ViewModels
         }
 
         /// <summary>
-        /// Stops playback.
+        /// Stops playback. Crossfade on fades out first.
         /// </summary>
         [RelayCommand]
-        private void Stop()
+        private async Task Stop()
         {
-            _crossfade?.Cancel();
+            if (_crossfade is { IsEnabled: true, IsBusy: false } && _playbackService.IsPlaying)
+            {
+                if (!await _crossfade.FadeOutAsync(Volume))
+                    return;
+            }
+            else
+                _crossfade?.Abort();
+
             _playbackService.Stop();
+            _playbackService.SetVolume(Volume);
             _playlist.StopPlayback();
             OnPropertyChanged(nameof(IsPlaying));
         }

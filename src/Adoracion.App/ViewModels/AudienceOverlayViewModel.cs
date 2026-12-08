@@ -28,6 +28,7 @@ public partial class AudienceOverlayViewModel : ObservableObject
     private readonly IPlaybackService _playback;
     private readonly IUiScheduler _scheduler;
     private readonly AudienceAppearance _appearance;
+    private readonly Action? _playPause;
     private int _generation;
 
     /// <summary>
@@ -37,15 +38,18 @@ public partial class AudienceOverlayViewModel : ObservableObject
     /// <param name="appearance">The saved appearance.</param>
     /// <param name="scheduler">Posts the hide action. Tests pass a scheduler they run by hand.</param>
     /// <param name="fileExists">Checks the background file. Tests pass a fake.</param>
+    /// <param name="playPause">Runs the operator play and pause, including a crossfade. Tests omit it.</param>
     public AudienceOverlayViewModel(
         IPlaybackService playback,
         AudienceAppearance appearance,
         IUiScheduler scheduler,
-        Func<string, bool>? fileExists = null)
+        Func<string, bool>? fileExists = null,
+        Action? playPause = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
+        _playPause = playPause;
         var exists = fileExists ?? File.Exists;
         ShowBackground = appearance.BackgroundEnabled
             && !string.IsNullOrWhiteSpace(appearance.BackgroundPath)
@@ -110,7 +114,13 @@ public partial class AudienceOverlayViewModel : ObservableObject
     /// Plays or pauses through the transport.
     /// </summary>
     [RelayCommand]
-    private void PlayPause() => _playback.TogglePlayPause();
+    private void PlayPause()
+    {
+        if (_playPause is not null)
+            _playPause();
+        else
+            _playback.TogglePlayPause();
+    }
 
     /// <summary>
     /// Runs an audience-window hotkey.
@@ -121,6 +131,6 @@ public partial class AudienceOverlayViewModel : ObservableObject
     {
         var match = HotkeyMap.Find(key, modifiers);
         if (match?.Action == OperatorAction.PlayPause)
-            _playback.TogglePlayPause();
+            PlayPause();
     }
 }

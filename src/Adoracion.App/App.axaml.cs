@@ -181,7 +181,8 @@ namespace Adoracion.App
                 void OpenAudience(MainWindow mainWindow, PlaylistViewModel? playlist)
                 {
                     var playback = provider.GetRequiredService<IPlaybackService>();
-                    if (mainWindow.DataContext is PlayerViewModel transport && playlist is not null)
+                    var transport = mainWindow.DataContext as PlayerViewModel;
+                    if (transport is not null && playlist is not null)
                     {
                         transport.EndOfTrack += (_, _) => _ = playlist.HandleEndOfTrackAsync();
                         playback.PlaybackStateChanged += (_, _) =>
@@ -197,7 +198,8 @@ namespace Adoracion.App
                     mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
                         playback,
                         AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
-                        new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3))));
+                        new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3)),
+                        playPause: transport is null ? null : () => transport.TogglePlayPauseCommand.Execute(null)));
                     audience.PropertyChanged += (_, change) =>
                     {
                         if (change.PropertyName is nameof(AudienceViewModel.IsVideoVisible)

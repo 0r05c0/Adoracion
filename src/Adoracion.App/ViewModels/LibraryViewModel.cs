@@ -19,6 +19,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
+using Adoracion.Core.Drives;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
@@ -28,7 +29,7 @@ using Adoracion.Core.Media;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// Library tabs, search, favorites, play, and reveal. It does not reference Avalonia.
+/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. It does not reference Avalonia.
 /// </summary>
 public partial class LibraryViewModel : ObservableObject
 {
@@ -42,6 +43,11 @@ public partial class LibraryViewModel : ObservableObject
     /// </summary>
     public const string FavoritesTitle = "Favorites";
 
+    /// <summary>
+    /// Gets the title of the USB tab.
+    /// </summary>
+    public const string UsbTitle = "USB";
+
     private readonly IPlaybackService _playback;
     private readonly IFavoriteStore _favorites;
     private readonly IFileReveal _reveal;
@@ -53,6 +59,10 @@ public partial class LibraryViewModel : ObservableObject
     private readonly IReadOnlyList<string> _configuredFolders;
     private readonly LibraryTab _favoritesTab;
     private readonly Translations? _translations;
+    private readonly DriveList? _drives;
+    private LibraryTab? _usbTab;
+    private bool _drivePresent;
+    private bool _acceptDriveArrival;
 
     /// <summary>
     /// Creates the library and loads the hymns folder.
@@ -67,6 +77,7 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="configuredFolders">Folders the add-tab button can open.</param>
     /// <param name="translations">Tab and search text. Tests omit it.</param>
     /// <param name="mediaFolders">Extra folders from settings. They are scanned with the hymns folder.</param>
+    /// <param name="drives">External volumes. Tests pass a snapshot. Null leaves the USB tab hidden.</param>
     public LibraryViewModel(
         IPlaybackService playback,
         IFavoriteStore favorites,
@@ -77,7 +88,8 @@ public partial class LibraryViewModel : ObservableObject
         string? legacyFolder,
         IReadOnlyList<string> configuredFolders,
         Translations? translations = null,
-        IReadOnlyList<string>? mediaFolders = null)
+        IReadOnlyList<string>? mediaFolders = null,
+        IDriveSource? drives = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _favorites = favorites ?? throw new ArgumentNullException(nameof(favorites));
@@ -89,6 +101,7 @@ public partial class LibraryViewModel : ObservableObject
         _legacyFolder = legacyFolder;
         _configuredFolders = configuredFolders ?? Array.Empty<string>();
         _translations = translations;
+        _drives = drives is null ? null : new DriveList(drives);
 
         var hymnsPath = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
         var roots = new List<string> { hymnsPath };
@@ -113,10 +126,8 @@ public partial class LibraryViewModel : ObservableObject
             DisplayTitle = translations?.GetString("Tab_Favorites", "Favorites") ?? "Favorites"
         };
         Tabs.Add(_favoritesTab);
-        Tabs.Add(new LibraryTab("USB", folder: null, Array.Empty<MediaFile>(), canClose: false)
-        {
-            DisplayTitle = translations?.GetString("Tab_USB", "USB") ?? "USB"
-        });
+        ApplyDrive(ReadVolume(), selectOnArrival: false);
+        _acceptDriveArrival = true;
         RebuildFavorites();
         SelectedTab = Tabs[0];
         SearchPlaceholder = translations?.GetString("Placeholder_SearchLibrary", "Search library...") ?? "Search library...";
@@ -180,7 +191,7 @@ public partial class LibraryViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Gets the open tabs. Hymns and favorites stay. Added folders can close.
+    /// Gets the open tabs. Hymns and favorites stay. The USB tab is here only while a flash drive is connected.
     /// </summary>
     public ObservableCollection<LibraryTab> Tabs { get; } = new();
 
@@ -239,6 +250,12 @@ public partial class LibraryViewModel : ObservableObject
     /// </summary>
     [RelayCommand]
     private void SelectFavorites() => SelectedTab = _favoritesTab;
+
+    /// <summary>
+    /// Shows the USB tab while a flash drive is connected and removes it when the drive is gone.
+    /// A drive that appears after startup selects that tab.
+    /// </summary>
+    public void RefreshDrives() => ApplyDrive(ReadVolume(), selectOnArrival: _acceptDriveArrival);
 
     /// <summary>
     /// Plays a row. A missing file is reported and does not throw.
@@ -428,4 +445,84 @@ public partial class LibraryViewModel : ObservableObject
 
     private bool IsOpen(string folder) =>
         Tabs.Any(tab => tab.Folder is not null && _paths.Equals(tab.Folder, folder));
+
+    private DriveVolume? ReadVolume()
+    {
+        if (_drives is null)
+            return null;
+
+        try
+        {
+            _drives.Refresh();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        if (_drives.IsEmpty)
+            return null;
+
+        var selected = _drives.Drives.FirstOrDefault(volume => volume.Id == _drives.SelectedId) ?? _drives.Drives[0];
+        _drives.SelectedId = selected.Id;
+        return selected;
+    }
+
+    private void ApplyDrive(DriveVolume? volume, bool selectOnArrival)
+    {
+        if (volume is null)
+        {
+            RemoveUsbTab();
+            _drivePresent = false;
+            return;
+        }
+
+        var arrived = !_drivePresent;
+        if (_usbTab is null || !_paths.Equals(_usbTab.Folder, volume.Root))
+            ShowUsbTab(volume);
+
+        _drivePresent = true;
+        if (selectOnArrival && arrived)
+            SelectedTab = _usbTab;
+    }
+
+    private void ShowUsbTab(DriveVolume volume)
+    {
+        var wasSelected = _usbTab is not null && ReferenceEquals(SelectedTab, _usbTab);
+        if (_usbTab is not null)
+        {
+            if (!string.IsNullOrEmpty(_usbTab.Folder) && !_paths.Equals(_usbTab.Folder, volume.Root))
+                _scanner.Invalidate(_usbTab.Folder);
+
+            Tabs.Remove(_usbTab);
+        }
+
+        var files = MarkFavorites(_scanner.Scan(new[] { volume.Root }));
+        _usbTab = new LibraryTab(UsbTitle, volume.Root, files, canClose: false)
+        {
+            DisplayTitle = _translations?.GetString("Tab_USB", "USB") ?? "USB"
+        };
+        var favoritesIndex = Tabs.IndexOf(_favoritesTab);
+        Tabs.Insert(favoritesIndex + 1, _usbTab);
+        if (wasSelected)
+            SelectedTab = _usbTab;
+
+        RebuildFavorites();
+    }
+
+    private void RemoveUsbTab()
+    {
+        if (_usbTab is null)
+            return;
+
+        if (!string.IsNullOrEmpty(_usbTab.Folder))
+            _scanner.Invalidate(_usbTab.Folder);
+
+        if (ReferenceEquals(SelectedTab, _usbTab))
+            SelectedTab = Tabs[0];
+
+        Tabs.Remove(_usbTab);
+        _usbTab = null;
+        RebuildFavorites();
+    }
 }

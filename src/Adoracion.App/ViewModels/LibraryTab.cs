@@ -16,7 +16,7 @@ using Adoracion.Core.Media;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// One library tab: the hymns folder, favorites, or an added folder.
+/// One library tab: the hymns folder, favorites, a flash drive, or an added folder.
 /// </summary>
 public sealed class LibraryTab
 {
@@ -64,5 +64,5 @@ public sealed class LibraryTab
     /// <summary>
     /// Gets whether this tab is the USB tab, which shows an icon instead of a title.
     /// </summary>
-    public bool IsUsb => Title == "USB";
+    public bool IsUsb => Title == LibraryViewModel.UsbTitle;
 }

@@ -13,6 +13,7 @@
 using System.IO;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Drives;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Library;
 using Adoracion.Core.Playlists;
@@ -204,9 +205,77 @@ public class LibraryViewModelTests
         Assert.Contains(library.ViewModel.Tabs, tab => tab.Title == LibraryViewModel.HymnsTitle);
     }
 
+    /// <summary>
+    /// The USB tab is absent until a flash drive is connected, then it lists that drive and leaves when the drive does.
+    /// A drive that appears after startup selects the tab. A later refresh keeps the operator's selection.
+    /// </summary>
+    [Fact]
+    public void Usb_tab_appears_only_while_a_flash_drive_is_connected()
+    {
+        using var library = TempLibrary.Create();
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+
+        library.Drives.Volumes.Add(new DriveVolume("C", "System", library.HymnsFolder, isSystem: true));
+        library.ViewModel.RefreshDrives();
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.IsUsb);
+
+        library.Drives.Volumes.Clear();
+        File.WriteAllBytes(Path.Combine(library.Stick, "live.mp3"), Array.Empty<byte>());
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.ViewModel.RefreshDrives();
+
+        var usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal(2, library.ViewModel.Tabs.IndexOf(usb));
+        Assert.Same(usb, library.ViewModel.SelectedTab);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "live.mp3");
+
+        library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        library.ViewModel.RefreshDrives();
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+
+        library.ViewModel.SelectedTab = usb;
+        library.ViewModel.RefreshDrives();
+        Assert.Same(usb, library.ViewModel.SelectedTab);
+
+        library.Drives.Volumes.Clear();
+        library.ViewModel.RefreshDrives();
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.ViewModel.RefreshDrives();
+        library.ViewModel.SelectFavoritesCommand.Execute(null);
+        library.Drives.Volumes.Clear();
+        library.ViewModel.RefreshDrives();
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal(LibraryViewModel.FavoritesTitle, library.ViewModel.SelectedTab!.Title);
+
+        File.WriteAllBytes(Path.Combine(library.Stick, "second.mp3"), Array.Empty<byte>());
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.ViewModel.RefreshDrives();
+        Assert.Same(library.ViewModel.Tabs.Single(tab => tab.IsUsb), library.ViewModel.SelectedTab);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "second.mp3");
+    }
+
+    /// <summary>
+    /// A flash drive that is already connected at startup shows the tab and leaves hymns selected.
+    /// </summary>
+    [Fact]
+    public void A_connected_drive_at_startup_shows_the_usb_tab_on_hymns()
+    {
+        using var library = TempLibrary.Create(connectDrive: true);
+
+        Assert.Contains(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+
+        library.ViewModel.RefreshDrives();
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+    }
+
     private sealed class TempLibrary : IDisposable
     {
-        private TempLibrary(string root, LibraryViewModel viewModel, FakePlaybackService playback, RecordingReveal reveal, FakeFavoriteStore favorites, string extra)
+        private TempLibrary(string root, LibraryViewModel viewModel, FakePlaybackService playback, RecordingReveal reveal, FakeFavoriteStore favorites, string extra, ScriptedDrives drives, string stick)
         {
             Root = root;
             ViewModel = viewModel;
@@ -214,6 +283,8 @@ public class LibraryViewModelTests
             Reveal = reveal;
             Favorites = favorites;
             ExtraFolder = extra;
+            Drives = drives;
+            Stick = stick;
             HymnsFolder = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
         }
 
@@ -229,18 +300,28 @@ public class LibraryViewModelTests
 
         public string ExtraFolder { get; }
 
+        public ScriptedDrives Drives { get; }
+
+        public string Stick { get; }
+
         public string HymnsFolder { get; }
 
-        public static TempLibrary Create(bool includeSavedFolder = false)
+        public static TempLibrary Create(bool includeSavedFolder = false, bool connectDrive = false)
         {
             var root = Path.Combine(Path.GetTempPath(), "adoracion-library-" + Guid.NewGuid().ToString("N"));
             var hymns = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
             var extra = Path.Combine(root, "Choir");
+            var stick = Path.Combine(root, "stick");
             Directory.CreateDirectory(hymns);
             Directory.CreateDirectory(extra);
+            Directory.CreateDirectory(stick);
             File.WriteAllBytes(Path.Combine(hymns, "hymn-a.mp3"), Array.Empty<byte>());
             File.WriteAllBytes(Path.Combine(hymns, "hymn-b.mp3"), Array.Empty<byte>());
             File.WriteAllBytes(Path.Combine(extra, "choir.mp3"), Array.Empty<byte>());
+
+            var drives = new ScriptedDrives();
+            if (connectDrive)
+                drives.Volumes.Add(new DriveVolume("E", "HYMNS", stick, isSystem: false));
 
             var playback = new FakePlaybackService();
             var reveal = new RecordingReveal();
@@ -254,9 +335,10 @@ public class LibraryViewModelTests
                 root,
                 legacyFolder: null,
                 configuredFolders: new[] { extra },
-                mediaFolders: includeSavedFolder ? new[] { extra } : null);
+                mediaFolders: includeSavedFolder ? new[] { extra } : null,
+                drives: drives);
 
-            return new TempLibrary(root, viewModel, playback, reveal, favorites, extra);
+            return new TempLibrary(root, viewModel, playback, reveal, favorites, extra, drives, stick);
         }
 
         public void Dispose()
@@ -264,6 +346,13 @@ public class LibraryViewModelTests
             if (Directory.Exists(Root))
                 Directory.Delete(Root, recursive: true);
         }
+    }
+
+    private sealed class ScriptedDrives : IDriveSource
+    {
+        public List<DriveVolume> Volumes { get; } = [];
+
+        public IReadOnlyList<DriveVolume> Snapshot() => Volumes.ToArray();
     }
 
     private sealed class RecordingReveal : IFileReveal

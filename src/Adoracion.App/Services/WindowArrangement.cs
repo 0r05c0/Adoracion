@@ -17,6 +17,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Adoracion.Core.Displays;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Settings;
 
 namespace Adoracion.App.Services;
 
@@ -40,19 +41,27 @@ public sealed class WindowArrangement
     /// <param name="layout">The display port.</param>
     /// <param name="savedId">Returns the saved audience screen id.</param>
     /// <param name="log">Receives the screens and the choice, so a wrong placement can be diagnosed.</param>
+    /// <param name="settings">A change to <see cref="SettingKeys.SelectedScreen"/> places the windows again.</param>
     public WindowArrangement(
         Window operatorWindow,
         Window audienceWindow,
         IDisplayLayout layout,
         Func<string?> savedId,
-        ILoggingService log)
+        ILoggingService log,
+        ISettingsStore settings)
     {
         _operator = operatorWindow ?? throw new ArgumentNullException(nameof(operatorWindow));
         _audience = audienceWindow ?? throw new ArgumentNullException(nameof(audienceWindow));
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
         _savedId = savedId ?? throw new ArgumentNullException(nameof(savedId));
         _log = log ?? throw new ArgumentNullException(nameof(log));
+        ArgumentNullException.ThrowIfNull(settings);
         _layout.Changed += (_, _) => Dispatcher.UIThread.Post(Apply);
+        settings.SettingChanged += (_, args) =>
+        {
+            if (args.Key == SettingKeys.SelectedScreen)
+                Dispatcher.UIThread.Post(Apply);
+        };
     }
 
     /// <summary>

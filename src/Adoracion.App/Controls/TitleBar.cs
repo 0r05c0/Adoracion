@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.Collections;
 using System.Linq;
 using System.Windows.Input;
@@ -17,6 +18,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Adoracion.Core.Displays;
 
 namespace Adoracion.App.Controls;
 
@@ -45,8 +47,14 @@ public class TitleBar : TemplatedControl
     public static readonly StyledProperty<IEnumerable?> ScreensProperty =
         AvaloniaProperty.Register<TitleBar, IEnumerable?>(nameof(Screens));
 
+    /// <summary>The audience display shown in the picker.</summary>
+    public static readonly StyledProperty<DisplayScreen?> SelectedScreenProperty =
+        AvaloniaProperty.Register<TitleBar, DisplayScreen?>(nameof(SelectedScreen));
+
     private Control? _drag;
     private ComboBox? _picker;
+    private int _updating;
+    private string? _shownId;
 
     /// <summary>Gets or sets the minimize command.</summary>
     public ICommand? MinimizeCommand
@@ -83,6 +91,16 @@ public class TitleBar : TemplatedControl
         set => SetValue(ScreensProperty, value);
     }
 
+    /// <summary>Gets or sets the audience display. The picker shows this screen.</summary>
+    public DisplayScreen? SelectedScreen
+    {
+        get => GetValue(SelectedScreenProperty);
+        set => SetValue(SelectedScreenProperty, value);
+    }
+
+    /// <summary>Occurs when the operator picks a different display.</summary>
+    public event EventHandler? ScreenChosen;
+
     /// <inheritdoc />
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -94,26 +112,70 @@ public class TitleBar : TemplatedControl
         if (_drag is not null)
             _drag.PointerPressed += OnDragPressed;
 
+        if (_picker is not null)
+        {
+            _picker.SelectionChanged -= OnPickerChanged;
+            _picker.PropertyChanged -= OnPickerPropertyChanged;
+        }
+
         _picker = e.NameScope.Find<ComboBox>("PART_DisplayPicker");
-        SelectCurrentDisplay();
+        if (_picker is not null)
+        {
+            _picker.SelectionChanged += OnPickerChanged;
+            _picker.PropertyChanged += OnPickerPropertyChanged;
+        }
+
+        ShowSelection();
     }
 
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ScreensProperty)
-            SelectCurrentDisplay();
+        if (change.Property == ScreensProperty || change.Property == SelectedScreenProperty)
+            ShowSelection();
     }
 
-    private void SelectCurrentDisplay()
+    private void ShowSelection()
     {
-        if (_picker is null || _picker.SelectedItem is not null || Screens is null)
+        if (_picker is null)
             return;
 
-        var all = Screens.Cast<object>().ToList();
-        _picker.SelectedItem = all.OfType<Adoracion.Core.Displays.DisplayScreen>().FirstOrDefault(screen => screen.IsPrimary)
-            ?? all.FirstOrDefault();
+        var screens = Screens?.OfType<DisplayScreen>().ToList();
+        DisplayScreen? match = null;
+        if (SelectedScreen is not null)
+            match = screens?.FirstOrDefault(screen => screen.Id == SelectedScreen.Id);
+        else
+            match = screens?.FirstOrDefault(screen => !screen.IsPrimary) ?? screens?.FirstOrDefault();
+
+        if (ReferenceEquals(_picker.SelectedItem, match))
+        {
+            _shownId = match?.Id;
+            return;
+        }
+
+        // The selection event can be delivered after this returns, so the shown id is what makes it not a new choice.
+        _shownId = match?.Id;
+        _updating++;
+        _picker.SelectedItem = match;
+        _updating--;
+    }
+
+    private void OnPickerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        // The template binding can replace the items after the first selection, which clears it.
+        if (change.Property == ItemsControl.ItemsSourceProperty)
+            ShowSelection();
+    }
+
+    private void OnPickerChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_updating > 0 || _picker?.SelectedItem is not DisplayScreen screen || screen.Id == _shownId)
+            return;
+
+        _shownId = screen.Id;
+        SelectedScreen = screen;
+        ScreenChosen?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnDragPressed(object? sender, PointerPressedEventArgs e)

@@ -19,6 +19,7 @@ using Avalonia;
 using Avalonia.Headless.XUnit;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Drives;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
@@ -154,9 +155,35 @@ public class LibraryBrowserTests
 
         var tabs = library.FindControl<ListBox>("FavoritesTab")!;
         var underlines = tabs.GetVisualDescendants().OfType<Border>().Where(border => border.Name == "TabUnderline").ToList();
-        Assert.Equal(3, underlines.Count);
+        Assert.Equal(2, underlines.Count);
         Assert.Equal(Avalonia.Media.Color.Parse("#1e4ddc"), ((Avalonia.Media.ISolidColorBrush)underlines[0].Background!).Color);
         Assert.Equal(Avalonia.Media.Colors.Transparent, ((Avalonia.Media.ISolidColorBrush)underlines[1].Background!).Color);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The USB icon is in the tab strip only while a flash drive is connected.
+    /// </summary>
+    [AvaloniaFact]
+    public void Usb_icon_is_shown_only_while_a_drive_is_connected()
+    {
+        using var hidden = new EmptyLibrary();
+        var (hiddenWindow, hiddenLibrary) = hidden.Show();
+        var hiddenTabs = hiddenLibrary.FindControl<ListBox>("FavoritesTab")!;
+        Assert.Equal(2, hiddenTabs.ItemCount);
+        Assert.DoesNotContain(hiddenTabs.GetVisualDescendants().OfType<PathIcon>(), icon => icon.IsVisible);
+        hiddenWindow.Close();
+
+        using var shown = new EmptyLibrary(withDrive: true);
+        var (window, library) = shown.Show();
+        var tabs = library.FindControl<ListBox>("FavoritesTab")!;
+        Assert.Equal(3, tabs.ItemCount);
+        Assert.Single(tabs.GetVisualDescendants().OfType<PathIcon>(), icon => icon.IsVisible);
+
+        shown.ViewModel.SelectedTab = shown.ViewModel.Tabs.Single(tab => tab.IsUsb);
+        var rows = library.FindControl<ListBox>("LibraryRows")!;
+        Assert.True(rows.IsVisible);
+        Assert.Equal(1, rows.ItemCount);
         window.Close();
     }
 
@@ -164,10 +191,19 @@ public class LibraryBrowserTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "adoracion-empty-" + Guid.NewGuid().ToString("N"));
 
-        public EmptyLibrary()
+        public EmptyLibrary(bool withDrive = false)
         {
             var music = Path.Combine(_root, "Music");
             Directory.CreateDirectory(Path.Combine(music, HymnLibraryLocation.MusicFolderName));
+            IDriveSource? drives = null;
+            if (withDrive)
+            {
+                var stick = Path.Combine(_root, "stick");
+                Directory.CreateDirectory(stick);
+                File.WriteAllBytes(Path.Combine(stick, "live.mp3"), Array.Empty<byte>());
+                drives = new SnapshotDrives(new DriveVolume("E", "HYMNS", stick, isSystem: false));
+            }
+
             ViewModel = new LibraryViewModel(
                 new IdlePlayback(),
                 new EmptyFavorites(),
@@ -176,7 +212,8 @@ public class LibraryBrowserTests
                 new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()),
                 music,
                 Path.Combine(_root, "Hymns"),
-                Array.Empty<string>());
+                Array.Empty<string>(),
+                drives: drives);
         }
 
         public LibraryViewModel ViewModel { get; }
@@ -191,6 +228,15 @@ public class LibraryBrowserTests
         }
 
         public void Dispose() => Directory.Delete(_root, recursive: true);
+    }
+
+    private sealed class SnapshotDrives : IDriveSource
+    {
+        private readonly DriveVolume[] _volumes;
+
+        public SnapshotDrives(params DriveVolume[] volumes) => _volumes = volumes;
+
+        public IReadOnlyList<DriveVolume> Snapshot() => _volumes;
     }
 
     private sealed class IdlePlayback : IPlaybackService

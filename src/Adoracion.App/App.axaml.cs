@@ -63,7 +63,8 @@ namespace Adoracion.App
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
                     Array.Empty<string>(),
                     provider.GetRequiredService<Translations>(),
-                    MediaFolderList.Read(provider.GetRequiredService<ISettingsStore>()));
+                    MediaFolderList.Read(provider.GetRequiredService<ISettingsStore>()),
+                    provider.GetRequiredService<IDriveSource>());
             });
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();
@@ -153,6 +154,11 @@ namespace Adoracion.App
                     {
                         var library = provider.GetRequiredService<LibraryViewModel>();
                         mainWindow.Library.DataContext = library;
+                        // Drive arrival has no shared window message, so a short poll shows and hides the USB tab.
+                        var driveWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                        driveWatch.Tick += (_, _) => library.RefreshDrives();
+                        driveWatch.Start();
+                        mainWindow.Closed += (_, _) => driveWatch.Stop();
                         if (playlist is not null)
                         {
                             library.Enqueue = playlist.Add;

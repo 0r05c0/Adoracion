@@ -35,6 +35,24 @@ public class MediaFoundationPlaybackTests
     }
 
     /// <summary>
+    /// The aperture blob is the picture size. The coded frame is taller, and that extra part is padding.
+    /// </summary>
+    [Fact]
+    public void A_display_aperture_is_the_picture_inside_the_padded_frame()
+    {
+        var blob = new byte[16];
+        BitConverter.GetBytes(1920).CopyTo(blob, 8);
+        BitConverter.GetBytes(1080).CopyTo(blob, 12);
+
+        var aperture = MediaFoundationPlayback.ApertureSize(blob);
+
+        Assert.Equal((1920, 1080), aperture);
+        Assert.Equal((1920, 1080), VideoPadding.Visible(1920, 1088, aperture.Width, aperture.Height));
+        Assert.Equal((0, 0), MediaFoundationPlayback.ApertureSize(null));
+        Assert.Equal((0, 0), MediaFoundationPlayback.ApertureSize([]));
+    }
+
+    /// <summary>
     /// The sample clip plays, pauses, seeks, reports duration, delivers one frame, and ends.
     /// </summary>
 #if WINDOWS

@@ -480,34 +480,57 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
         (_visibleWidth, _visibleHeight) = VideoPadding.Visible(_width, _height, displayWidth, displayHeight);
     }
 
-    // The decoder pads the frame to a block size. The file declares the picture size, and the output type may carry it as an aperture.
+    // The decoder pads the frame to a block size. The file declares the picture size as an aperture. The coded frame size is the padded buffer, so it is not used as the picture size.
     private static (int Width, int Height) ReadDisplaySize(IMFSourceReader reader, IMFMediaType output)
     {
+        if (TryReadAperture(output, out var size))
+            return size;
+
         try
         {
-            var blob = output.GetBlob(MediaTypeAttributeKeys.MinimumDisplayAperture);
-            if (blob.Length >= 16)
-            {
-                var width = (int)BitConverter.ToUInt32(blob, 8);
-                var height = (int)BitConverter.ToUInt32(blob, 12);
-                if (width > 0 && height > 0)
-                    return (width, height);
-            }
+            using var native = reader.GetNativeMediaType(SourceReaderIndex.FirstVideoStream, 0);
+            if (TryReadAperture(native, out size))
+                return size;
         }
         catch (Exception)
         {
         }
 
-        try
-        {
-            using var native = reader.GetNativeMediaType(SourceReaderIndex.FirstVideoStream, 0);
-            var packed = native.GetUInt64(MediaTypeAttributeKeys.FrameSize);
-            return ((int)(packed >> 32), (int)(packed & 0xFFFFFFFF));
-        }
-        catch (Exception)
-        {
+        return (0, 0);
+    }
+
+    /// <summary>
+    /// Reads an <c>MFVideoArea</c> blob. The picture size starts at byte 8.
+    /// </summary>
+    /// <param name="blob">The aperture, or null.</param>
+    /// <returns>The picture size, or zeros when the blob is not an aperture.</returns>
+    internal static (int Width, int Height) ApertureSize(byte[]? blob)
+    {
+        if (blob is null || blob.Length < 16)
             return (0, 0);
+
+        var width = (int)BitConverter.ToUInt32(blob, 8);
+        var height = (int)BitConverter.ToUInt32(blob, 12);
+        return width > 0 && height > 0 ? (width, height) : (0, 0);
+    }
+
+    private static bool TryReadAperture(IMFMediaType mediaType, out (int Width, int Height) size)
+    {
+        foreach (var key in new[] { MediaTypeAttributeKeys.MinimumDisplayAperture, MediaTypeAttributeKeys.GeometricAperture })
+        {
+            try
+            {
+                size = ApertureSize(mediaType.GetBlob(key));
+                if (size.Width > 0 && size.Height > 0)
+                    return true;
+            }
+            catch (Exception)
+            {
+            }
         }
+
+        size = default;
+        return false;
     }
 
     private static long ReadDuration(IMFSourceReader reader)

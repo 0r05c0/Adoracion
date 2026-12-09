@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core.Interfaces;
+using Adoracion.Infrastructure.Engines;
 
 namespace Adoracion.Infrastructure.Services
 {
@@ -51,16 +52,21 @@ namespace Adoracion.Infrastructure.Services
         {
             if (_libVLC != null) return; // already initialized
 
+            string? directory = null;
             try
             {
-                // Linux rejects a directory argument. The Windows package lives in libvlc/win-x64.
+                // Linux rejects a directory argument. Windows keeps the package beside the app.
                 if (OperatingSystem.IsWindows())
                 {
-                    var packaged = Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64");
-                    if (Directory.Exists(packaged))
-                        LibVLCSharp.Shared.Core.Initialize(packaged);
-                    else
-                        LibVLCSharp.Shared.Core.Initialize();
+                    directory = LibVlcLibrary.FindWindowsDirectory(AppContext.BaseDirectory);
+                    if (directory is null || !LibVlcLibrary.PrepareWindows(directory))
+                    {
+                        _logger.Log("LibVLC libraries were not found beside the app.");
+                        return;
+                    }
+
+                    _logger.Log("Loading LibVLC from " + directory + ".");
+                    LibVLCSharp.Shared.Core.Initialize(directory);
                 }
                 else
                 {
@@ -80,7 +86,8 @@ namespace Adoracion.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                _logger.Log($"CRITICAL: LibVLC core initialization failed: {ex.Message}");
+                var where = directory is null ? string.Empty : " (" + directory + ")";
+                _logger.Log($"CRITICAL: LibVLC core initialization failed{where}: {ex.Message}");
             }
         }
 
@@ -91,7 +98,7 @@ namespace Adoracion.Infrastructure.Services
         {
             if (_libVLC == null)
             {
-                _logger.Log("LibVLC not initialized. Call InitializeCore first.");
+                _logger.Log("LibVLC player was not created.");
                 return;
             }
 

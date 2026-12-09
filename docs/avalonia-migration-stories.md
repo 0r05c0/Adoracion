@@ -45,7 +45,7 @@ Shared services are singletons. View models are transient. Only `App.axaml.cs` r
 - Windows default: Media Foundation through P/Invoke (Vortice.MediaFoundation), with calls guarded by `OperatingSystem.IsWindows()`. Do not use the WinRT `MediaPlayer`, because it needs a `-windows` target framework. The project stays one `net10.0` project.
 - Linux default: GStreamer `playbin` with an `appsink`, through bindings or thin P/Invoke to `libgstreamer-1.0`.
 - LibVLC is optional on both operating systems:
-  - Windows ships it from the `VideoLAN.LibVLC.Windows` NuGet package (LGPL build), never the GPL build and never a VLC install. Publish `win-x64` only. Keep the plugins the app needs (codecs, demuxers, audio output, video callbacks) and drop the rest, such as skins, Lua, streaming, and visualizers. The binaries go in a `libvlc/` folder next to the app. The engine is available when that folder exists. The installer offers it as an optional component, unchecked by default. The portable zip includes it.
+  - Windows ships it from the `VideoLAN.LibVLC.Windows` NuGet package (LGPL build), never the GPL build and never a VLC install. Publish `win-x64` only. Keep the plugins the app needs (codecs, demuxers, audio output, video callbacks) and drop the rest, such as skins, Lua, streaming, and visualizers. The binaries go in a `libvlc/` folder next to the app. The engine is available when `libvlc.dll` and `libvlccore.dll` are in that folder. The installer offers it as an optional component, unchecked by default. The portable zip includes it.
   - Linux has no LibVLC NuGet package. The engine is available when the system libvlc is found.
   - Flatpak has no LibVLC, because the sandbox cannot load host libraries.
 - LibVLC renders through its video callbacks into `VideoFrame`. That removes the need for an X11 window handle. The cost is a frame copy, which needs a manual 1080p check.
@@ -695,7 +695,7 @@ The navigation rules match WPF and are documented on the type:
 **Description:**
 
 - An `Engine` setting through `ISettingsStore`: `Native` (default) or `LibVLC`.
-- Availability detection behind a small port so tests can fake it. Windows: the `libvlc/` folder next to the app. Linux: the system libvlc. Flatpak (`FLATPAK_ID` is set): LibVLC is not available.
+- Availability detection behind a small port so tests can fake it. Windows: `libvlc.dll` and `libvlccore.dll` inside the `libvlc/` folder next to the app. Linux: the system libvlc. Flatpak (`FLATPAK_ID` is set): LibVLC is not available.
 - Port the existing LibVLC adapter to video callbacks that produce `VideoFrame`. Remove `VideoView` and `VLCViewer`. Add the Avalonia `VideoSurface` control that paints `VideoFrame`s from any engine.
 - Replace `VideoLAN.LibVLC.Windows.GPL` with `VideoLAN.LibVLC.Windows` (LGPL), conditioned on the `win-x64` runtime identifier, copied to `libvlc/`. Keep only the plugins the app needs (codecs, demuxers, audio output, video callbacks) through the package's include and exclude lists. Linux builds carry no Windows DLLs.
 - A file whose extension the active engine does not support shows a message that suggests LibVLC.

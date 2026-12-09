@@ -16,7 +16,7 @@ using System.IO;
 namespace Adoracion.Infrastructure.Engines;
 
 /// <summary>
-/// Finds the optional LibVLC install. Windows looks for a libvlc folder beside the app. Linux looks for the system library. Flatpak has neither.
+/// Finds the optional LibVLC install. Windows looks for libvlc.dll and libvlccore.dll beside the app. Linux looks for the system library. Flatpak has neither.
 /// </summary>
 public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAvailability
 {
@@ -68,7 +68,7 @@ public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAv
                 return false;
 
             if (string.Equals(_platform, "windows", StringComparison.OrdinalIgnoreCase))
-                return _pathExists(Path.Combine(_contentRoot, "libvlc"));
+                return LibVlcLibrary.FindWindowsDirectory(_contentRoot, _pathExists) is not null;
 
             if (string.Equals(_platform, "linux", StringComparison.OrdinalIgnoreCase))
             {

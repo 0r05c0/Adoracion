@@ -49,17 +49,33 @@ public class EngineChoiceTests
     }
 
     /// <summary>
-    /// Windows looks for libvlc beside the app. Linux looks for the system library.
+    /// Windows looks for both libraries beside the app. A folder without them does not count. Linux looks for the system library.
     /// </summary>
     [Fact]
-    public void Windows_folder_and_linux_library_are_detected()
+    public void Windows_libraries_and_linux_library_are_detected()
     {
+        var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
+            == System.Runtime.InteropServices.Architecture.X86
+            ? "win-x86"
+            : "win-x64";
         var windows = new InstalledEngineAvailability(
             "app",
             "windows",
             _ => null,
-            path => path.Replace('\\', '/').EndsWith("app/libvlc", StringComparison.Ordinal));
+            path =>
+            {
+                var normalized = path.Replace('\\', '/');
+                return normalized.EndsWith($"app/libvlc/{arch}/libvlc.dll", StringComparison.Ordinal)
+                    || normalized.EndsWith($"app/libvlc/{arch}/libvlccore.dll", StringComparison.Ordinal);
+            });
         Assert.True(windows.IsLibVlcAvailable);
+
+        var folderOnly = new InstalledEngineAvailability(
+            "app",
+            "windows",
+            _ => null,
+            path => path.Replace('\\', '/').EndsWith("app/libvlc", StringComparison.Ordinal));
+        Assert.False(folderOnly.IsLibVlcAvailable);
 
         var missing = new InstalledEngineAvailability("app", "windows", _ => null, _ => false);
         Assert.False(missing.IsLibVlcAvailable);

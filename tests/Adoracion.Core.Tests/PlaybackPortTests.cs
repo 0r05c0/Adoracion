@@ -103,7 +103,8 @@ public class PlaybackPortTests
         || relativePath.Equals("src/Adoracion.Infrastructure/Engines/GStreamerPlayback.cs", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsEngineBoundary(string relativePath) =>
-        relativePath.Equals("src/Adoracion.Infrastructure/Services/PlaybackService.cs", StringComparison.OrdinalIgnoreCase);
+        relativePath.Equals("src/Adoracion.Infrastructure/Services/PlaybackService.cs", StringComparison.OrdinalIgnoreCase)
+        || relativePath.Equals("src/Adoracion.Infrastructure/Engines/LibVlcLibrary.cs", StringComparison.OrdinalIgnoreCase);
 
     private static string FindRepositoryRoot()
     {

@@ -6,7 +6,7 @@ Adoracion plays with the native engine unless Settings stores `LibVLC` and that 
 
 The native engine is Media Foundation. It is part of Windows.
 
-LibVLC is optional. Rerun the installer and tick "LibVLC engine", or use the portable zip, which places the LGPL libraries in a `libvlc` folder beside the app. The app does not use a normal VLC install or the GPL build.
+LibVLC is optional. Rerun the installer and tick "LibVLC engine", or use the portable zip, which places the LGPL libraries in a `libvlc` folder beside the app. The app loads `libvlc.dll` and `libvlccore.dll` from `libvlc/win-x64`, or from `libvlc` when the libraries sit there directly. It does not use a normal VLC install or the GPL build.
 
 ## Linux
 

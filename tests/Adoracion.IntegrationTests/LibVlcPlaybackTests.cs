@@ -77,8 +77,7 @@ public class LibVlcPlaybackTests
     }
 
     private static bool LibVlcPresent() =>
-        new InstalledEngineAvailability(AppContext.BaseDirectory).IsLibVlcAvailable
-        || Directory.Exists(Path.Combine(AppContext.BaseDirectory, "libvlc"));
+        new InstalledEngineAvailability(AppContext.BaseDirectory).IsLibVlcAvailable;
 
     private sealed class NoLog : ILoggingService
     {

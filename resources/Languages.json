@@ -74,7 +74,16 @@
     "Column_Name": "File name",
     "Column_Type": "Type",
     "Column_Duration": "Duration",
-    "Column_Actions": "Actions"
+    "Column_Actions": "Actions",
+    "Section_About_Title": "About",
+    "Label_AppName": "Adoracion",
+    "Label_VersionInfo": "Version",
+    "Label_AppDescription": "Adoracion is an open source Multimedia player designed for worship music presentations and multi-screen multimedia. Built with love for the Christian community. This program is free software and is distributed under the GNU General Public License, version 3. You are free to use and distribute Adoracion for any purpose without any restrictions.",
+    "Label_Resources": "Resources",
+    "Link_OfficialWebsite": "Official Website",
+    "Link_ReleaseNotes": "Release Notes",
+    "Link_Support": "Support",
+    "Link_License": "License"
   },
   "es": {
     "__displayName": "Español",
@@ -151,6 +160,15 @@
     "Column_Name": "Nombre del archivo",
     "Column_Type": "Tipo",
     "Column_Duration": "Duración",
-    "Column_Actions": "Acciones"
+    "Column_Actions": "Acciones",
+    "Section_About_Title": "Acerca de",
+    "Label_AppName": "Adoracion",
+    "Label_VersionInfo": "Versión",
+    "Label_AppDescription": "Adoración es un reproductor multimedia de código abierto diseñado para proyección de música de alabanzas y contenido multimedia. Creado con amor para la comunidad cristiana. Este programa es software libre y se distribuye bajo la Licencia Pública General GNU, versión 3. Puedes usar y distribuir Adoración libremente para cualquier propósito sin restricciones.",
+    "Label_Resources": "Recursos",
+    "Link_OfficialWebsite": "Sitio Web Oficial",
+    "Link_ReleaseNotes": "Notas de la Versión",
+    "Link_Support": "Soporte",
+    "Link_License": "Licencia"
   }
 }

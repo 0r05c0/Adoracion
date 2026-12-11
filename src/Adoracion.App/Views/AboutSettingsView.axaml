@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.AboutSettingsView"
+             x:DataType="vm:AboutSettingsViewModel">
+    <StackPanel Spacing="12" MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Classes="title" Text="{Binding Title}"/>
+        <Border Classes="card" Padding="32">
+            <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Border Width="64" Height="64" Background="{DynamicResource Primary}" Padding="12">
+                        <PathIcon Data="{DynamicResource AppIcon}" Foreground="{DynamicResource OnPrimary}" Width="40" Height="40"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{Binding AppName}" FontSize="{DynamicResource FontSize_AppName}" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock Classes="subtitle" Text="{Binding VersionText}"/>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Classes="subtitle" Text="{Binding Description}" TextWrapping="Wrap"/>
+                <Separator Background="{DynamicResource BorderColor}" Margin="0,8"/>
+                <TextBlock Classes="muted" FontWeight="Bold" Text="{Binding ResourcesLabel}"/>
+                <ItemsControl ItemsSource="{Binding Links}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AboutLink">
+                            <HyperlinkButton Content="{Binding Label}" NavigateUri="{Binding Address}" Padding="0" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

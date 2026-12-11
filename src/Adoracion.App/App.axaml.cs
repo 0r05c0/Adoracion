@@ -147,7 +147,8 @@ namespace Adoracion.App
                                 Path.Combine(AppDataLocation.GetDirectory(), "Themes"),
                                 () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
                                     .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
-                                translations));
+                                translations),
+                            new AboutSettingsViewModel(translations));
                     });
 
                     splashModel.SetStatus("Splash_Hymns");

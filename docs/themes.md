@@ -110,11 +110,17 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `Button.round-large` | Play and pause |
 | `Button.player-control` | Previous, stop, and next |
 | `Button.pill` and `ToggleButton.pill` | Clear, crossfade, shuffle, and other pills |
+| `Button.primary` | The filled action on a settings page, such as save and add folder |
 | `Button.icon` | Icon buttons such as settings, open, and save |
+| `Button.mode` | Light and dark cards on the appearance page. Add `selected` on the current mode |
+| `Button.swatch` | A color cell on the text page. Add `selected` on the current color |
+| `Button.pos` | One cell of the overlay-position monitor. Add `selected` on the current cell |
 | `Button.icon.danger` | Close and delete |
 | `Slider.flat` | The seek bar and the volume slider |
 | `TextBox.search` | Library search |
-| `ComboBox` and `ComboBoxItem` | The display picker |
+| `TextBox.field` | A text box on a settings page |
+| `ComboBox` and `ComboBoxItem` | The display picker and settings dropdowns |
+| `ComboBox.plain` | A dropdown drawn inside `Border.icon-field` |
 | `TabItem` | Tab headers |
 | `ScrollBar` | Every list |
 | `ContextMenu` and `MenuItem` | Row menus |
@@ -122,12 +128,16 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `ListBoxItem.playlist` | A playlist row. Add `current` on the row that is playing |
 | `ListBoxItem.sidebar` | A library row |
 | `ListBoxItem.preview` | A short row in a dialog |
-| `ListBoxItem.settings-nav` | A settings page in the sidebar |
+| `ListBoxItem.settings-nav` | A settings page in the sidebar. The selected row uses `Primary` for the text and the icon |
 | `Border.column-header` and `TextBlock.column-header` | Playlist column titles |
 | `Border.card` | The splash card and settings cards |
+| `Border.icon-field` | A settings dropdown with a leading icon |
+| `Border.monitor` | The overlay-position grid |
 | `Border.panel` | The library and playlist panels |
 | `Border.playlist-row.missing` | A playlist row whose file is missing |
 | `TextBlock.title` | Page and splash titles |
+| `TextBlock.section` | A heading inside a settings page |
+| `TextBlock.field` | The label above a settings control |
 | `TextBlock.subtitle` | The line under a page title |
 | `TextBlock.muted` | Status lines and empty states |
 | `HyperlinkButton` | Links in settings |
@@ -146,7 +156,7 @@ Bindings use the names below. Renaming one breaks skins that already use it.
 | `TitleBar` | `TitleBarTheme` | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, `OpenSettingsCommand`, `Screens`, `SelectedScreen` |
 | `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `Volume`, `IsMuted`, `ToggleMuteCommand`. Previous and next are `PreviousCommand` and `NextCommand` on the control. |
 | `PlaylistToolbar` | `PlaylistToolbarTheme` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | `TitleText`, `OpenPlaylistCommand`, `SavePlaylistCommand`, `OpenTip`, `SaveTip`, `IsCrossfadeOn`, `CrossfadeText`, `CrossfadeTip`, `IsShuffleOn`, `ShuffleText`, `ShuffleTip`, `ClearCommand`, `ClearText`, `ClearTip` |
-| `SettingsShell` | `SettingsShellTheme` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage`, `SettingsCaption`. A page has `Title` and `IconKey`. The placeholder page has `Title` and `Description`. |
+| `SettingsShell` | `SettingsShellTheme` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage`, `SettingsCaption`. A page has `Title` and `IconKey`. The placeholder page has `Title` and `Description`. The mouse wheel selects the next or previous page, and leaves the wheel alone when it is over a slider or a scroller that can still move. |
 
 This sample stacks play above stop. The same idea moves any other part: put the named parts in the order and place you want.
 

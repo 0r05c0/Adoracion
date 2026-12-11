@@ -6,6 +6,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <conv:IconKeyConverter x:Key="IconKeyConverter"/>
+            <conv:EqualTextConverter x:Key="EqualTextConverter"/>
+            <conv:HexBrushConverter x:Key="HexBrushConverter"/>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Adoracion.App/Themes/Icons.axaml"/>
             </ResourceDictionary.MergedDictionaries>

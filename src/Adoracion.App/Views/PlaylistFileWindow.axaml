@@ -1,19 +1,15 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Adoracion.App.Controls"
         xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
         x:Class="Adoracion.App.Views.PlaylistFileWindow"
         x:DataType="vm:PlaylistFileViewModel"
-        Title="Playlist"
-        Width="420"
-        Height="360"
-        WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="16">
-    <TextBox DockPanel.Dock="Top" PlaceholderText="Name" Text="{Binding Name}" Margin="0,0,0,8" />
-    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
-      <Button Content="Save" Command="{Binding SaveCommand}" />
-      <Button Content="Open" Command="{Binding OpenCommand}" />
-      <Button Content="Delete" Command="{Binding DeleteCommand}" />
-    </StackPanel>
-    <ListBox ItemsSource="{Binding Names}" SelectedItem="{Binding SelectedName}" />
-  </DockPanel>
+        Title="{Binding TitleText}"
+        Width="400"
+        Height="500"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        WindowDecorations="None"
+        Background="Transparent">
+  <controls:PlaylistFileDialog Theme="{DynamicResource PlaylistFileDialogTheme}"/>
 </Window>

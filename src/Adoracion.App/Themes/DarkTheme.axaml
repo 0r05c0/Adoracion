@@ -190,6 +190,25 @@
     <Style Selector="Button.pill:disabled">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
+    <Style Selector="Button.primary">
+        <Setter Property="MinWidth" Value="100"/>
+        <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover">
+        <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button.primary:pressed">
+        <Setter Property="Opacity" Value="0.8"/>
+    </Style>
+    <Style Selector="Button.primary:disabled">
+        <Setter Property="Opacity" Value="0.5"/>
+    </Style>
     <Style Selector="ToggleButton.pill">
         <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
@@ -368,6 +387,18 @@
         <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
         <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="TextBox.search.duplicate /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="TextBox.search.duplicate:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="TextBox.search.duplicate:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderThickness" Value="2"/>
     </Style>
     <Style Selector="TextBox:disabled">
         <Setter Property="Opacity" Value="0.4"/>
@@ -712,6 +743,55 @@
                     <ToggleButton Name="PART_Shuffle" Grid.Column="5" Classes="pill" Content="{Binding ShuffleText}" IsChecked="{Binding IsShuffleOn, Mode=TwoWay}" ToolTip.Tip="{Binding ShuffleTip}" Margin="4,0"/>
                     <Button Name="PART_Clear" Grid.Column="6" Classes="pill" Content="{Binding ClearText}" Command="{Binding ClearCommand}" ToolTip.Tip="{Binding ClearTip}" Margin="4,0"/>
                 </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="PlaylistFileDialogTheme" TargetType="controls:PlaylistFileDialog">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource AppBackground}" BorderBrush="{DynamicResource Primary}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Window}" Padding="20">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" x:DataType="vm:PlaylistFileViewModel">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+                            <TextBlock Name="PART_Title" Classes="title" Text="{Binding TitleText}" Foreground="{DynamicResource Primary}" VerticalAlignment="Center"/>
+                            <Button Name="PART_Close" Grid.Column="1" Classes="icon danger" Width="32" Height="32" IsCancel="True" HorizontalAlignment="Right">
+                                <PathIcon Data="{DynamicResource CloseIcon}" Width="12" Height="12"/>
+                            </Button>
+                        </Grid>
+                        <TextBlock Name="PART_NameLabel" Grid.Row="1" Classes="muted" Text="{Binding NameLabel}" Margin="0,0,0,5" IsVisible="{Binding IsSaveMode}"/>
+                        <Grid Grid.Row="2" Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsSaveMode}">
+                                <TextBox Name="PART_Name" Classes="search" Classes.duplicate="{Binding NameTaken}" Text="{Binding Name}" PlaceholderText="{Binding NamePlaceholder}" Padding="12,0,36,0"/>
+                                <Button Name="PART_ClearName" Classes="icon" Command="{Binding ClearNameCommand}" HorizontalAlignment="Right" Margin="0,0,6,0" Width="28" Height="28">
+                                    <PathIcon Data="{DynamicResource CloseIcon}" Width="10" Height="10"/>
+                                </Button>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsOpenMode}">
+                                <ComboBox Name="PART_Selector" ItemsSource="{Binding FilteredNames}" SelectedItem="{Binding SelectedName}" Text="{Binding FilterText}" IsEditable="True" PlaceholderText="{Binding SelectPlaceholder}" HorizontalAlignment="Stretch"/>
+                                <Button Name="PART_Delete" Grid.Column="1" Classes="icon danger" Command="{Binding DeleteCommand}" IsEnabled="{Binding CanDelete}" ToolTip.Tip="{Binding DeleteTip}" Width="32" Height="32" Margin="8,0,0,0">
+                                    <PathIcon Data="{DynamicResource CloseIcon}" Width="12" Height="12" Foreground="{DynamicResource Danger}"/>
+                                </Button>
+                            </Grid>
+                        </Grid>
+                        <TextBlock Name="PART_Duplicate" Grid.Row="3" Classes="muted" Text="{Binding DuplicateText}" Foreground="{DynamicResource Danger}" IsVisible="{Binding NameTaken}" Margin="0,0,0,8"/>
+                        <TextBlock Name="PART_ItemsLabel" Grid.Row="4" Classes="muted" Text="{Binding ItemsLabel}" Margin="0,0,0,5"/>
+                        <ListBox Name="PART_Preview" Grid.Row="5" Classes="preview" ItemsSource="{Binding Preview}" Background="{DynamicResource ItemBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Margin="0,0,0,20">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PlaylistPreviewItem">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="8,2">
+                                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}" ToolTip.Tip="{Binding Title}"/>
+                                        <Button Grid.Column="1" Classes="icon" Command="{Binding $parent[ListBox].((vm:PlaylistFileViewModel)DataContext).RemovePreviewCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding $parent[ListBox].((vm:PlaylistFileViewModel)DataContext).RemoveTip}" Width="20" Height="20">
+                                            <PathIcon Data="{DynamicResource CloseIcon}" Width="10" Height="10" Foreground="{DynamicResource Danger}"/>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                            <Button Name="PART_Cancel" Classes="pill" Content="{Binding CancelText}" MinWidth="100" IsCancel="True"/>
+                            <Button Name="PART_Accept" Classes="primary" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}" IsEnabled="{Binding CanAccept}" MinWidth="100"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </ControlTemplate>
         </Setter>
     </ControlTheme>

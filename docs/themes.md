@@ -112,8 +112,9 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `Button.pill` and `ToggleButton.pill` | Clear, crossfade, shuffle, and other pills |
 | `Button.icon` | Icon buttons such as settings, open, and save |
 | `Button.icon.danger` | Close and delete |
+| `Button.primary` | The filled button on the save and open playlist dialog |
 | `Slider.flat` | The seek bar and the volume slider |
-| `TextBox.search` | Library search |
+| `TextBox.search` | Library search. Add `duplicate` when a playlist name is already saved |
 | `ComboBox` and `ComboBoxItem` | The display picker |
 | `TabItem` | Tab headers |
 | `ScrollBar` | Every list |
@@ -146,6 +147,7 @@ Bindings use the names below. Renaming one breaks skins that already use it.
 | `TitleBar` | `TitleBarTheme` | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, `OpenSettingsCommand`, `Screens`, `SelectedScreen` |
 | `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `Volume`, `IsMuted`, `ToggleMuteCommand`. Previous and next are `PreviousCommand` and `NextCommand` on the control. |
 | `PlaylistToolbar` | `PlaylistToolbarTheme` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | `TitleText`, `OpenPlaylistCommand`, `SavePlaylistCommand`, `OpenTip`, `SaveTip`, `IsCrossfadeOn`, `CrossfadeText`, `CrossfadeTip`, `IsShuffleOn`, `ShuffleText`, `ShuffleTip`, `ClearCommand`, `ClearText`, `ClearTip` |
+| `PlaylistFileDialog` | `PlaylistFileDialogTheme` | `PART_Title`, `PART_Close`, `PART_NameLabel`, `PART_Name`, `PART_ClearName`, `PART_Selector`, `PART_Delete`, `PART_Duplicate`, `PART_ItemsLabel`, `PART_Preview`, `PART_Cancel`, `PART_Accept` | `TitleText`, `IsSaveMode`, `IsOpenMode`, `NameLabel`, `Name`, `NameTaken`, `NamePlaceholder`, `ClearNameCommand`, `FilteredNames`, `SelectedName`, `FilterText`, `SelectPlaceholder`, `DeleteCommand`, `DeleteTip`, `DuplicateText`, `ItemsLabel`, `Preview`, `RemovePreviewCommand`, `RemoveTip`, `CancelText`, `AcceptText`, `AcceptCommand`. A preview row has `Title`. |
 | `SettingsShell` | `SettingsShellTheme` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage`, `SettingsCaption`. A page has `Title` and `IconKey`. The placeholder page has `Title` and `Description`. |
 
 This sample stacks play above stop. The same idea moves any other part: put the named parts in the order and place you want.

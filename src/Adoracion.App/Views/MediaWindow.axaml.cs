@@ -4,15 +4,19 @@ using Avalonia.Markup.Xaml;
 using System;
 using System.ComponentModel;
 using Adoracion.App.Controls;
+using Adoracion.App.Media;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Input;
+using Adoracion.Core.Media;
 
 namespace Adoracion.App.Views
 {
     public partial class MediaWindow : Window
     {
+        private readonly StillImageLoader _stills = new();
         private VideoSurface? _videoSurface;
         private ImageViewer? _imgViewer;
+        private ImageViewer? _idleImage;
         private AudienceOverlayViewModel? _overlay;
         private AudienceViewModel? _audience;
         private bool _closing;
@@ -22,7 +26,15 @@ namespace Adoracion.App.Views
             InitializeComponent();
             _videoSurface = this.FindControl<VideoSurface>("VideoSurfaceControl");
             _imgViewer = this.FindControl<ImageViewer>("ImgViewer");
+            _idleImage = this.FindControl<ImageViewer>("IdleImage");
+            _imgViewer?.UseLoader(_stills);
+            _idleImage?.UseLoader(_stills);
         }
+
+        /// <summary>
+        /// Gets the pixel width used when decoding a still for this window.
+        /// </summary>
+        public int StillDecodeWidth => ScreenPixelWidth();
 
         /// <summary>
         /// Gets the surface that paints frames from the active engine.
@@ -51,6 +63,7 @@ namespace Adoracion.App.Views
 
             _overlay = overlay;
             _overlay.CloseRequested += OnCloseRequested;
+            ApplyIdleImage();
             foreach (var name in new[] { "AudienceOverlay", "OverlayClose" })
             {
                 var control = this.FindControl<Control>(name);
@@ -122,13 +135,71 @@ namespace Adoracion.App.Views
             {
                 _audience.PropertyChanged += OnAudienceChanged;
                 _audience.ShowRequested += OnShowRequested;
+                ApplyPlaylistImage();
+                ApplyIdleImage();
             }
+        }
+
+        /// <inheritdoc />
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            // The screen size is known after the window is placed, so the decode width can match it.
+            ApplyPlaylistImage();
+            ApplyIdleImage();
         }
 
         private void OnAudienceChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(AudienceViewModel.ImagePath) && _audience?.ImagePath is { } path)
-                _imgViewer?.SetImage(path);
+            if (e.PropertyName is nameof(AudienceViewModel.ImagePath)
+                or nameof(AudienceViewModel.Phase)
+                or nameof(AudienceViewModel.IsImageVisible)
+                or nameof(AudienceViewModel.IsVideoVisible))
+            {
+                ApplyPlaylistImage();
+                ApplyIdleImage();
+            }
+        }
+
+        private void ApplyPlaylistImage()
+        {
+            if (_imgViewer is null)
+                return;
+
+            if (_audience?.IsImageVisible == true && _audience.ImagePath is { } path)
+                _imgViewer.SetImage(path, StillDecodeWidth);
+            else
+                _imgViewer.Clear();
+        }
+
+        private void ApplyIdleImage()
+        {
+            if (_idleImage is null)
+                return;
+
+            if (_overlay?.BackgroundPath is { Length: > 0 } path
+                && _audience is not null
+                && !_audience.IsImageVisible
+                && !_audience.IsVideoVisible)
+            {
+                _idleImage.SetImage(path, StillDecodeWidth);
+                _idleImage.IsVisible = _idleImage.DecodedWidth > 0;
+                return;
+            }
+
+            _idleImage.Clear();
+            _idleImage.IsVisible = false;
+        }
+
+        private int ScreenPixelWidth()
+        {
+            var screen = Screens?.ScreenFromWindow(this);
+            if (screen is not null && screen.Bounds.Width > 0)
+                return screen.Bounds.Width;
+
+            var scale = RenderScaling <= 0 ? 1 : RenderScaling;
+            var scaled = (int)Math.Round(Bounds.Width * scale);
+            return scaled > 0 ? scaled : 0;
         }
     }
 }

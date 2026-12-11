@@ -76,12 +76,14 @@ public class AudienceOverlayTests
             var on = Overlay(background: "True", path, text: "");
             var shown = new AudienceOverlayViewModel(new FakePlaybackService(), on, new QueueScheduler(), _ => true);
             Assert.True(shown.ShowBackground);
+            Assert.Equal(path, shown.BackgroundPath);
             Assert.Equal(AudienceAppearance.FallbackText, shown.Text);
             Assert.Equal("TopRight", shown.Position);
 
             var missing = Overlay(background: "True", path, text: "Amen");
             var hidden = new AudienceOverlayViewModel(new FakePlaybackService(), missing, new QueueScheduler(), _ => false);
             Assert.False(hidden.ShowBackground);
+            Assert.Null(hidden.BackgroundPath);
             Assert.Equal("Amen", hidden.Text);
         }
         finally

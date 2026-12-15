@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.IO;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
+using Adoracion.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace Adoracion.Infrastructure.Playlists;
@@ -28,7 +29,7 @@ public sealed class SqlitePlaylistStore : IPlaylistStore
     private readonly object _gate = new();
 
     /// <summary>
-    /// Opens or creates playlists.db, copies a legacy file once, and migrates a name-keyed schema.
+    /// Opens or creates playlists.db, copies a legacy file once, migrates a name-keyed schema, and removes that legacy file when that is safe.
     /// </summary>
     /// <param name="appDataDirectory">The directory that will contain playlists.db.</param>
     /// <param name="legacyDatabasePath">An old playlists.db beside the executable.</param>
@@ -272,14 +273,7 @@ public sealed class SqlitePlaylistStore : IPlaylistStore
 
     private void CopyLegacyDatabaseOnce(string? legacyDatabasePath)
     {
-        if (File.Exists(_databasePath) || string.IsNullOrWhiteSpace(legacyDatabasePath) || !File.Exists(legacyDatabasePath))
-            return;
-
-        var legacyFullPath = Path.GetFullPath(legacyDatabasePath);
-        if (string.Equals(legacyFullPath, Path.GetFullPath(_databasePath), StringComparison.OrdinalIgnoreCase))
-            return;
-
-        File.Copy(legacyFullPath, _databasePath);
+        LegacyInstallFile.CopyDatabaseOnce(_databasePath, legacyDatabasePath);
     }
 
     private static bool TableExists(SqliteConnection connection, string name, SqliteTransaction? transaction = null)

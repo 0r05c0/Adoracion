@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.IO;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Library;
+using Adoracion.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace Adoracion.Infrastructure.Favorites;
@@ -29,7 +30,7 @@ public sealed class SqliteFavoriteStore : IFavoriteStore
     private readonly object _gate = new();
 
     /// <summary>
-    /// Opens or creates favorites.db and copies a legacy file once when the app-data file is absent.
+    /// Opens or creates favorites.db, copies a legacy file once when the app-data file is absent, and removes that legacy file when that is safe.
     /// </summary>
     /// <param name="appDataDirectory">The directory that will contain favorites.db.</param>
     /// <param name="comparer">The path comparer from the library scan.</param>
@@ -151,14 +152,7 @@ public sealed class SqliteFavoriteStore : IFavoriteStore
 
     private void CopyLegacyDatabaseOnce(string? legacyDatabasePath)
     {
-        if (File.Exists(_databasePath) || string.IsNullOrWhiteSpace(legacyDatabasePath) || !File.Exists(legacyDatabasePath))
-            return;
-
-        var legacyFullPath = Path.GetFullPath(legacyDatabasePath);
-        if (string.Equals(legacyFullPath, Path.GetFullPath(_databasePath), StringComparison.OrdinalIgnoreCase))
-            return;
-
-        File.Copy(legacyFullPath, _databasePath);
+        LegacyInstallFile.CopyDatabaseOnce(_databasePath, legacyDatabasePath);
     }
 
     private void EnsureSchema()

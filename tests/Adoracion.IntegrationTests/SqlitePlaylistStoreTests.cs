@@ -66,7 +66,7 @@ public class SqlitePlaylistStoreTests
     }
 
     /// <summary>
-    /// An old playlists.db beside the executable is copied once, then migrated.
+    /// An old playlists.db beside the executable is copied once, then migrated, and that old file is removed.
     /// </summary>
     [Fact]
     public void Copies_a_legacy_database_once()
@@ -75,14 +75,18 @@ public class SqlitePlaylistStoreTests
         using var appData = new TemporaryFolder();
         CreateNameKeyedDatabase(Path.Combine(legacyDirectory.Path, "playlists.db"));
 
-        var store = new SqlitePlaylistStore(appData.Path, Path.Combine(legacyDirectory.Path, "playlists.db"));
+        var legacyFile = Path.Combine(legacyDirectory.Path, "playlists.db");
+        var store = new SqlitePlaylistStore(appData.Path, legacyFile);
         Assert.Equal(new[] { "a.mp3", "b.mp3" }, Names(store.Load("Sunday")));
+        Assert.False(File.Exists(legacyFile));
         store.Save("Sunday", [new MediaFile { Name = "kept.mp3" }]);
 
         using var replacementDirectory = new TemporaryFolder();
-        CreateNameKeyedDatabase(Path.Combine(replacementDirectory.Path, "playlists.db"));
-        var reopened = new SqlitePlaylistStore(appData.Path, Path.Combine(replacementDirectory.Path, "playlists.db"));
+        var replacementFile = Path.Combine(replacementDirectory.Path, "playlists.db");
+        CreateNameKeyedDatabase(replacementFile);
+        var reopened = new SqlitePlaylistStore(appData.Path, replacementFile);
         Assert.Equal(new[] { "kept.mp3" }, Names(reopened.Load("Sunday")));
+        Assert.True(File.Exists(replacementFile));
     }
 
     private static string[] Names(IReadOnlyList<MediaFile> items) =>

@@ -45,7 +45,7 @@ public class SqliteSettingsStoreTests
     }
 
     /// <summary>
-    /// Keys missing from the database are imported from JSON, and existing rows are left alone.
+    /// Keys missing from the database are imported from JSON, existing rows are left alone, and the JSON file is removed.
     /// </summary>
     [Fact]
     public void Imports_json_once_per_missing_key()
@@ -60,6 +60,7 @@ public class SqliteSettingsStoreTests
 
         var store = new SqliteSettingsStore(appData.Path, userSettingsJsonPath: jsonPath);
         Assert.Equal("Dark", store.GetSetting(SettingKeys.ThemeMode, "Light"));
+        Assert.False(File.Exists(jsonPath));
         store.SetSetting(SettingKeys.ThemeMode, "Light");
 
         File.WriteAllText(jsonPath, JsonSerializer.Serialize(new Dictionary<string, string>
@@ -74,7 +75,7 @@ public class SqliteSettingsStoreTests
     }
 
     /// <summary>
-    /// An old database beside the executable is copied only when the app-data file does not exist.
+    /// An old database beside the executable is copied only when the app-data file does not exist, and that copy is then removed.
     /// </summary>
     [Fact]
     public void Copies_a_legacy_database_once()
@@ -87,14 +88,17 @@ public class SqliteSettingsStoreTests
         var legacyFile = Path.Combine(legacyDirectory.Path, "settings.db");
         var store = new SqliteSettingsStore(appData.Path, legacyFile);
         Assert.Equal("es", store.GetSetting(SettingKeys.Language, "en"));
+        Assert.False(File.Exists(legacyFile));
         store.SetSetting(SettingKeys.Language, "en");
 
         using var legacyReplacement = new TemporaryFolder();
         var replacement = new SqliteSettingsStore(legacyReplacement.Path);
         replacement.SetSetting(SettingKeys.Language, "fr");
+        var replacementFile = Path.Combine(legacyReplacement.Path, "settings.db");
 
-        var reopened = new SqliteSettingsStore(appData.Path, Path.Combine(legacyReplacement.Path, "settings.db"));
+        var reopened = new SqliteSettingsStore(appData.Path, replacementFile);
         Assert.Equal("en", reopened.GetSetting(SettingKeys.Language, "es"));
+        Assert.True(File.Exists(replacementFile));
     }
 
     private sealed class TemporaryFolder : IDisposable

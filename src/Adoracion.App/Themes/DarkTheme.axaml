@@ -917,6 +917,9 @@
                                 <DataTemplate DataType="vm:GeneralSettingsViewModel">
                                     <views:GeneralSettingsView/>
                                 </DataTemplate>
+                                <DataTemplate DataType="vm:PlaybackSettingsPage" x:DataType="vm:PlaybackSettingsPage">
+                                    <views:PlaybackSettingsView DataContext="{Binding Settings}"/>
+                                </DataTemplate>
                                 <DataTemplate DataType="vm:FoldersSettingsViewModel">
                                     <views:FoldersSettingsView/>
                                 </DataTemplate>

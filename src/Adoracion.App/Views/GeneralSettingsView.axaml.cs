@@ -16,25 +16,14 @@ using Avalonia.Markup.Xaml;
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// Language, logging, crossfade, and the media engine.
+/// The language page. Logging, crossfade, and the media engine are on the playback page.
 /// </summary>
 public partial class GeneralSettingsView : UserControl
 {
     /// <summary>
-    /// Creates the general settings page.
+    /// Creates the language page.
     /// </summary>
-    public GeneralSettingsView()
-    {
-        InitializeComponent();
-        if (EngineList is not null)
-            EngineList.ContainerPrepared += OnEnginePrepared;
-    }
+    public GeneralSettingsView() => InitializeComponent();
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
-
-    private static void OnEnginePrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        if (e.Container is Control item && sender is ComboBox list && e.Index >= 0 && e.Index < list.ItemCount && list.Items[e.Index] is ViewModels.EngineOption option)
-            item.IsEnabled = option.Enabled;
-    }
 }

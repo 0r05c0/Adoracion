@@ -114,6 +114,8 @@ public partial class GeneralSettingsViewModel : ObservableObject
         Languages = translations?.Languages.ToArray() ?? new[] { Translations.DefaultLanguage };
         Title = Text("Section_Language_Title", "Language");
         Description = Text("Section_Language_Description", "Choose your preferred language.");
+        PlaybackTitle = Text("Section_Playback_Title", "Playback");
+        PlaybackDescription = Text("Section_Playback_Description", "Logging, crossfade, and the media engine.");
         LanguageLabel = Text("Label_Language", "Language");
         LoggingLabel = Text("Checkbox_Logging", "Enable logging");
         CrossfadeLabel = Text("Checkbox_Crossfade", "Crossfade");
@@ -129,6 +131,12 @@ public partial class GeneralSettingsViewModel : ObservableObject
 
     /// <summary>Gets the page description.</summary>
     public string Description { get; }
+
+    /// <summary>Gets the playback page title.</summary>
+    public string PlaybackTitle { get; }
+
+    /// <summary>Gets the playback page description.</summary>
+    public string PlaybackDescription { get; }
 
     /// <summary>Gets the language field label.</summary>
     public string LanguageLabel { get; }

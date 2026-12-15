@@ -42,7 +42,7 @@ public class SettingsLayoutTests
         var converter = new IconKeyConverter();
         foreach (var key in new[]
                  {
-                     "FolderIcon", "LanguageIcon", "MonitorIcon", "ContrastIcon",
+                     "FolderIcon", "LanguageIcon", "PlayArrowIcon", "MonitorIcon", "ContrastIcon",
                      "PaletteIcon", "UpdateIcon", "InfoIcon"
                  })
         {
@@ -53,18 +53,18 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
-    /// The sidebar lists seven pages. The third page is the screen page.
+    /// The sidebar lists eight pages. The fourth page is the screen page.
     /// </summary>
     [AvaloniaFact]
-    public void Sidebar_lists_seven_pages_and_the_third_is_screen()
+    public void Sidebar_lists_eight_pages_and_the_fourth_is_screen()
     {
         var window = new SettingsWindow { DataContext = new SettingsViewModel() };
         window.Show();
 
         var sidebar = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_Sidebar");
-        Assert.Equal(7, sidebar.Items.Count);
+        Assert.Equal(8, sidebar.Items.Count);
 
-        sidebar.SelectedIndex = 2;
+        sidebar.SelectedIndex = 3;
         var content = window.GetVisualDescendants().Single(control => control.Name == "PART_Content");
         var text = string.Join(" ", content.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
         Assert.Contains("Screen Selection", text);
@@ -121,7 +121,7 @@ public class SettingsLayoutTests
         Wheel(sidebar, window, deltaY: 1);
         Assert.Equal(0, sidebar.SelectedIndex);
 
-        sidebar.SelectedIndex = 4;
+        sidebar.SelectedIndex = 5;
         window.UpdateLayout();
         var scroll = shell.GetVisualDescendants().OfType<ScrollViewer>()
             .Where(viewer => !viewer.GetVisualAncestors().Contains(sidebar))
@@ -130,12 +130,12 @@ public class SettingsLayoutTests
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 1);
 
         Wheel(scroll, window, deltaY: 1);
-        Assert.Equal(3, sidebar.SelectedIndex);
+        Assert.Equal(4, sidebar.SelectedIndex);
 
-        sidebar.SelectedIndex = 4;
+        sidebar.SelectedIndex = 5;
         window.UpdateLayout();
         Wheel(scroll, window, deltaY: -1);
-        Assert.Equal(4, sidebar.SelectedIndex);
+        Assert.Equal(5, sidebar.SelectedIndex);
 
         window.Close();
     }

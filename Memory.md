@@ -50,7 +50,7 @@ Already in the repo, and not a finished story:
 
 ## Next work
 
-Story 36: the Linux Flatpak. Story 33, the update check, is still open. Story 38, favorite marks, is still open.
+Story 36: the Linux Flatpak. Story 33, the update check, is still open. Story 38, favorite marks, is still open. Story 45 is open: Windows taskbar thumbnail buttons for previous, play/pause, stop, and next. The port is `IThumbnailToolbarService`. Linux and macOS register a no-op.
 
 Story 43 landed: double-click a playlist row to start it. A single click, and Next or Previous while stopped, only move the selection. A missing file shows the dialog, sets the missing flag, and leaves the playing row where it is. Crossfade on ramps the volume. Crossfade off starts at the current volume. An image does not ramp. A double-click on the star or the remove button does not play, and a drag that moves the pointer reorders.
 

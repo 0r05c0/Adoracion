@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core;
@@ -72,7 +73,19 @@ namespace Adoracion.App.ViewModels
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
             _playbackService.PlaybackStateChanged += _playbackStateChangedHandler;
+            _playbackService.VisualizerChanged += OnVisualizerChanged;
+            PullBars();
         }
+
+        /// <summary>
+        /// Gets the card bars, as a fraction of the theme height. Silence and stop stay at the short rest height.
+        /// </summary>
+        public IReadOnlyList<double> CardBars { get; private set; } = VisualizerBars.Scale(null, VisualizerBars.CardCount);
+
+        /// <summary>
+        /// Gets the time still to play, in the transport format.
+        /// </summary>
+        public string RemainingText => TimeText.Format(DurationMs - CurrentTimeMs);
 
         /// <summary>
         /// Occurs once when the playhead reaches the end of the current item.
@@ -171,6 +184,7 @@ namespace Adoracion.App.ViewModels
                         _playbackService.SetTime(value);
 
                     OnPropertyChanged(nameof(CurrentTimeText));
+                    OnPropertyChanged(nameof(RemainingText));
                 }
             }
         }
@@ -188,6 +202,7 @@ namespace Adoracion.App.ViewModels
                 if (SetProperty(ref _durationMs, value))
                 {
                     OnPropertyChanged(nameof(DurationText));
+                    OnPropertyChanged(nameof(RemainingText));
                     OnPropertyChanged(nameof(SeekMaximumMs));
                 }
             }
@@ -388,7 +403,16 @@ namespace Adoracion.App.ViewModels
 
             _disposed = true;
             _playbackService.PlaybackStateChanged -= _playbackStateChangedHandler;
+            _playbackService.VisualizerChanged -= OnVisualizerChanged;
             _clock.Stop();
+        }
+
+        private void OnVisualizerChanged(object? sender, EventArgs e) => _scheduler.Post(PullBars);
+
+        private void PullBars()
+        {
+            CardBars = VisualizerBars.Scale(_playbackService.VisualizerLevels, VisualizerBars.CardCount);
+            OnPropertyChanged(nameof(CardBars));
         }
     }
 }

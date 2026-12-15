@@ -30,10 +30,29 @@ namespace Adoracion.Infrastructure.Services
         private int _framePitch;
         private int _pictureWidth;
         private int _pictureHeight;
+        private readonly LevelFeed _levels = new();
+        private PcmSpeaker? _speaker;
+        private int _speakerVolume = 100;
+        private volatile bool _audioPaused;
+        private MediaPlayer.LibVLCAudioPlayCb? _audioPlay;
+        private MediaPlayer.LibVLCAudioPauseCb? _audioPause;
+        private MediaPlayer.LibVLCAudioResumeCb? _audioResume;
+        private MediaPlayer.LibVLCAudioFlushCb? _audioFlush;
+        private MediaPlayer.LibVLCAudioDrainCb? _audioDrain;
 
         public bool IsPlaying => _mediaPlayer?.IsPlaying ?? false;
 
         public event EventHandler? PlaybackStateChanged;
+
+        /// <summary>Gets the levels copied from the audio callback. Pause and stop clear them.</summary>
+        public IReadOnlyList<double> VisualizerLevels => _levels.Levels;
+
+        /// <summary>Occurs when <see cref="VisualizerLevels"/> changes.</summary>
+        public event EventHandler? VisualizerChanged
+        {
+            add => _levels.Changed += value;
+            remove => _levels.Changed -= value;
+        }
 
         /// <summary>
         /// Occurs when a video callback copies a BGRA frame.
@@ -109,6 +128,7 @@ namespace Adoracion.Infrastructure.Services
                 _mediaPlayer = new MediaPlayer(_libVLC);
                 AttachEvents();
                 EnableFrameCallbacks();
+                EnableLevelTap();
             }
             catch (Exception ex)
             {
@@ -136,6 +156,65 @@ namespace Adoracion.Infrastructure.Services
             _displayCallback = OnVideoDisplay;
             _mediaPlayer.SetVideoFormatCallbacks(_formatCallback, _cleanupCallback);
             _mediaPlayer.SetVideoCallbacks(_lockCallback, null, _displayCallback);
+        }
+
+        /// <summary>
+        /// Copies PCM from LibVLC and writes that same PCM to the speakers.
+        /// The callback is not installed when no speaker can be opened, because a listen-only callback replaces LibVLC's output and would silence playback.
+        /// </summary>
+        private void EnableLevelTap()
+        {
+            if (_mediaPlayer is null)
+                return;
+
+            if (!PcmSpeaker.TryOpen(44100, 2, out var speaker) || speaker is null)
+                return;
+
+            _speaker = speaker;
+            _audioPlay = OnAudioPlay;
+            _audioPause = OnAudioPause;
+            _audioResume = OnAudioResume;
+            _audioFlush = OnAudioFlush;
+            _audioDrain = OnAudioDrain;
+            _mediaPlayer.SetAudioFormat("FL32", 44100, 2);
+            _mediaPlayer.SetAudioCallbacks(_audioPlay, _audioPause, _audioResume, _audioFlush, _audioDrain);
+        }
+
+        private void OnAudioPlay(IntPtr data, IntPtr samples, uint count, long pts)
+        {
+            try
+            {
+                if (_audioPaused || samples == IntPtr.Zero || count == 0)
+                    return;
+
+                var frames = (int)count;
+                var length = frames * 2;
+                if (length <= 0 || length > 44100 * 2)
+                    return;
+
+                var copy = new float[length];
+                Marshal.Copy(samples, copy, 0, length);
+                _levels.Publish(AudioMeter.Measure(copy, 2, 44100));
+                _speaker?.Write(AudioMeter.ScaleForSpeakers(copy, _speakerVolume));
+            }
+            catch (Exception)
+            {
+                // The callback is on LibVLC's audio thread. A meter failure must not take the player down.
+            }
+        }
+
+        private void OnAudioPause(IntPtr data, long pts)
+        {
+            _audioPaused = true;
+            _levels.Clear();
+        }
+
+        private void OnAudioResume(IntPtr data, long pts) => _audioPaused = false;
+
+        private void OnAudioFlush(IntPtr data, long pts) => _levels.Clear();
+
+        private void OnAudioDrain(IntPtr data)
+        {
         }
 
         private void AttachEvents()
@@ -224,17 +303,30 @@ namespace Adoracion.Infrastructure.Services
             if (_mediaPlayer == null) return;
 
             if (_mediaPlayer.State == VLCState.Playing)
+            {
                 _mediaPlayer.Pause();
+                _audioPaused = true;
+                _levels.Clear();
+            }
             else if (_mediaPlayer.State == VLCState.Paused)
+            {
+                _audioPaused = false;
                 _mediaPlayer.Play();
+            }
         }
 
-        public void Stop() => _mediaPlayer?.Stop();
+        public void Stop()
+        {
+            _mediaPlayer?.Stop();
+            _audioPaused = false;
+            _levels.Clear();
+        }
 
         public void SetVolume(int volume)
         {
+            _speakerVolume = Math.Clamp(volume, 0, 100);
             if (_mediaPlayer != null)
-                _mediaPlayer.Volume = volume;
+                _mediaPlayer.Volume = _speakerVolume;
         }
 
         public long GetTime()
@@ -284,6 +376,9 @@ namespace Adoracion.Infrastructure.Services
             _libVLC?.Dispose();
             _mediaPlayer = null;
             _libVLC = null;
+            _speaker?.Dispose();
+            _speaker = null;
+            _levels.Clear();
             if (_frameHandle.IsAllocated)
                 _frameHandle.Free();
         }

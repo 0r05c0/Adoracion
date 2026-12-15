@@ -75,6 +75,8 @@ Views use these names, not the palette names. Each brush follows the palette, ex
 | `Danger` | `Palette_Danger` | Destructive buttons |
 | `MissingBackground` | `Palette_MissingBackground` | Missing playlist rows |
 | `MissingForeground` | `Palette_MissingForeground` | Text on those rows |
+| `VisualizerBar` | `Palette_Primary` | The bars in the transport card |
+| `MiniVisualizerBar` | `Palette_OnPrimary` | The three bars on the playing playlist row |
 | `DisplayInfoBackground` | a gradient, not the palette | Audience display info. Dark runs `#02003A` to `#00000e`. Light runs `#000000` to `#026957`. |
 | `PrimaryColor` | the primary color, for animation | Motion that needs a color rather than a brush |
 | `OnPrimaryColor` | the on-primary color | The same, for content on primary |
@@ -100,6 +102,15 @@ Views use these names, not the palette names. Each brush follows the palette, ex
 | `FontSize_Title` | Page and splash titles |
 | `FontSize_Body` | Ordinary text |
 | `FontSize_Caption` | Captions and column headers |
+| `FontSize_TimeRemaining` | The time still to play, above the transport bars |
+| `Size_VisualizerCardWidth` | The width of the transport level card |
+| `Size_VisualizerCardHeight` | The height of the transport level card |
+| `Size_VisualizerBarWidth` | One bar in the transport card |
+| `Size_VisualizerBarHeight` | The full height of those bars |
+| `Size_VisualizerBarGap` | The space between bars, on the card and on a row |
+| `Size_MiniVisualizerBarWidth` | One of the three bars on the playing row |
+| `Size_MiniVisualizerBarHeight` | The full height of those three bars |
+| `Radius_VisualizerBar` | The corner radius of a level bar |
 
 ## Section 5 — control classes
 
@@ -131,7 +142,9 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `ListBoxItem.preview` | A short row in a dialog |
 | `ListBoxItem.settings-nav` | A settings page in the sidebar. The selected row uses `Primary` for the text and the icon |
 | `Border.column-header` and `TextBlock.column-header` | Playlist column titles |
-| `Border.card` | The splash card and settings cards |
+| `Border.card` | The splash card, the settings cards, and the transport level card |
+| `Border.level-bar` | One bar in the transport card. Its scale comes from `CardBars` |
+| `Border.mini-level-bar` | One of the three bars on the playing playlist row |
 | `Border.icon-field` | A settings dropdown with a leading icon |
 | `Border.monitor` | The overlay-position grid |
 | `Border.panel` | The library and playlist panels |
@@ -155,7 +168,7 @@ Bindings use the names below. Renaming one breaks skins that already use it.
 | `SplashCard` | `SplashCardTheme` | `PART_Logo`, `PART_Title`, `PART_Status`, `PART_Progress` | `StatusText`, `IsBusy` |
 | `OperatorLayout` | `OperatorLayoutTheme` | `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, `PART_TransportSlot` | `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent` |
 | `TitleBar` | `TitleBarTheme` | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, `OpenSettingsCommand`, `Screens`, `SelectedScreen` |
-| `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `Volume`, `IsMuted`, `ToggleMuteCommand`. Previous and next are `PreviousCommand` and `NextCommand` on the control. |
+| `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_Levels`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `RemainingText`, `CardBars`, `Volume`, `IsMuted`, `ToggleMuteCommand`. Previous and next are `PreviousCommand` and `NextCommand` on the control. `PART_Levels` is the card with the time remaining and the bars. A playlist row that is playing binds `ShowsBars` and `RowBars` in place of `Index`. |
 | `PlaylistToolbar` | `PlaylistToolbarTheme` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | `TitleText`, `OpenPlaylistCommand`, `SavePlaylistCommand`, `OpenTip`, `SaveTip`, `IsCrossfadeOn`, `CrossfadeText`, `CrossfadeTip`, `IsShuffleOn`, `ShuffleText`, `ShuffleTip`, `ClearCommand`, `ClearText`, `ClearTip` |
 | `PlaylistFileDialog` | `PlaylistFileDialogTheme` | `PART_Title`, `PART_Close`, `PART_NameLabel`, `PART_Name`, `PART_ClearName`, `PART_Selector`, `PART_Delete`, `PART_Duplicate`, `PART_ItemsLabel`, `PART_Preview`, `PART_Cancel`, `PART_Accept` | `TitleText`, `IsSaveMode`, `IsOpenMode`, `NameLabel`, `Name`, `NameTaken`, `NamePlaceholder`, `ClearNameCommand`, `FilteredNames`, `SelectedName`, `FilterText`, `SelectPlaceholder`, `DeleteCommand`, `DeleteTip`, `DuplicateText`, `ItemsLabel`, `Preview`, `RemovePreviewCommand`, `RemoveTip`, `CancelText`, `AcceptText`, `AcceptCommand`. A preview row has `Title`. |
 | `SettingsShell` | `SettingsShellTheme` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage`, `SettingsCaption`. A page has `Title` and `IconKey`. The placeholder page has `Title` and `Description`. The playback page is a `PlaybackSettingsPage` whose `Settings` is the language draft. The mouse wheel selects the next or previous page, and leaves the wheel alone when it is over a slider or a scroller that can still move. |

@@ -81,7 +81,7 @@ public class PlayerLayoutTests
                  {
                      "PART_TitleBarSlot", "PART_LibrarySlot", "PART_PlaylistSlot", "PART_TransportSlot",
                      "PART_DragArea", "PART_Logo", "PART_DisplayPicker", "PART_Settings", "PART_Minimize",
-                     "PART_Maximize", "PART_Close", "PART_Seek", "PART_Preview", "PART_Previous",
+                     "PART_Maximize", "PART_Close", "PART_Seek", "PART_Levels", "PART_Preview", "PART_Previous",
                      "PART_PlayPause", "PART_Stop", "PART_Next", "PART_Volume", "PART_Mute",
                      "PART_Title", "PART_Open", "PART_Save", "PART_Crossfade", "PART_Shuffle", "PART_Clear"
                  })

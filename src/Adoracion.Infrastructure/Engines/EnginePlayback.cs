@@ -58,6 +58,12 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     /// </summary>
     public event EventHandler? PlaybackStateChanged;
 
+    /// <summary>Gets the levels from the active engine.</summary>
+    public IReadOnlyList<double> VisualizerLevels => _engine?.VisualizerLevels ?? [];
+
+    /// <summary>Occurs when the active engine publishes new levels.</summary>
+    public event EventHandler? VisualizerChanged;
+
     /// <summary>
     /// Reads the saved engine without changing it.
     /// </summary>
@@ -186,8 +192,11 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
             _active = MediaEngineKind.Native;
         }
 
-        _engine!.SetVolume(_volume);
+        _engine!.VisualizerChanged += OnVisualizer;
+        _engine.SetVolume(_volume);
     }
+
+    private void OnVisualizer(object? sender, EventArgs args) => VisualizerChanged?.Invoke(this, EventArgs.Empty);
 
     private bool AttachLibVlc()
     {
@@ -234,6 +243,9 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
 
     private void ReleaseEngine()
     {
+        if (_engine is not null)
+            _engine.VisualizerChanged -= OnVisualizer;
+
         switch (_engine)
         {
             case PlaybackService libVlc:

@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Scheduling;
 
 namespace Adoracion.App.ViewModels;
 
@@ -27,15 +28,18 @@ public partial class VisualizerViewModel : ObservableObject
     public const double FullHeight = 64;
 
     private readonly IPlaybackService _playback;
+    private readonly IUiScheduler _scheduler;
 
     /// <summary>
     /// Creates the visualizer and reads the current levels.
     /// </summary>
     /// <param name="playback">The playback port. Tests pass a fake.</param>
-    public VisualizerViewModel(IPlaybackService playback)
+    /// <param name="scheduler">Posts level updates onto the operator thread. Tests omit it.</param>
+    public VisualizerViewModel(IPlaybackService playback, IUiScheduler? scheduler = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
-        _playback.VisualizerChanged += (_, _) => Pull();
+        _scheduler = scheduler ?? new ImmediateScheduler();
+        _playback.VisualizerChanged += (_, _) => _scheduler.Post(Pull);
         Pull();
     }
 

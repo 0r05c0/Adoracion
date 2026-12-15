@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 44 drives the operator bars and the playing-row bars from the playback port. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -1724,6 +1724,7 @@ Menu text is `Menu_OpenInExplorer` in `resources/Languages.json`, copied from th
 
 - A fake `IDriveSource`: one drive has no menu; two drives list both and the selection switches the folder; a removed selected drive clears; an empty snapshot leaves the tab empty.
 
+
 ## Story 43 — Double-click a playlist row
 
 **Branch:** `story/43-playlist-double-click`  
@@ -1758,6 +1759,41 @@ Menu text is `Menu_OpenInExplorer` in `resources/Languages.json`, copied from th
 - A second single click does not call play.
 - A missing path calls the dialog and does not call play.
 - Crossfade on ramps the volume. Crossfade off starts at the current volume.
+
+## Story 44 — Bars that follow the music
+
+**Branch:** `story/44-music-bars`  
+**Depends on:** 12, 13, 14, 15, 34
+
+**User story:** As an operator, I want the transport bars and the playing playlist row to move with the music.
+
+**Description:** Story 34 reads `IPlaybackService.VisualizerLevels` on the audience window. The port still defaults to an empty list, and Media Foundation, GStreamer, and LibVLC never publish levels, so those bars stay hidden. v1 draws 15 random bars in `VisualizerContainer`, in the small card on the left of the transport, under the time remaining. v1 also hides the playlist index of the playing row and shows three short animated bars (`MiniVisualizer`). Those v1 bars do not read audio. This story does.
+
+The operator card sits on the left of the player controls. Time remaining is on top, in the existing time format (`mm:ss`, or `hh:mm:ss` from one hour). About 15 bars sit underneath. Their heights follow levels from 0 to 1 published by the playback port. Silence keeps them short. Stop and pause clear the motion. The audience `VisualizerView` uses the same levels. The video miniature stays (`PART_Preview`).
+
+While a playlist row is the one playing, its `#` column hides the index and shows three short bars that move with those same levels. Any other row shows its index. Stop brings the index back.
+
+Each engine publishes levels from inside its adapter. GStreamer tees the audio, keeps `autoaudiosink`, and reads a level meter on the other branch. Media Foundation reads samples in front of the audio renderer without replacing it. LibVLC copies PCM from an audio callback and still sends the sound to the speakers. A callback that only listens must not silence playback. The view model reads `VisualizerLevels` only. It does not reference an engine type. Tests publish levels through a fake port and do not open a sound device.
+
+Bar brushes and sizes are `DynamicResource` keys in `DarkTheme.axaml`. Views do not use hex colors for the bars.
+
+**WPF sources:** `VisualizerContainer` and `TimeLeftTextBlock` in `Main.xaml`, `MiniVisualizer` in the playlist index cell, `InitializeVisualizer`, `VisualizerTimer_Tick`, and `ResetVisualizer` in `Main.xaml.cs`
+
+**Avalonia destination:** `PlayerViewModel`, `PlaylistItem`, `PlaylistView`, `TransportBarTheme`, the three engine adapters, and `docs/themes.md`
+
+**Acceptance criteria:**
+
+- The card on the left of the transport shows the time remaining and about 15 bars. The video miniature stays.
+- Bar height follows levels from 0 to 1. Silence keeps the bars short. Stop and pause clear the motion.
+- The audience visualizer uses the same levels.
+- The playing row hides its index and shows three bars. Any other row keeps its index. Stop brings the index back.
+- GStreamer still sends sound to `autoaudiosink` and reads a level branch. Media Foundation does not replace the audio renderer. LibVLC does not silence playback.
+- The view model does not reference an engine type. Tests do not open a sound device.
+
+**Required tests:**
+
+- Fake levels move the card bars and the three row bars. Silence and stop reset them. A row that is not playing keeps its index.
+- A GStreamer launch description still contains `autoaudiosink` and a level branch. The test reads the string and does not build a pipeline.
 
 ## Future: macOS
 

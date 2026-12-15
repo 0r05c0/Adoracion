@@ -35,13 +35,14 @@ public class GStreamerPlaybackTests
     }
 
     /// <summary>
-    /// The playbin sends audio to the desktop sink and scales the volume.
+    /// The playbin keeps the desktop sink, scales the volume, and tees a level branch. No pipeline is built.
     /// </summary>
     [Fact]
     public void Launch_description_includes_the_audio_sink_and_volume()
     {
         var description = GStreamerPlayback.LaunchDescription("file:///tmp/hymn.mp3", 80);
-        Assert.Contains("audio-sink=\"autoaudiosink\"", description, StringComparison.Ordinal);
+        Assert.Contains("autoaudiosink", description, StringComparison.Ordinal);
+        Assert.Contains("name=level", description, StringComparison.Ordinal);
         Assert.Contains("volume=0.80", description, StringComparison.Ordinal);
         Assert.Contains("videosink", description, StringComparison.Ordinal);
     }

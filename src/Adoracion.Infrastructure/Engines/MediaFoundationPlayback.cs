@@ -41,6 +41,7 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     private bool _disposed;
     private volatile int _volume = 100;
     private volatile MediaFoundationAudio? _audio;
+    private readonly LevelFeed _levels = new();
 
     /// <summary>
     /// Gets the extensions Media Foundation plays. WebM, FLV, and MKV are excluded.
@@ -86,6 +87,16 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     /// </summary>
     public event EventHandler? PlaybackStateChanged;
 
+    /// <summary>Gets the levels read in front of the audio renderer. Pause and stop clear them.</summary>
+    public IReadOnlyList<double> VisualizerLevels => _levels.Levels;
+
+    /// <summary>Occurs when <see cref="VisualizerLevels"/> changes.</summary>
+    public event EventHandler? VisualizerChanged
+    {
+        add => _levels.Changed += value;
+        remove => _levels.Changed -= value;
+    }
+
     /// <summary>
     /// Opens <paramref name="filePath"/> and starts reading frames.
     /// </summary>
@@ -129,6 +140,9 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
 
         _paused = !_paused;
         IsPlaying = !_paused;
+        if (_paused)
+            _levels.Clear();
+
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -156,6 +170,8 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
             _timeMs = 0;
             PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        _levels.Clear();
     }
 
     /// <summary>
@@ -261,7 +277,10 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
             Interlocked.Exchange(ref _durationMs, ReadDuration(reader));
 
             if (audio is not null)
+            {
                 audio.Failed += OnAudioFailed;
+                audio.LevelsMeasured += OnLevels;
+            }
 
             audio?.SetVolume(_volume);
             _audio = audio;
@@ -381,9 +400,21 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
         }
         finally
         {
+            if (audio is not null)
+                audio.LevelsMeasured -= OnLevels;
+
             _audio = null;
             audio?.Dispose();
+            _levels.Clear();
         }
+    }
+
+    private void OnLevels(double[] levels)
+    {
+        if (levels.Length == 0)
+            _levels.Clear();
+        else
+            _levels.Publish(levels);
     }
 
     private void OnAudioFailed(object? sender, string message)

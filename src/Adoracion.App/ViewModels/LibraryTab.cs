@@ -65,4 +65,9 @@ public sealed class LibraryTab
     /// Gets whether this tab is the USB tab, which shows an icon instead of a title.
     /// </summary>
     public bool IsUsb => Title == LibraryViewModel.UsbTitle;
+
+    /// <summary>
+    /// Gets whether this tab is the hymns folder. Only that tab opens the folder from a right-click.
+    /// </summary>
+    public bool IsHymns => Title == LibraryViewModel.HymnsTitle;
 }

@@ -78,6 +78,36 @@ public class LocalizationTests
         Assert.Equal("Play", localization.GetString("Button_Play", "missing"));
     }
 
+    /// <summary>
+    /// Every shipped language has the library right-click label from the WPF catalog.
+    /// </summary>
+    [Fact]
+    public void Every_language_has_the_open_in_explorer_menu()
+    {
+        var root = FindRepositoryRoot();
+        var catalog = LanguageCatalogLoader.Load(Path.Combine(root, "resources", "Languages.json"));
+        Assert.NotEmpty(catalog);
+
+        foreach (var (code, table) in catalog)
+        {
+            Assert.True(table.TryGetValue("Menu_OpenInExplorer", out var text), code);
+            if (WpfOpenInExplorer.TryGetValue(code, out var expected))
+                Assert.Equal(expected, text);
+            else
+                Assert.False(string.IsNullOrWhiteSpace(text));
+        }
+    }
+
+    private static readonly Dictionary<string, string> WpfOpenInExplorer = new()
+    {
+        ["en"] = "Open in Explorer",
+        ["es"] = "Abrir en Explorador",
+        ["pt"] = "Abrir no Explorador",
+        ["it"] = "Apri in Esplora File",
+        ["ru"] = "Открыть в проводнике",
+        ["ja"] = "エクスプローラーで開く"
+    };
+
     private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog() =>
         new Dictionary<string, IReadOnlyDictionary<string, string>>
         {

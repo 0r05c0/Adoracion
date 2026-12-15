@@ -1670,6 +1670,35 @@ Himnos, folder, and USB rows do not get a star. The only way to add a favorite i
 - The same path is not deleted.
 - A locked or failing delete does not throw.
 
+## Story 41 — Right-click the library
+
+**Branch:** `story/41-library-context-menu`  
+**Depends on:** 6, 7, 20
+
+**User story:** As an operator, I want to right-click the Hymns tab to open that folder, and right-click a library row to reveal that file.
+
+**Description:** Restore the v1 library menus. The Hymns tab shows `Menu_OpenInExplorer` and calls the hymns-folder command (`OpenHymnsFolder_Click`). Each library row shows the same label and reveals that file (`OpenInExplorer_Click`). Favorites, a folder tab, and USB do not get a tab menu. The row menu is on Hymns, Favorites, a folder tab, and USB. A missing file reveals its parent folder. `IFileReveal` is Explorer on Windows and `xdg-open` on Linux. Tests use a fake reveal and do not start a process. The folder button at the bottom stays. The menu uses the `ContextMenu` and `MenuItem` styles already in `DarkTheme.axaml`. The item icon is `FolderOpenIcon`.
+
+Menu text is `Menu_OpenInExplorer` in `resources/Languages.json`, copied from the WPF catalog for every language this repo has.
+
+**WPF sources:** `LocalTabContextMenu` in `Main.xaml` (`Menu_OpenInExplorer`, `OpenHymnsFolder_Click`) and `OpenInExplorer_Click` in `Main.xaml.cs`
+
+**Avalonia destination:** `LibraryView`, `LibraryViewModel`, `LibraryTab`, and `resources/Languages.json`
+
+**Acceptance criteria:**
+
+- The menu appears on the Hymns tab only, and on each library row (Hymns, Favorites, a folder tab, and USB).
+- The Hymns action reveals the hymns folder from `HymnLibraryLocation`.
+- A row action reveals that file. A missing file reveals its parent folder.
+- The label is `Menu_OpenInExplorer`.
+- The open-folder button at the bottom stays.
+- Tests do not start Explorer or `xdg-open`.
+
+**Required tests:**
+
+- Headless: the Hymns tab and a library row expose the menu and the commands. Favorites, a folder tab, and USB do not expose a tab menu.
+- The view model calls `IFileReveal` with the folder or the file. A fake records the path.
+
 ## Future: macOS
 
 Not a current pull request. The ports from the Windows and Linux work stay as they are.

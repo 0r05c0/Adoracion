@@ -11,12 +11,15 @@
  */
 
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Markup.Xaml;
+using Adoracion.App.ViewModels;
+using Adoracion.Core.Media;
 
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// Library tabs, search, and the hymns folder button.
+/// Library tabs, search, the hymns folder button, and the right-click menus.
 /// </summary>
 public partial class LibraryView : UserControl
 {
@@ -26,15 +29,58 @@ public partial class LibraryView : UserControl
     public LibraryView()
     {
         InitializeComponent();
-        if (LibraryRows is not null)
-            LibraryRows.ContainerPrepared += OnRowPrepared;
+
+        // Load does not assign the x:Name fields, so the lists are found by name.
+        var tabs = this.FindControl<ListBox>("FavoritesTab");
+        var rows = this.FindControl<ListBox>("LibraryRows");
+        if (tabs is not null)
+            tabs.ContainerPrepared += OnTabPrepared;
+        if (rows is not null)
+            rows.ContainerPrepared += OnRowPrepared;
     }
 
-    private static void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    // The hymns tab opens its folder. Favorites, a folder tab, and USB do not get that menu.
+    private void OnTabPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        if (e.Container is ListBoxItem item)
-            item.Classes.Set("sidebar", true);
+        if (sender is not ListBox tabs || e.Container is not ListBoxItem item)
+            return;
+
+        if (ItemAt(tabs, e.Index) is LibraryTab { IsHymns: true })
+            item.ContextMenu ??= CreateOpenMenu(nameof(LibraryViewModel.OpenHymnsFolderCommand));
+        else
+            item.ContextMenu = null;
     }
+
+    private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (sender is not ListBox rows || e.Container is not ListBoxItem item)
+            return;
+
+        item.Classes.Set("sidebar", true);
+        item.ContextMenu ??= CreateOpenMenu(nameof(LibraryViewModel.RevealItemCommand));
+        if (item.ContextMenu.Items[0] is MenuItem entry)
+            entry.CommandParameter = ItemAt(rows, e.Index) is MediaFile file ? file.FilePath : null;
+    }
+
+    private static object? ItemAt(ListBox list, int index) =>
+        index >= 0 && index < list.Items.Count ? list.Items[index] : null;
+
+    private ContextMenu CreateOpenMenu(string commandName)
+    {
+        var entry = new MenuItem();
+        entry.Bind(MenuItem.HeaderProperty, MenuBinding(nameof(LibraryViewModel.OpenInExplorerLabel)));
+        entry.Bind(MenuItem.CommandProperty, MenuBinding(commandName));
+        var icon = new PathIcon();
+        icon.Bind(PathIcon.DataProperty, this.GetResourceObservable("FolderOpenIcon"));
+        entry.Icon = icon;
+
+        var menu = new ContextMenu();
+        menu.Items.Add(entry);
+        return menu;
+    }
+
+    private Binding MenuBinding(string member) =>
+        new("DataContext." + member) { Source = this };
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 }

@@ -30,6 +30,7 @@ public class VideoSurface : UserControl
     private readonly Image _image = new() { Stretch = Avalonia.Media.Stretch.Uniform };
     private readonly StillImageLoader _stills = new();
     private Bitmap? _leased;
+    private bool _showingStill;
 
     /// <summary>
     /// Creates an empty surface.
@@ -76,6 +77,7 @@ public class VideoSurface : UserControl
         }
 
         DropLease();
+        _showingStill = false;
         _image.Source = bitmap;
         FrameWidth = frame.Width;
         FrameHeight = frame.Height;
@@ -102,6 +104,7 @@ public class VideoSurface : UserControl
 
         var previous = _leased;
         _leased = bitmap;
+        _showingStill = true;
         _image.Source = bitmap;
         FrameWidth = bitmap.PixelSize.Width;
         FrameHeight = bitmap.PixelSize.Height;
@@ -112,10 +115,22 @@ public class VideoSurface : UserControl
     }
 
     /// <summary>
+    /// Removes a still image and leaves a video frame in place.
+    /// </summary>
+    public void ClearStill()
+    {
+        if (!_showingStill)
+            return;
+
+        Clear();
+    }
+
+    /// <summary>
     /// Removes the picture so the surface matches a hidden audience video.
     /// </summary>
     public void Clear()
     {
+        _showingStill = false;
         DropLease();
         _image.Source = null;
         FrameWidth = 0;

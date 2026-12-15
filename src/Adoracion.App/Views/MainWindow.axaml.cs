@@ -81,12 +81,16 @@ namespace Adoracion.App.Views
             if (preview is null)
                 return;
 
-            if (audience.IsVideoVisible)
-                return;
-
-            if (audience.IsImageVisible && !string.IsNullOrWhiteSpace(audience.ImagePath))
+            var still = audience.MiniaturePath;
+            if (!string.IsNullOrWhiteSpace(still))
             {
-                preview.ShowStill(audience.ImagePath);
+                preview.ShowStill(still);
+                return;
+            }
+
+            if (audience.IsVideoVisible)
+            {
+                preview.ClearStill();
                 return;
             }
 

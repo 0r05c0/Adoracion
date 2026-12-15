@@ -44,7 +44,7 @@ public class SqliteFavoriteStoreTests
     }
 
     /// <summary>
-    /// An old favorites.db beside the executable is copied only when the app-data file is absent.
+    /// An old favorites.db beside the executable is copied only when the app-data file is absent, and that old file is removed.
     /// </summary>
     [Fact]
     public void Copies_a_legacy_database_once()
@@ -56,6 +56,7 @@ public class SqliteFavoriteStoreTests
 
         var store = new SqliteFavoriteStore(appData.Path, _windowsPaths, legacy.DatabasePath);
         Assert.True(store.Contains(@"d:\hymn.mp3"));
+        Assert.False(File.Exists(legacy.DatabasePath));
         store.Add(@"D:\Other.mp3");
 
         using var replacementDirectory = new TemporaryFolder();
@@ -66,6 +67,7 @@ public class SqliteFavoriteStoreTests
         Assert.True(reopened.Contains(@"D:\Hymn.mp3"));
         Assert.True(reopened.Contains(@"D:\Other.mp3"));
         Assert.False(reopened.Contains(@"E:\New.mp3"));
+        Assert.True(File.Exists(replacement.DatabasePath));
     }
 
     private sealed class TemporaryFolder : IDisposable

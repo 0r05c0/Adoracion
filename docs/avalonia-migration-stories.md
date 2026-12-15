@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -444,7 +444,7 @@ Add `LICENSE` (GPL v3 text) at the repository root and state "GPL-3.0-or-later" 
 
 **User story:** As an operator, I want my settings to survive a restart, including inside Flatpak where the install folder is read-only.
 
-**Description:** `ISettingsStore` in Core, its in-memory fake in the test projects, and a SQLite adapter. Keys include language, logging, crossfade, media engine, theme name, theme mode, selected screen, overlay appearance keys, and the extra media-folder list. Import `UserSettings.json` once when the database has no row for that key. Database files go in the OS app-data directory, not the install directory and not the Music folder. If an old `settings.db` exists beside the executable and the app-data file does not, copy it once.
+**Description:** `ISettingsStore` in Core, its in-memory fake in the test projects, and a SQLite adapter. Keys include language, logging, crossfade, media engine, theme name, theme mode, selected screen, overlay appearance keys, and the extra media-folder list. Import `UserSettings.json` once when the database has no row for that key. Database files go in the OS app-data directory, not the install directory and not the Music folder. If an old `settings.db` exists beside the executable and the app-data file does not, copy it once. Story 40 deletes that file after the copy, and deletes `UserSettings.json` after a finished import.
 
 **WPF sources:** `Services/AppSettingsService.cs`, `Services/SettingsRepository.cs`, `UserSettings.json`, `Helpers/AppearanceSettings.cs`
 
@@ -519,7 +519,7 @@ The default folder is `Adoracion` under the user's Music directory, created on f
 
 **User story:** As an operator, I want to mark tracks as favorites and have that list survive a restart.
 
-**Description:** `IFavoriteStore`, its fake, and a SQLite adapter. `favorites.db` is created in the same app-data directory as story 5. It is not next to the executable and not inside the hymns folder. If an old `favorites.db` already exists beside the executable and the app-data file does not, copy it once. Add, remove, and lookup are case-insensitive.
+**Description:** `IFavoriteStore`, its fake, and a SQLite adapter. `favorites.db` is created in the same app-data directory as story 5. It is not next to the executable and not inside the hymns folder. If an old `favorites.db` already exists beside the executable and the app-data file does not, copy it once. Story 40 deletes that file after the copy. Add, remove, and lookup are case-insensitive.
 
 **WPF sources:** `Services/FavoritesService.cs`
 
@@ -543,7 +543,7 @@ The default folder is `Adoracion` under the user's Music directory, created on f
 
 **User story:** As an operator, I want to save a named playlist and open it later in the same order.
 
-**Description:** `IPlaylistStore`, its fake, and a SQLite adapter. Save replaces items. List names. Load in `SortOrder`. Delete. Exists. Migrate the old schema that keyed items by playlist name to the schema that keys them by playlist id. The database file lives in app data, same as story 5. If an old `playlists.db` exists beside the executable and the app-data file does not, copy it once, then migrate it.
+**Description:** `IPlaylistStore`, its fake, and a SQLite adapter. Save replaces items. List names. Load in `SortOrder`. Delete. Exists. Migrate the old schema that keyed items by playlist name to the schema that keys them by playlist id. The database file lives in app data, same as story 5. If an old `playlists.db` exists beside the executable and the app-data file does not, copy it once, then migrate it. Story 40 deletes that file after the copy.
 
 **WPF sources:** `Services/PlaylistService.cs`
 
@@ -1637,6 +1637,38 @@ Himnos, folder, and USB rows do not get a star. The only way to add a favorite i
 - End of track while an image is showing does not change the row.
 - Next while that image is showing starts the neighbor.
 - The miniature path is the same path the audience is showing.
+
+## Story 40 — Remove the old database files after copy
+
+**Branch:** `story/40-remove-legacy-databases`  
+**Depends on:** 5, 8, 9
+
+**User story:** As an operator, I want the old database files beside the program to disappear after they have been copied into the app-data folder, so a second copy is not left behind.
+
+**Description:** After `settings.db`, `playlists.db`, `favorites.db`, and `UserSettings.json` have been copied or imported into the OS app-data folder, delete the old files beside the executable. Stories 5, 8, and 9 still copy a legacy database only when the app-data file is absent. Delete runs only after that copy, or after the JSON import, has finished and the app-data file exists. When the legacy path and the app-data path are the same file, do not delete it. When the app-data file already existed before this launch, delete the legacy database only when the two files are byte-identical. A different leftover stays. A JSON file that cannot be imported stays. A failed delete is ignored and startup still opens the app-data database. Do not delete the hymns folder, extra media folders, or anything under Music.
+
+**WPF sources:** none. The WPF app kept these files beside the executable.
+
+**Avalonia destination:** `SqliteSettingsStore`, `SqlitePlaylistStore`, and `SqliteFavoriteStore`. `ServiceCollectionExtensions` already points the legacy paths at `AppContext.BaseDirectory`.
+
+**Acceptance criteria:**
+
+- A copied legacy database is removed. The app-data file remains and opens.
+- A legacy database that matches the existing app-data file byte for byte is removed.
+- A legacy database that differs from the existing app-data file stays.
+- The same path is not deleted.
+- `UserSettings.json` is removed after its keys have been imported, and only when `settings.db` exists. A file that is not JSON stays.
+- A delete that fails does not throw. The app-data database still opens.
+- The hymns folder, extra media folders, and files under Music are not deleted.
+
+**Required tests:**
+
+- Temp directories, not the real app-data folder and not the real Music folder.
+- Copy, then the source is gone.
+- An identical leftover is removed.
+- A different leftover stays.
+- The same path is not deleted.
+- A locked or failing delete does not throw.
 
 ## Future: macOS
 

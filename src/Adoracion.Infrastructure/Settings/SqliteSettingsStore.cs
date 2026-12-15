@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Adoracion.Core.Settings;
+using Adoracion.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace Adoracion.Infrastructure.Settings;
@@ -28,7 +29,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
     private readonly string _databasePath;
 
     /// <summary>
-    /// Opens or creates settings.db, copies a legacy file once, and imports missing JSON keys once.
+    /// Opens or creates settings.db, copies a legacy file once, imports missing JSON keys once, and removes those legacy files when that is safe.
     /// </summary>
     /// <param name="appDataDirectory">The directory that will contain settings.db.</param>
     /// <param name="legacyDatabasePath">An old settings.db beside the executable. Copied only when the app-data file is absent.</param>
@@ -106,16 +107,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
 
     private void CopyLegacyDatabaseOnce(string? legacyDatabasePath)
     {
-        if (File.Exists(_databasePath))
-            return;
-        if (string.IsNullOrWhiteSpace(legacyDatabasePath) || !File.Exists(legacyDatabasePath))
-            return;
-
-        var legacyFullPath = Path.GetFullPath(legacyDatabasePath);
-        if (string.Equals(legacyFullPath, Path.GetFullPath(_databasePath), StringComparison.OrdinalIgnoreCase))
-            return;
-
-        File.Copy(legacyFullPath, _databasePath);
+        LegacyInstallFile.CopyDatabaseOnce(_databasePath, legacyDatabasePath);
     }
 
     private void EnsureSchema()
@@ -135,6 +127,9 @@ public sealed class SqliteSettingsStore : ISettingsStore
     private void ImportMissingJsonKeys(string? userSettingsJsonPath)
     {
         if (string.IsNullOrWhiteSpace(userSettingsJsonPath) || !File.Exists(userSettingsJsonPath))
+            return;
+
+        if (LegacyInstallFile.IsSameFile(userSettingsJsonPath, _databasePath))
             return;
 
         Dictionary<string, string>? settings;
@@ -171,6 +166,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
         }
 
         transaction.Commit();
+        LegacyInstallFile.RemoveAfterImport(_databasePath, userSettingsJsonPath);
     }
 
     private bool TryRead(string key, out string value)

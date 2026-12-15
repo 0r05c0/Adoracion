@@ -1,0 +1,125 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using Adoracion.App.Services;
+using Adoracion.App.ViewModels;
+using Adoracion.App.Views;
+using Adoracion.Core.Media;
+using Adoracion.Core.Playlists;
+
+namespace Adoracion.UITests;
+
+/// <summary>
+/// The save and open dialog is built from the theme parts.
+/// </summary>
+public class PlaylistFileDialogTests
+{
+    /// <summary>
+    /// Save shows the name box. Open shows the selector. Both keep the preview and the buttons.
+    /// </summary>
+    [AvaloniaFact]
+    public void Save_and_open_expose_their_parts()
+    {
+        var files = new PlaylistFileViewModel(new MemoryPlaylists(), new IdleDialog());
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+
+        Assert.True(Find<TextBox>(window, "PART_Name").IsVisible);
+        Assert.False(Find<ComboBox>(window, "PART_Selector").IsEffectivelyVisible);
+        foreach (var part in new[] { "PART_Title", "PART_Close", "PART_NameLabel", "PART_ClearName", "PART_Duplicate", "PART_ItemsLabel", "PART_Preview", "PART_Cancel", "PART_Accept", "PART_Delete" })
+            Assert.Contains(part, Names(window));
+
+        window.Close();
+
+        files.BeginOpen();
+        window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        Assert.False(Find<TextBox>(window, "PART_Name").IsEffectivelyVisible);
+        Assert.True(Find<ComboBox>(window, "PART_Selector").IsVisible);
+        window.Close();
+    }
+
+    /// <summary>
+    /// Typing in the open list narrows the names. A taken save name marks the box.
+    /// </summary>
+    [AvaloniaFact]
+    public void Open_filter_and_duplicate_name_reach_the_controls()
+    {
+        var store = new MemoryPlaylists();
+        store.Save("Sunday", new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        store.Save("Choir", new[] { new MediaFile { Name = "Amen", FilePath = "amen.mp3", Type = MediaType.Audio } });
+        var files = new PlaylistFileViewModel(store, new IdleDialog());
+        files.BeginOpen();
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+
+        var combo = Find<ComboBox>(window, "PART_Selector");
+        combo.Text = "sun";
+        Assert.Equal(new[] { "Sunday" }, files.FilteredNames.ToArray());
+        window.Close();
+
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        var accept = Find<Button>(window, "PART_Accept");
+        Assert.False(accept.IsEnabled);
+        files.Name = "Evening";
+        Assert.True(accept.IsEnabled);
+        files.Name = "sunday";
+        var name = Find<TextBox>(window, "PART_Name");
+        Assert.Contains("duplicate", name.Classes);
+        Assert.False(files.CanAccept);
+        Assert.False(accept.IsEnabled);
+        window.Close();
+    }
+
+    private static T Find<T>(Control root, string name)
+        where T : Control =>
+        root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+
+    private static HashSet<string?> Names(Control root) =>
+        root.GetVisualDescendants().OfType<Control>().Select(control => control.Name).ToHashSet();
+
+    private sealed class IdleDialog : IDialogService
+    {
+        public Task<DialogOutcome> ConfirmAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> AlertAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> ShowErrorAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+    }
+
+    private sealed class MemoryPlaylists : IPlaylistStore
+    {
+        private readonly Dictionary<string, List<MediaFile>> _playlists = new(StringComparer.Ordinal);
+
+        public void Save(string name, IReadOnlyList<MediaFile> items) =>
+            _playlists[name] = items.ToList();
+
+        public IReadOnlyList<string> ListNames() => _playlists.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+        public IReadOnlyList<MediaFile> Load(string name) =>
+            _playlists.TryGetValue(name, out var items) ? items : [];
+
+        public void Delete(string name) => _playlists.Remove(name);
+
+        public bool Exists(string name) => _playlists.ContainsKey(name);
+    }
+}

@@ -11,6 +11,7 @@
  */
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -38,7 +39,7 @@ public sealed class AvaloniaDialogService : IDialogService
 
     private static async Task<DialogOutcome> ShowAsync(string message, string title, bool showCancel)
     {
-        var owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var owner = ActiveWindow();
         if (owner is null)
             return DialogOutcome.Dismiss;
 
@@ -52,5 +53,14 @@ public sealed class AvaloniaDialogService : IDialogService
         {
             return DialogOutcome.Dismiss;
         }
+    }
+
+    private static Window? ActiveWindow()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return null;
+
+        // A modal playlist dialog is the active window. The question has to open on top of it.
+        return desktop.Windows.LastOrDefault(window => window.IsActive) ?? desktop.MainWindow;
     }
 }

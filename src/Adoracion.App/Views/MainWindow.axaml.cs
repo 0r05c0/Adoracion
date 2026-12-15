@@ -29,7 +29,7 @@ namespace Adoracion.App.Views
         // These are injected by App.axaml.cs via Initialize() after construction,
         // keeping the parameterless constructor available for the XAML designer.
         private FilePickerService? _filePickerService;
-        private PlaylistFileViewModel? _playlistFiles;
+        private PlaylistViewModel? _playlist;
         private SettingsWindow? _settings;
         private Func<SettingsViewModel>? _createSettings;
         private ISettingsStore? _screenSettings;
@@ -99,6 +99,7 @@ namespace Adoracion.App.Views
         /// <param name="playlist">The playlist panel.</param>
         public void WirePlaylist(PlaylistViewModel playlist)
         {
+            _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
             var transport = this.FindControl<TransportBar>("Transport");
             if (transport is null)
                 return;
@@ -124,17 +125,11 @@ namespace Adoracion.App.Views
         /// <param name="create">Builds the settings view model.</param>
         public void UseSettings(Func<SettingsViewModel> create) => _createSettings = create;
 
-        /// <summary>
-        /// Receives Ctrl+S and Ctrl+O for the saved-playlist dialog.
-        /// </summary>
-        /// <param name="files">The save and open commands.</param>
-        public void AttachPlaylistFiles(PlaylistFileViewModel files) => _playlistFiles = files;
-
         /// <inheritdoc />
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (_playlistFiles is null)
+            if (_playlist is null)
                 return;
 
             var key = e.Key switch
@@ -149,7 +144,7 @@ namespace Adoracion.App.Views
             var modifiers = e.KeyModifiers.HasFlag(KeyModifiers.Control)
                 ? OperatorModifiers.Control
                 : OperatorModifiers.None;
-            _ = _playlistFiles.ApplyHotkeyAsync(key, modifiers);
+            _ = _playlist.ApplyHotkeyAsync(key, modifiers);
         }
 
         /// <summary>

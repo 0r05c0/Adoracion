@@ -43,6 +43,7 @@ namespace Adoracion.App
             services.AddAdoracionInfrastructure(); // registers logging and playback service
             services.AddSingleton<IFilePickerService, FilePickerService>();
             services.AddSingleton<IDialogService, AvaloniaDialogService>();
+            services.AddSingleton<IPlaylistFilePrompt, AvaloniaPlaylistFilePrompt>();
             var windows = OperatingSystem.IsWindows();
             services.AddSingleton<IFileReveal>(_ => StartupSelection.Reveal(windows) == StartupSelection.Windows
                 ? (IFileReveal)new WindowsFileReveal()
@@ -108,8 +109,6 @@ namespace Adoracion.App
                         playlist = provider.GetRequiredService<PlaylistViewModel>();
                         mainWindow.Playlist.DataContext = playlist;
                         mainWindow.WirePlaylist(playlist);
-                        if (playlist.Files is not null)
-                            mainWindow.AttachPlaylistFiles(playlist.Files);
                     }
 
                     var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();

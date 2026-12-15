@@ -11,13 +11,16 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
 using Adoracion.Core.Favorites;
+using Adoracion.Core.Input;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Playback;
 using Adoracion.Core.Localization;
@@ -42,6 +45,8 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly IUiScheduler? _scheduler;
     private readonly IFavoriteStore? _favorites;
     private readonly Crossfade? _crossfade;
+    private readonly IPlaylistFilePrompt? _prompt;
+    private readonly Func<string?, bool> _fileExists;
     private int _reloadDepth;
     private int _durationPass;
 
@@ -58,6 +63,8 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="scheduler">Posts a filled duration back to the operator thread. Tests omit it.</param>
     /// <param name="favorites">Marks a path as a favorite. Tests omit it.</param>
     /// <param name="crossfade">Fades a track change when the switch is on. Tests omit it.</param>
+    /// <param name="prompt">Shows the save and open dialog. Tests omit it.</param>
+    /// <param name="fileExists">Checks a path when a playlist is opened. Tests omit it.</param>
     public PlaylistViewModel(
         PlaylistSession session,
         IPlaybackService playback,
@@ -68,7 +75,9 @@ public partial class PlaylistViewModel : ObservableObject
         DurationReader? durations = null,
         IUiScheduler? scheduler = null,
         IFavoriteStore? favorites = null,
-        Crossfade? crossfade = null)
+        Crossfade? crossfade = null,
+        IPlaylistFilePrompt? prompt = null,
+        Func<string?, bool>? fileExists = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
@@ -79,8 +88,10 @@ public partial class PlaylistViewModel : ObservableObject
         _scheduler = scheduler;
         _favorites = favorites;
         _crossfade = crossfade;
+        _prompt = prompt;
+        _fileExists = fileExists ?? (path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
         if (store is not null)
-            Files = new PlaylistFileViewModel(session, store, dialogs, Reload);
+            Files = new PlaylistFileViewModel(store, dialogs, translations);
         Reload();
     }
 
@@ -367,18 +378,57 @@ public partial class PlaylistViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Saves through the story 23 dialog. An existing name asks for confirmation.
+    /// Opens the save dialog. An empty playlist does nothing. A name that is already stored cannot be saved.
     /// </summary>
     [RelayCommand]
-    private Task SavePlaylist() =>
-        Files is null ? Task.CompletedTask : Files.SaveCommand.ExecuteAsync(null);
+    private async Task SavePlaylist()
+    {
+        if (Files is null || _prompt is null || _session.Items.Count == 0)
+            return;
+
+        Files.BeginSave(_session.Items.Select(entry => entry.File).ToArray());
+        await _prompt.ShowAsync(Files);
+    }
 
     /// <summary>
-    /// Opens through the story 23 dialog.
+    /// Opens the open dialog. Accepting replaces the playlist and stops the current row.
     /// </summary>
     [RelayCommand]
-    private Task OpenPlaylist() =>
-        Files is null ? Task.CompletedTask : Files.OpenCommand.ExecuteAsync(null);
+    private async Task OpenPlaylist()
+    {
+        if (Files is null || _prompt is null)
+            return;
+
+        Files.BeginOpen();
+        if (!await _prompt.ShowAsync(Files) || Files.AcceptedItems is null)
+            return;
+
+        ReplaceWith(Files.AcceptedItems);
+    }
+
+    /// <summary>
+    /// Runs Ctrl+S and Ctrl+O. Those keys open the save and open dialogs.
+    /// </summary>
+    /// <param name="key">The key the operator pressed.</param>
+    /// <param name="modifiers">The modifiers held with the key.</param>
+    /// <returns>True when the key was save or open.</returns>
+    public async Task<bool> ApplyHotkeyAsync(OperatorKey key, OperatorModifiers modifiers)
+    {
+        var match = HotkeyMap.Find(key, modifiers);
+        if (match?.Action == OperatorAction.SavePlaylist)
+        {
+            await SavePlaylist();
+            return true;
+        }
+
+        if (match?.Action == OperatorAction.OpenPlaylist)
+        {
+            await OpenPlaylist();
+            return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Marks or clears the favorite for this row's path. Other rows of that path follow.
@@ -439,6 +489,23 @@ public partial class PlaylistViewModel : ObservableObject
         }
 
         await _crossfade.TransitionAsync(path, _playback.Volume, fadeOut && _playback.IsPlaying);
+    }
+
+    private void ReplaceWith(IReadOnlyList<MediaFile> items)
+    {
+        // The v1 window drops the playing item. Stop a running file so the transport matches that cleared row.
+        if (_playback.IsPlaying)
+            StopPlayback();
+
+        _session.ClearAll();
+        foreach (var item in items)
+        {
+            item.IsNowPlaying = false;
+            item.IsMissing = !_fileExists(item.FilePath);
+            _session.Insert(item);
+        }
+
+        Reload();
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;

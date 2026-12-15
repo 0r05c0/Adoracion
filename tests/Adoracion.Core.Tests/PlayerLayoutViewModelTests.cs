@@ -85,27 +85,32 @@ public class PlayerLayoutViewModelTests
     }
 
     /// <summary>
-    /// Save asks before replacing a stored name. Open loads that playlist.
+    /// Save opens the dialog for the current rows. Open replaces those rows from the dialog.
     /// </summary>
     [Fact]
-    public async Task Save_asks_and_open_loads()
+    public async Task Save_and_open_use_the_dialog()
     {
         var dialogs = new ScriptedDialogs(DialogOutcome.Accept);
         var store = new FakePlaylistStore();
-        var kept = File("Kept");
-        store.Save("Sunday", new[] { kept });
+        store.Save("Sunday", new[] { File("Kept") });
         var session = new PlaylistSession();
-        var playlist = new PlaylistViewModel(session, new FakePlaybackService(), dialogs, store: store);
+        var prompt = new RecordingPrompt();
+        var playlist = new PlaylistViewModel(session, new FakePlaybackService(), dialogs, store: store, prompt: prompt);
         playlist.Add(File("Draft"));
-        playlist.Files!.Name = "Sunday";
 
         await playlist.SavePlaylistCommand.ExecuteAsync(null);
-        Assert.Equal(1, dialogs.Calls);
-        Assert.Equal("Draft", store.Load("Sunday")[0].Name);
+        Assert.Equal(0, dialogs.Calls);
+        Assert.True(prompt.Last?.IsSaveMode);
+        Assert.Equal("Draft", prompt.Last!.Preview[0].Title);
+        prompt.Last.Name = "Evening";
+        Assert.True(await prompt.Last.AcceptAsync());
+        Assert.Equal("Draft", store.Load("Evening")[0].Name);
 
-        session.Clear();
-        playlist.Refresh();
-        playlist.Files.SelectedName = "Sunday";
+        prompt.Edit = files =>
+        {
+            files.SelectedName = "Evening";
+            return files.AcceptAsync();
+        };
         await playlist.OpenPlaylistCommand.ExecuteAsync(null);
         Assert.Equal("Draft", playlist.Items[0].Title);
     }
@@ -150,5 +155,18 @@ public class PlayerLayoutViewModelTests
         public Task<DialogOutcome> AlertAsync(string message, string title) => Task.FromResult(Next);
 
         public Task<DialogOutcome> ShowErrorAsync(string message, string title) => Task.FromResult(Next);
+    }
+
+    private sealed class RecordingPrompt : IPlaylistFilePrompt
+    {
+        public PlaylistFileViewModel? Last { get; private set; }
+
+        public Func<PlaylistFileViewModel, Task<bool>>? Edit { get; set; }
+
+        public Task<bool> ShowAsync(PlaylistFileViewModel files)
+        {
+            Last = files;
+            return Edit is null ? Task.FromResult(false) : Edit(files);
+        }
     }
 }

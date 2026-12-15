@@ -268,6 +268,37 @@ public partial class PlaylistViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Starts the row the operator double-clicked. A missing file keeps the row that is already playing.
+    /// </summary>
+    /// <param name="item">The row under the pointer.</param>
+    public async Task PlayRowAsync(PlaylistItem? item)
+    {
+        if (item is null)
+            return;
+
+        var index = item.Index - 1;
+        if (index < 0 || index >= _session.Items.Count)
+            return;
+
+        var file = _session.Items[index].File;
+        var path = file.FilePath;
+        if (string.IsNullOrWhiteSpace(path) || !FileIsPresent(path))
+        {
+            await ReportMissingRowAsync(file, index);
+            return;
+        }
+
+        if (file.IsMissing)
+            _session.MarkMissing(index, false);
+
+        // An in-progress item fades only when crossfade is on. Otherwise the new row replaces it at once.
+        var fadeOut = _playback.IsPlaying;
+        _session.BeginPlayback(index);
+        Reload();
+        await PlayCurrentAsync(fadeOut);
+    }
+
+    /// <summary>
     /// Moves the row at <paramref name="fromIndex"/> to <paramref name="toIndex"/>.
     /// </summary>
     /// <param name="fromIndex">The current zero-based position.</param>
@@ -542,11 +573,21 @@ public partial class PlaylistViewModel : ObservableObject
         StopPlayback();
         _audience?.Show(file.FilePath);
         Reload();
-        var path = file.FilePath ?? string.Empty;
-        await _dialogs.ShowErrorAsync(
+        await ShowMissingFileAsync(file.FilePath ?? string.Empty);
+    }
+
+    private async Task ReportMissingRowAsync(MediaFile file, int index)
+    {
+        // The click already moved the selection. Playback stays on the row that was playing.
+        _session.MarkMissing(index);
+        Reload();
+        await ShowMissingFileAsync(file.FilePath ?? string.Empty);
+    }
+
+    private Task ShowMissingFileAsync(string path) =>
+        _dialogs.ShowErrorAsync(
             Text("Error_FileNotFound", "The file is missing.") + Environment.NewLine + path,
             Text("Error_Title", "Missing file"));
-    }
 
     private bool FileIsPresent(string path)
     {

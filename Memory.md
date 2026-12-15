@@ -52,6 +52,8 @@ Already in the repo, and not a finished story:
 
 Story 36: the Linux Flatpak. Story 33, the update check, is still open. Story 38, favorite marks, is still open.
 
+Story 43 landed: double-click a playlist row to start it. A single click, and Next or Previous while stopped, only move the selection. A missing file shows the dialog, sets the missing flag, and leaves the playing row where it is. Crossfade on ramps the volume. Crossfade off starts at the current volume. An image does not ramp. A double-click on the star or the remove button does not play, and a drag that moves the pointer reorders.
+
 Story 42 landed: when more than one USB stick is connected, the USB tab lists each volume by name and marks the current one. Choosing one sets `DriveList.SelectedId` and lists that root. One stick has no picker. No sticks leaves the tab hidden. A removed selection clears, and the tab follows a stick that remains. Tests use a fake drive snapshot.
 
 Story 41 landed: right-click the Hymns tab to reveal that folder, and right-click a library row to reveal that file. Favorites, a folder tab, and USB have no open-folder tab menu. A missing file reveals its parent folder. The label is `Menu_OpenInExplorer`. The folder button at the bottom stays. Tests use a fake reveal and do not start a process.
@@ -126,3 +128,4 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 40: legacy settings.db, playlists.db, favorites.db, and UserSettings.json are deleted after they are copied or imported into the app-data folder. An identical leftover is removed. A different leftover stays. The same path is not deleted. A failed delete is ignored. The hymns folder, extra media folders, and files under Music stay.
 - Story 41: the Hymns tab menu reveals the hymns folder, and a library row menu reveals that file. Favorites, a folder tab, and USB have no open-folder tab menu. A missing file reveals its parent folder. The label is `Menu_OpenInExplorer`. The folder button at the bottom stays. Tests fake reveal and do not start a process.
 - Story 42: the USB tab lists each connected stick when more than one is present and marks the current one. Choosing one sets `DriveList.SelectedId` and lists that root. One stick has no picker. No sticks leaves the tab hidden. A removed selection clears, and the tab follows a stick that remains. Tests use a fake drive snapshot.
+- Story 43: double-click a playlist row to start it. A single click only selects. A missing file shows the dialog, sets the missing flag, and leaves the playing row where it is. Crossfade on ramps the volume. Crossfade off starts at the current volume. An image does not ramp. The star, the remove button, and a drag do not play.

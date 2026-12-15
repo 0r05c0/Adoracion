@@ -11,6 +11,7 @@
  */
 
 using System.Collections.Generic;
+using Adoracion.Core.Drives;
 using Adoracion.Core.Media;
 
 namespace Adoracion.App.ViewModels;
@@ -70,4 +71,19 @@ public sealed class LibraryTab
     /// Gets whether this tab is the hymns folder. Only that tab opens the folder from a right-click.
     /// </summary>
     public bool IsHymns => Title == LibraryViewModel.HymnsTitle;
+
+    /// <summary>
+    /// Gets the volumes this USB tab can offer. Empty on every other tab.
+    /// </summary>
+    public IReadOnlyList<DriveVolume> DriveChoices { get; init; } = [];
+
+    /// <summary>
+    /// Gets the id of the volume this tab lists. Null on a tab that is not a drive.
+    /// </summary>
+    public string? SelectedDriveId { get; init; }
+
+    /// <summary>
+    /// Gets whether the USB tab offers a menu to pick among sticks.
+    /// </summary>
+    public bool HasDrivePicker => IsUsb && DriveChoices.Count > 1;
 }

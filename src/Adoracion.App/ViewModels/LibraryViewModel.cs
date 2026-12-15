@@ -29,7 +29,7 @@ using Adoracion.Core.Media;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. It does not reference Avalonia.
+/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. It does not reference Avalonia.
 /// </summary>
 public partial class LibraryViewModel : ObservableObject
 {
@@ -262,6 +262,30 @@ public partial class LibraryViewModel : ObservableObject
     public void RefreshDrives() => ApplyDrive(ReadVolume(), selectOnArrival: _acceptDriveArrival);
 
     /// <summary>
+    /// Lists the chosen stick. The USB menu calls this when more than one volume is connected.
+    /// </summary>
+    /// <param name="id">The volume id to select.</param>
+    [RelayCommand]
+    private void SelectDrive(string? id)
+    {
+        if (_drives is null || string.IsNullOrWhiteSpace(id))
+            return;
+
+        if (ReadVolume() is null)
+        {
+            ApplyDrive(null, selectOnArrival: false);
+            return;
+        }
+
+        if (_drives.Drives.Any(candidate => candidate.Id == id))
+            _drives.SelectedId = id;
+
+        ApplyDrive(CurrentVolume(), selectOnArrival: false);
+        if (_usbTab is not null && _drives.SelectedId == id)
+            SelectedTab = _usbTab;
+    }
+
+    /// <summary>
     /// Plays a row. A missing file is reported and does not throw.
     /// </summary>
     /// <param name="file">The row to play.</param>
@@ -464,7 +488,12 @@ public partial class LibraryViewModel : ObservableObject
             return null;
         }
 
-        if (_drives.IsEmpty)
+        return CurrentVolume();
+    }
+
+    private DriveVolume? CurrentVolume()
+    {
+        if (_drives is null || _drives.IsEmpty)
             return null;
 
         var selected = _drives.Drives.FirstOrDefault(volume => volume.Id == _drives.SelectedId) ?? _drives.Drives[0];
@@ -482,12 +511,34 @@ public partial class LibraryViewModel : ObservableObject
         }
 
         var arrived = !_drivePresent;
-        if (_usbTab is null || !_paths.Equals(_usbTab.Folder, volume.Root))
+        if (!UsbTabMatches(volume))
             ShowUsbTab(volume);
 
         _drivePresent = true;
         if (selectOnArrival && arrived)
             SelectedTab = _usbTab;
+    }
+
+    private bool UsbTabMatches(DriveVolume volume)
+    {
+        if (_usbTab is null || _drives is null || _usbTab.SelectedDriveId != volume.Id)
+            return false;
+
+        if (!_paths.Equals(_usbTab.Folder, volume.Root))
+            return false;
+
+        if (_usbTab.DriveChoices.Count != _drives.Drives.Count)
+            return false;
+
+        for (var index = 0; index < _drives.Drives.Count; index++)
+        {
+            var shown = _usbTab.DriveChoices[index];
+            var live = _drives.Drives[index];
+            if (shown.Id != live.Id || shown.Name != live.Name || !_paths.Equals(shown.Root, live.Root))
+                return false;
+        }
+
+        return true;
     }
 
     private void ShowUsbTab(DriveVolume volume)
@@ -504,7 +555,9 @@ public partial class LibraryViewModel : ObservableObject
         var files = MarkFavorites(_scanner.Scan(new[] { volume.Root }));
         _usbTab = new LibraryTab(UsbTitle, volume.Root, files, canClose: false)
         {
-            DisplayTitle = _translations?.GetString("Tab_USB", "USB") ?? "USB"
+            DisplayTitle = _translations?.GetString("Tab_USB", "USB") ?? "USB",
+            DriveChoices = _drives?.Drives ?? [],
+            SelectedDriveId = volume.Id
         };
         var favoritesIndex = Tabs.IndexOf(_favoritesTab);
         Tabs.Insert(favoritesIndex + 1, _usbTab);

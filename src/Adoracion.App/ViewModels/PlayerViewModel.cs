@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Media;
 using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
@@ -34,6 +35,7 @@ namespace Adoracion.App.ViewModels
         private readonly IPlaybackClock _clock;
         private readonly PlaylistSession _playlist;
         private readonly Crossfade? _crossfade;
+        private readonly AudienceViewModel? _audience;
         private readonly EventHandler _playbackStateChangedHandler;
         private bool _isUpdatingFromClock;
         private bool _endOfTrackRaised;
@@ -49,13 +51,15 @@ namespace Adoracion.App.ViewModels
         /// <param name="clock">Ticks while media is playing.</param>
         /// <param name="playlist">The in-memory playlist for transport play and stop.</param>
         /// <param name="crossfade">Restores the volume when stop interrupts a fade. Tests omit it.</param>
+        /// <param name="audience">Clears a still when the operator stops. Tests omit it.</param>
         public PlayerViewModel(
             IPlaybackService playbackService,
             IFilePickerService filePickerService,
             IUiScheduler scheduler,
             IPlaybackClock clock,
             PlaylistSession playlist,
-            Crossfade? crossfade = null)
+            Crossfade? crossfade = null,
+            AudienceViewModel? audience = null)
         {
             _playbackService = playbackService ?? throw new ArgumentNullException(nameof(playbackService));
             _filePickerService = filePickerService ?? throw new ArgumentNullException(nameof(filePickerService));
@@ -63,6 +67,7 @@ namespace Adoracion.App.ViewModels
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
             _crossfade = crossfade;
+            _audience = audience;
 
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
@@ -73,6 +78,11 @@ namespace Adoracion.App.ViewModels
         /// Occurs once when the playhead reaches the end of the current item.
         /// </summary>
         public event EventHandler? EndOfTrack;
+
+        /// <summary>
+        /// Starts the selected playlist row. The playlist shows an image itself.
+        /// </summary>
+        public Func<Task>? StartSelection { get; set; }
 
         [ObservableProperty]
         private string _mediaPath = string.Empty;
@@ -225,8 +235,18 @@ namespace Adoracion.App.ViewModels
             if (!IsPlaying)
             {
                 _endOfTrackRaised = false;
+                if (IsHeldImage())
+                    return;
+
                 if (_playlist.NowPlayingIndex < 0 && _playlist.Items.Count > 0)
                 {
+                    if (StartSelection is not null)
+                    {
+                        await StartSelection();
+                        OnPropertyChanged(nameof(IsPlaying));
+                        return;
+                    }
+
                     var index = _playlist.ResolveTransportPlayIndex();
                     if (index >= 0)
                     {
@@ -284,11 +304,21 @@ namespace Adoracion.App.ViewModels
             _playbackService.Stop();
             _playbackService.SetVolume(Volume);
             _playlist.StopPlayback();
+            _audience?.ClearPresentation();
             OnPropertyChanged(nameof(IsPlaying));
         }
 
         private async Task PlayPathAsync(string path, bool fadeOut)
         {
+            if (MediaClassifier.IsImageFile(path))
+            {
+                if (_playbackService.IsPlaying)
+                    _playbackService.Stop();
+
+                _audience?.Show(path);
+                return;
+            }
+
             if (_crossfade is null)
             {
                 await _playbackService.PlayAsync(path, CancellationToken.None);
@@ -296,6 +326,15 @@ namespace Adoracion.App.ViewModels
             }
 
             await _crossfade.TransitionAsync(path, _playbackService.Volume, fadeOut);
+        }
+
+        private bool IsHeldImage()
+        {
+            var file = _playlist.NowPlaying?.File;
+            if (file is null || file.IsMissing)
+                return false;
+
+            return file.Type == MediaType.Image || MediaClassifier.IsImageFile(file.FilePath);
         }
 
         private void OnPlaybackStateChanged(object? sender, EventArgs e) =>

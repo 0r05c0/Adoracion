@@ -26,6 +26,7 @@ public partial class AudienceViewModel : ObservableObject
 {
     private readonly IUiScheduler _scheduler;
     private string? _pendingImage;
+    private int _directShow;
 
     /// <summary>
     /// Creates the audience state. Without a playback port it changes only through <see cref="Show"/>.
@@ -60,15 +61,61 @@ public partial class AudienceViewModel : ObservableObject
     public bool IsImageVisible => Phase is AudiencePhase.ImageShowing or AudiencePhase.ImageFading;
 
     /// <summary>
+    /// Gets the still the operator miniature paints. It is the image the audience is showing.
+    /// </summary>
+    public string? MiniaturePath =>
+        IsImageVisible && !string.IsNullOrWhiteSpace(ImagePath) ? ImagePath : null;
+
+    /// <summary>
     /// Gets a value indicating whether the video surface should be visible.
     /// </summary>
     public bool IsVideoVisible => Phase == AudiencePhase.VideoPlaying;
 
     /// <summary>
-    /// Shows an image or a video from <paramref name="path"/>.
+    /// Shows an image or a video from <paramref name="path"/>. Audio clears a still.
     /// </summary>
     /// <param name="path">The media path.</param>
     public void Show(string? path)
+    {
+        // A direct show is newer than a playback notice already waiting on the UI thread.
+        _directShow++;
+        ApplyShow(path);
+    }
+
+    /// <summary>
+    /// Drops the still or the video and returns the audience window to idle.
+    /// </summary>
+    public void ClearPresentation()
+    {
+        _directShow++;
+        ReleaseToIdle();
+    }
+
+    /// <summary>
+    /// Occurs when playback starts, so a closed audience window can come back.
+    /// </summary>
+    public event EventHandler? ShowRequested;
+
+    private void OnNowPlayingChanged(object? sender, string? path)
+    {
+        var seen = _directShow;
+        _scheduler.Post(() =>
+        {
+            if (seen != _directShow)
+                return;
+
+            if (path is null)
+            {
+                ReleaseToIdle();
+                return;
+            }
+
+            ApplyShow(path);
+            ShowRequested?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private void ApplyShow(string? path)
     {
         var type = MediaClassifier.DetermineMediaType(path);
         if (type == MediaType.Image)
@@ -90,30 +137,30 @@ public partial class AudienceViewModel : ObservableObject
         if (type == MediaType.Video)
         {
             IsMissing = false;
+            ImagePath = null;
+            _pendingImage = null;
             SetPhase(AudiencePhase.VideoPlaying);
             return;
         }
 
         if (type == MediaType.Audio)
-            StopVideo();
+            ReleaseToIdle();
     }
 
-    /// <summary>
-    /// Occurs when playback starts, so a closed audience window can come back.
-    /// </summary>
-    public event EventHandler? ShowRequested;
-
-    private void OnNowPlayingChanged(object? sender, string? path) => _scheduler.Post(() =>
+    private void ReleaseToIdle()
     {
-        if (path is null)
+        ImagePath = null;
+        _pendingImage = null;
+        if (Phase != AudiencePhase.Idle)
         {
-            StopVideo();
+            SetPhase(AudiencePhase.Idle);
             return;
         }
 
-        Show(path);
-        ShowRequested?.Invoke(this, EventArgs.Empty);
-    });
+        OnPropertyChanged(nameof(ImagePath));
+        OnPropertyChanged(nameof(IsImageVisible));
+        OnPropertyChanged(nameof(MiniaturePath));
+    }
 
     /// <summary>
     /// Starts a fade toward <paramref name="nextImage"/>.
@@ -162,6 +209,7 @@ public partial class AudienceViewModel : ObservableObject
         OnPropertyChanged(nameof(ImagePath));
         OnPropertyChanged(nameof(IsMissing));
         OnPropertyChanged(nameof(IsImageVisible));
+        OnPropertyChanged(nameof(MiniaturePath));
         OnPropertyChanged(nameof(IsVideoVisible));
     }
 }

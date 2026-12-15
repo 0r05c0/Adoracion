@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -1599,6 +1599,44 @@ Himnos, folder, and USB rows do not get a star. The only way to add a favorite i
 
 - View model: toggle on adds and fills; toggle off removes; the Favoritos X removes the path and clears the playlist star; playlist remove leaves the favorite; duplicate paths share one favorite; a stored path with no playlist row is still listed.
 - Headless: a playlist row has the star button, then a `CloseIcon` remove button and no `DeleteIcon`; a Favoritos row has a danger X bound to remove-from-favorites; the filled star uses `StarFilledIcon` and the outline uses `StarOutlineIcon`.
+
+## Story 39 — Hold a still image
+
+**Branch:** `story/39-still-image`  
+**Depends on:** 16, 24, 37
+
+**User story:** As an operator, I want a playlist image to stay on the audience screen until I skip, stop, or play something else.
+
+**Description:** v1 does not send an image through LibVLC. It draws the file with an image control and leaves it on the audience screen. This story ports that behavior. An image row does not open in Media Foundation, GStreamer, or LibVLC. Story 24 already shows `ImagePath` and `IsImageVisible` on the audience, and `ImageViewer` on the media window. Story 37 still owns audio and video navigation: Next at the last row stops, Previous wraps, and shuffle stays one order. End of track must not advance an image.
+
+- An image row starts by showing the file. `PlayCurrentAsync` does not call `IPlaybackService.PlayAsync` for it.
+- The audience window shows it in `ImageViewer`. The operator miniature shows the same still through `VideoSurface.ShowStill`. `MainWindow.MatchAudience` paints `AudienceViewModel.MiniaturePath`, the image the audience is showing.
+- Audio or video clears that still.
+- The image stays up until Next, Previous, Stop, Clear of that row, or another item starts.
+- A missing file sets the missing flag, shows the dialog, and does not throw.
+- Crossfade does not apply to an image. The next audio or video item still crossfades when that setting is on.
+
+**WPF sources:** `ShowPlaylistImage` in `MediaScreen.xaml.cs`, and the image branch of `PlayMediaFile` plus the end-of-track guard in `Main.xaml.cs`
+
+**Avalonia destination:** `PlaylistViewModel`, `AudienceViewModel`, and `MainWindow.MatchAudience`
+
+**Acceptance criteria:**
+
+- Playing an image does not call `PlayAsync`.
+- End of track while an image is showing does not change the row.
+- Next while that image is showing starts the neighbor.
+- The miniature path is the same path the audience is showing.
+- Next at the last row still stops. Previous still wraps. Shuffle still uses one order.
+- A missing image sets the missing flag and shows the dialog.
+- Crossfade does not ramp an image. The next audio or video item still crossfades when the switch is on.
+
+**Required tests:**
+
+- Fakes only. No media engine and no Avalonia window.
+- Playing an image does not call `PlayAsync`.
+- End of track while an image is showing does not change the row.
+- Next while that image is showing starts the neighbor.
+- The miniature path is the same path the audience is showing.
 
 ## Future: macOS
 

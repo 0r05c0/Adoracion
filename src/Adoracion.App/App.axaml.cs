@@ -71,6 +71,9 @@ namespace Adoracion.App
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
+            services.AddSingleton(provider => new AudienceViewModel(
+                provider.GetRequiredService<IPlaybackService>(),
+                provider.GetRequiredService<IUiScheduler>()));
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             // Each ramp step is 20 volume units. 100 ms per step is about half a second down and half a second up.
             services.AddSingleton(provider => new Crossfade(
@@ -185,11 +188,12 @@ namespace Adoracion.App
                     if (transport is not null && playlist is not null)
                     {
                         transport.EndOfTrack += (_, _) => _ = playlist.HandleEndOfTrackAsync();
+                        transport.StartSelection = playlist.StartTransportPlayAsync;
                         playback.PlaybackStateChanged += (_, _) =>
                             Dispatcher.UIThread.Post(playlist.Refresh);
                     }
 
-                    var audience = new AudienceViewModel(playback, provider.GetRequiredService<IUiScheduler>());
+                    var audience = provider.GetRequiredService<AudienceViewModel>();
                     var mediaWindow = new MediaWindow
                     {
                         DataContext = audience

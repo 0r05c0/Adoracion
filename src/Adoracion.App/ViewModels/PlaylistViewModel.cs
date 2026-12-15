@@ -47,6 +47,7 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly Crossfade? _crossfade;
     private readonly IPlaylistFilePrompt? _prompt;
     private readonly Func<string?, bool> _fileExists;
+    private readonly AudienceViewModel? _audience;
     private int _reloadDepth;
     private int _durationPass;
 
@@ -65,6 +66,7 @@ public partial class PlaylistViewModel : ObservableObject
     /// <param name="crossfade">Fades a track change when the switch is on. Tests omit it.</param>
     /// <param name="prompt">Shows the save and open dialog. Tests omit it.</param>
     /// <param name="fileExists">Checks a path when a playlist is opened. Tests omit it.</param>
+    /// <param name="audience">Shows a still image. Tests omit it when the audience window is not under test.</param>
     public PlaylistViewModel(
         PlaylistSession session,
         IPlaybackService playback,
@@ -77,7 +79,8 @@ public partial class PlaylistViewModel : ObservableObject
         IFavoriteStore? favorites = null,
         Crossfade? crossfade = null,
         IPlaylistFilePrompt? prompt = null,
-        Func<string?, bool>? fileExists = null)
+        Func<string?, bool>? fileExists = null,
+        AudienceViewModel? audience = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
@@ -90,6 +93,7 @@ public partial class PlaylistViewModel : ObservableObject
         _crossfade = crossfade;
         _prompt = prompt;
         _fileExists = fileExists ?? (path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
+        _audience = audience;
         if (store is not null)
             Files = new PlaylistFileViewModel(store, dialogs, translations);
         Reload();
@@ -306,30 +310,30 @@ public partial class PlaylistViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Moves to the previous row. Playback follows only when the transport is playing.
+    /// Moves to the previous row. Playback follows when audio, video, or a still is up.
     /// </summary>
     [RelayCommand]
     private Task PlayPrevious()
     {
-        var playing = _playback.IsPlaying;
-        _session.Previous(playing);
+        var active = RowIsActive;
+        _session.Previous(active);
         Reload();
-        if (!playing)
+        if (!active)
             return Task.CompletedTask;
 
         return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync(fadeOut: true);
     }
 
     /// <summary>
-    /// Moves to the next row. Playback follows only when the transport is playing.
+    /// Moves to the next row. Playback follows when audio, video, or a still is up.
     /// </summary>
     [RelayCommand]
     private Task PlayNext()
     {
-        var playing = _playback.IsPlaying;
-        _session.Next(playing);
+        var active = RowIsActive;
+        _session.Next(active);
         Reload();
-        if (!playing)
+        if (!active)
             return Task.CompletedTask;
 
         return _session.NowPlayingIndex < 0 ? StopTransport() : PlayCurrentAsync(fadeOut: true);
@@ -345,13 +349,18 @@ public partial class PlaylistViewModel : ObservableObject
     {
         _crossfade?.Cancel();
         _playback.Stop();
+        _audience?.ClearPresentation();
     }
 
     /// <summary>
     /// Advances at end of track and plays the next row when one exists.
+    /// A still has no engine timeline, so end of track leaves that row where it is.
     /// </summary>
     public async Task HandleEndOfTrackAsync()
     {
+        if (IsHoldingImage)
+            return;
+
         _session.EndOfTrack();
         Reload();
         if (_session.NowPlayingIndex < 0)
@@ -478,9 +487,17 @@ public partial class PlaylistViewModel : ObservableObject
 
     private async Task PlayCurrentAsync(bool fadeOut)
     {
-        var path = _session.NowPlaying?.File.FilePath;
-        if (string.IsNullOrWhiteSpace(path))
+        var file = _session.NowPlaying?.File;
+        var path = file?.FilePath;
+        if (file is null || string.IsNullOrWhiteSpace(path))
             return;
+
+        // The audience draws an image. Media Foundation, GStreamer, and LibVLC never open it.
+        if (file.Type == MediaType.Image || MediaClassifier.IsImageFile(path))
+        {
+            await ShowImageAsync(file, path);
+            return;
+        }
 
         if (_crossfade is null)
         {
@@ -491,10 +508,77 @@ public partial class PlaylistViewModel : ObservableObject
         await _crossfade.TransitionAsync(path, _playback.Volume, fadeOut && _playback.IsPlaying);
     }
 
+    private async Task ShowImageAsync(MediaFile file, string path)
+    {
+        if (!FileIsPresent(path))
+        {
+            await ReportMissingImageAsync(file);
+            return;
+        }
+
+        if (file.IsMissing && _session.NowPlayingIndex >= 0)
+        {
+            file.IsMissing = false;
+            _session.MarkMissing(_session.NowPlayingIndex, false);
+            Reload();
+        }
+
+        // Crossfade is an audio ramp. Stopping the engine lets the still replace audio or video.
+        if (_crossfade is { IsBusy: true })
+            _crossfade.Cancel();
+        if (_playback.IsPlaying)
+            _playback.Stop();
+
+        _audience?.Show(path);
+    }
+
+    private async Task ReportMissingImageAsync(MediaFile file)
+    {
+        file.IsMissing = true;
+        if (_session.NowPlayingIndex >= 0)
+            _session.MarkMissing(_session.NowPlayingIndex);
+
+        _session.StopPlayback();
+        StopPlayback();
+        _audience?.Show(file.FilePath);
+        Reload();
+        var path = file.FilePath ?? string.Empty;
+        await _dialogs.ShowErrorAsync(
+            Text("Error_FileNotFound", "The file is missing.") + Environment.NewLine + path,
+            Text("Error_Title", "Missing file"));
+    }
+
+    private bool FileIsPresent(string path)
+    {
+        // A missing or unreadable image is a dialog. It must not escape as an exception.
+        try
+        {
+            return _fileExists(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private bool IsHoldingImage
+    {
+        get
+        {
+            var file = _session.NowPlaying?.File;
+            if (file is null || file.IsMissing)
+                return false;
+
+            return file.Type == MediaType.Image || MediaClassifier.IsImageFile(file.FilePath);
+        }
+    }
+
+    private bool RowIsActive => _playback.IsPlaying || IsHoldingImage;
+
     private void ReplaceWith(IReadOnlyList<MediaFile> items)
     {
-        // The v1 window drops the playing item. Stop a running file so the transport matches that cleared row.
-        if (_playback.IsPlaying)
+        // The v1 window drops the playing item. Stop a running file or a held still so the transport matches that cleared row.
+        if (_playback.IsPlaying || IsHoldingImage)
             StopPlayback();
 
         _session.ClearAll();

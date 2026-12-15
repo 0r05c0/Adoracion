@@ -64,7 +64,7 @@ Story 30 landed: the text and wallpaper page edits the audience appearance keys.
 
 Story 29 landed: the folders page lists the hymns folder as a fixed row and stores up to three extra folders. A fourth folder shows a dialog. A deleted folder is left out of the next scan.
 
-Story 28 landed: the language page edits language, logging, crossfade, and the media engine. Cancel discards the draft. A missing LibVLC shows Native and leaves the saved LibVLC choice stored.
+Story 28 landed: the language page edits language, logging, crossfade, and the media engine. Cancel discards the draft. A missing LibVLC shows Native and leaves the saved LibVLC choice stored. The about page shows the v1 card: app name, assembly version, description, and links to the website, release notes, support, and the license.
 
 Story 27 landed: light and dark apply at startup, user themes are found by their metadata, and a skin can move the transport. A theme that fails to load shows an error and leaves the dark base in place. The author guide is `docs/themes.md`.
 
@@ -98,7 +98,7 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 20: library browser. Search filters the current tab. Favorites update the row, the favorites tab, and the store. Add tab opens one configured folder and refuses a duplicate. Reveal asks for a file or a folder through `IFileReveal`. Open hymns uses the story 7 path. Tests fake reveal and do not start a process.
 - Story 21: removable drives. The USB tab hides the system volume, clears a selection that disappeared, and stays empty without throwing. Windows lists removable and non-system fixed disks. Linux lists `/media` and `/run/media` only. Snapshots stand in for a live device.
 - Story 22: playlist panel. Double-click plays a row and marks it current. A drop reorders the session. Remove deletes a row. Clear asks for confirmation when the session is not empty.
-- Story 23: save and open playlists. A new name saves without asking. An existing name asks, and cancel keeps the stored items. Open loads items in stored order. Delete removes the name. Ctrl+S and Ctrl+O run those commands.
+- Story 23: save and open playlists. Ctrl+S and Ctrl+O open the dialog. An empty playlist does not open save. A new name saves the preview. A name that already exists stays disabled and shows an error. Removing a save preview row changes only what gets saved. Open loads the chosen order into the playlist and stops the playing row. Removing an open preview row writes the store immediately, and the last row deletes that playlist. Delete asks first. A missing file is marked when the playlist opens.
 - Story 24: audience output. An image path shows the image state. A video path shows the video state. A missing image returns to idle. A fade starts and then completes on the next image. Stopping video returns to idle. The view model does not reference an engine.
 - Story 25: projector placement. One screen is shared. Two screens put the audience on the saved id, or on the non-primary screen when that id is missing. A display change re-runs selection. The operator window targets the other screen. Maximize fills the work area.
 - Story 26: audience overlay. Appearance keys fall back when a number is invalid. The idle background shows only when it is enabled and the file exists. Empty text uses the fallback verse. Mouse move shows the controls, and the scheduler hides them. Play/pause and the space key reach the transport.
@@ -106,7 +106,7 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 27b: the operator window is built from skinnable title bar, library, playlist, and transport controls.
 - Story 27c: the settings window lists seven placeholder pages and opens once from the title bar.
 - Story 27: light theme, user-theme discovery, and applying the saved theme at startup. A broken theme shows an error and stays on the dark base.
-- Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice.
+- Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice. The about page shows the v1 card: app name, assembly version, description, and links to the website, release notes, support, and the license.
 - Story 29: media folders. The hymns folder is a fixed row. Up to three extra folders are stored, and a fourth is refused with a dialog. A deleted folder is left out of the next scan.
 - Story 30: text and wallpaper. The page edits audience text, position, size, colors, shadow, and the background path. Save writes those keys. A color that is not hex is refused.
 - Story 31: display and theme. The screen page stores the audience display. One screen disables the dropdown, and a missing id falls back. The appearance page lists the themes for the current mode, applies a choice at once, and saves it only when that succeeds. Opening the themes folder creates it and reveals it.

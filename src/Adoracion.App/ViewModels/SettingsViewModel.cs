@@ -17,7 +17,7 @@ using Adoracion.Core.Localization;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// The settings sidebar and the page it shows. Pages stay placeholders until later stories.
+/// The settings sidebar and the page it shows. The updates page stays a placeholder.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
@@ -27,23 +27,26 @@ public partial class SettingsViewModel : ObservableObject
     private readonly TextWallpaperViewModel? _text;
     private readonly ScreenSettingsViewModel? _screen;
     private readonly AppearanceSettingsViewModel? _appearance;
+    private readonly AboutSettingsViewModel? _about;
 
     /// <summary>
     /// Creates the eight pages and selects the first.
     /// </summary>
     /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
-    /// <param name="general">The language page. Later stories fill the other pages.</param>
+    /// <param name="general">The language page.</param>
     /// <param name="folders">The media-folders page.</param>
     /// <param name="text">The text and wallpaper page.</param>
     /// <param name="screen">The audience-screen page.</param>
     /// <param name="appearance">The theme page.</param>
+    /// <param name="about">The about page.</param>
     public SettingsViewModel(
         Translations? translations = null,
         GeneralSettingsViewModel? general = null,
         FoldersSettingsViewModel? folders = null,
         TextWallpaperViewModel? text = null,
         ScreenSettingsViewModel? screen = null,
-        AppearanceSettingsViewModel? appearance = null)
+        AppearanceSettingsViewModel? appearance = null,
+        AboutSettingsViewModel? about = null)
     {
         _translations = translations;
         _general = general;
@@ -51,6 +54,7 @@ public partial class SettingsViewModel : ObservableObject
         _text = text;
         _screen = screen;
         _appearance = appearance;
+        _about = about;
         Pages = new ObservableCollection<SettingsPage>
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
@@ -105,6 +109,8 @@ public partial class SettingsViewModel : ObservableObject
             return _screen;
         if (page.Id == "appearance" && _appearance is not null)
             return _appearance;
+        if (page.Id == "about" && _about is not null)
+            return _about;
 
         return new PlaceholderPageViewModel(page.Title, Text("Label_ComingSoon", "Coming soon"));
     }

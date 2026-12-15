@@ -77,6 +77,11 @@ public partial class AudienceOverlayViewModel : ObservableObject
     public bool ShowBackground { get; }
 
     /// <summary>
+    /// Gets the idle background path when the image is enabled and the file exists.
+    /// </summary>
+    public string? BackgroundPath => ShowBackground ? _appearance.BackgroundPath : null;
+
+    /// <summary>
     /// Gets a value indicating whether the overlay controls are visible.
     /// </summary>
     public bool ControlsVisible { get; private set; }

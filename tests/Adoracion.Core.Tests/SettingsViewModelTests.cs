@@ -53,6 +53,14 @@ public class SettingsViewModelTests
         var playback = Assert.IsType<PlaybackSettingsPage>(viewModel.CurrentPage);
         Assert.Same(general, playback.Settings);
         Assert.Equal("Playback", playback.Settings.PlaybackTitle);
+
+        var about = new AboutSettingsViewModel(version: "1.0.0");
+        var withAbout = new SettingsViewModel(about: about);
+        withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "about");
+        Assert.Same(about, withAbout.CurrentPage);
+
+        withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "updates");
+        Assert.Equal("Coming soon", Page(withAbout).Description);
     }
 
     private static PlaceholderPageViewModel Page(SettingsViewModel viewModel) =>

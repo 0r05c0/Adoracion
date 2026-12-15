@@ -17,6 +17,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Adoracion.App.Media;
 using Adoracion.Core.Media;
 
 namespace Adoracion.App.Controls;
@@ -27,6 +28,8 @@ namespace Adoracion.App.Controls;
 public class VideoSurface : UserControl
 {
     private readonly Image _image = new() { Stretch = Avalonia.Media.Stretch.Uniform };
+    private readonly StillImageLoader _stills = new();
+    private Bitmap? _leased;
 
     /// <summary>
     /// Creates an empty surface.
@@ -72,13 +75,14 @@ public class VideoSurface : UserControl
             }
         }
 
+        DropLease();
         _image.Source = bitmap;
         FrameWidth = frame.Width;
         FrameHeight = frame.Height;
     }
 
     /// <summary>
-    /// Shows a still image, the same picture the audience window shows for an image file.
+    /// Shows a still image, decoded to this control's width so the miniature does not keep the full photo.
     /// </summary>
     /// <param name="path">The image file.</param>
     public void ShowStill(string path)
@@ -89,10 +93,22 @@ public class VideoSurface : UserControl
             return;
         }
 
-        var bitmap = new Bitmap(path);
+        var bitmap = _stills.Load(path, PreviewPixelWidth());
+        if (bitmap is null)
+        {
+            Clear();
+            return;
+        }
+
+        var previous = _leased;
+        _leased = bitmap;
         _image.Source = bitmap;
         FrameWidth = bitmap.PixelSize.Width;
         FrameHeight = bitmap.PixelSize.Height;
+        if (ReferenceEquals(previous, bitmap))
+            _stills.Release(bitmap);
+        else if (previous is not null)
+            _stills.Release(previous);
     }
 
     /// <summary>
@@ -100,8 +116,29 @@ public class VideoSurface : UserControl
     /// </summary>
     public void Clear()
     {
+        DropLease();
         _image.Source = null;
         FrameWidth = 0;
         FrameHeight = 0;
+    }
+
+    private int PreviewPixelWidth()
+    {
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        if (scale <= 0)
+            scale = 1;
+
+        var width = (int)Math.Round(Bounds.Width * scale);
+        return width > 0 ? width : ImageMemoryBudget.PreviewFallbackWidth;
+    }
+
+    private void DropLease()
+    {
+        if (_leased is null)
+            return;
+
+        var leased = _leased;
+        _leased = null;
+        _stills.Release(leased);
     }
 }

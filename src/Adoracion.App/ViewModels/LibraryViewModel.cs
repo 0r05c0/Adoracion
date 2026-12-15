@@ -133,6 +133,7 @@ public partial class LibraryViewModel : ObservableObject
         SearchPlaceholder = translations?.GetString("Placeholder_SearchLibrary", "Search library...") ?? "Search library...";
         EmptyLibraryText = translations?.GetString("Label_LibraryEmpty", "No media files found in this folder.") ?? "No media files found in this folder.";
         EmptyFavoritesText = translations?.GetString("Label_FavoritesEmpty", "Your favorites list is empty.") ?? "Your favorites list is empty.";
+        OpenInExplorerLabel = translations?.GetString("Menu_OpenInExplorer", "Open in Explorer") ?? "Open in Explorer";
     }
 
     /// <summary>Gets the search box placeholder.</summary>
@@ -157,6 +158,9 @@ public partial class LibraryViewModel : ObservableObject
     /// <summary>Gets the add-to-playlist tooltip.</summary>
     public string AddToPlaylistTip =>
         _translations?.GetString("Tooltip_AddToPlaylist", "Add to Playlist") ?? "Add to Playlist";
+
+    /// <summary>Gets the right-click label for opening the hymns folder or a library file.</summary>
+    public string OpenInExplorerLabel { get; }
 
     /// <summary>
     /// Receives a library row for the playlist. The operator window sets this.

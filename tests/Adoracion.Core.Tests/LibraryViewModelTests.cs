@@ -10,13 +10,16 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Collections.Generic;
 using System.IO;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Drives;
 using Adoracion.Core.Favorites;
 using Adoracion.Core.Library;
+using Adoracion.Core.Localization;
 using Adoracion.Core.Playlists;
+using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
 
 namespace Adoracion.Core.Tests;
@@ -54,7 +57,7 @@ public class LibraryViewModelTests
     }
 
     /// <summary>
-    /// Play asks the playback port for the row. Reveal asks for a file or a folder.
+    /// Play asks the playback port for the row. Reveal asks for a file, a folder, or the parent of a missing file.
     /// </summary>
     [Fact]
     public async Task Play_and_reveal_use_the_file_or_the_folder()
@@ -71,8 +74,33 @@ public class LibraryViewModelTests
         library.ViewModel.RevealItemCommand.Execute(library.ExtraFolder);
         Assert.Equal(library.ExtraFolder, library.Reveal.Last);
 
-        library.ViewModel.OpenHymnsFolderCommand.Execute(null);
+        var missing = Path.Combine(library.HymnsFolder, "missing.mp3");
+        library.ViewModel.RevealItemCommand.Execute(missing);
         Assert.Equal(library.HymnsFolder, library.Reveal.Last);
+
+        library.ViewModel.OpenHymnsFolderCommand.Execute(null);
+        var hymns = new HymnLibraryLocation().Resolve(library.Root, legacyFolder: null, _ => true);
+        Assert.Equal(hymns, library.Reveal.Last);
+        Assert.Equal(library.HymnsFolder, library.Reveal.Last);
+    }
+
+    /// <summary>
+    /// The right-click label is Menu_OpenInExplorer. Without a catalog it stays the English fallback.
+    /// </summary>
+    [Fact]
+    public void The_open_menu_label_comes_from_the_catalog()
+    {
+        using var fallback = TempLibrary.Create();
+        Assert.Equal("Open in Explorer", fallback.ViewModel.OpenInExplorerLabel);
+
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Language, "es");
+        var spanish = new Translations(settings, new Dictionary<string, IReadOnlyDictionary<string, string>>
+        {
+            ["es"] = new Dictionary<string, string> { ["Menu_OpenInExplorer"] = "Abrir en Explorador" }
+        });
+        using var library = TempLibrary.Create(translations: spanish);
+        Assert.Equal("Abrir en Explorador", library.ViewModel.OpenInExplorerLabel);
     }
 
     /// <summary>
@@ -306,7 +334,7 @@ public class LibraryViewModelTests
 
         public string HymnsFolder { get; }
 
-        public static TempLibrary Create(bool includeSavedFolder = false, bool connectDrive = false)
+        public static TempLibrary Create(bool includeSavedFolder = false, bool connectDrive = false, Translations? translations = null)
         {
             var root = Path.Combine(Path.GetTempPath(), "adoracion-library-" + Guid.NewGuid().ToString("N"));
             var hymns = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
@@ -335,6 +363,7 @@ public class LibraryViewModelTests
                 root,
                 legacyFolder: null,
                 configuredFolders: new[] { extra },
+                translations: translations,
                 mediaFolders: includeSavedFolder ? new[] { extra } : null,
                 drives: drives);
 

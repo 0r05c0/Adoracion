@@ -64,7 +64,7 @@ Story 30 landed: the text and wallpaper page edits the audience appearance keys.
 
 Story 29 landed: the folders page lists the hymns folder as a fixed row and stores up to three extra folders. A fourth folder shows a dialog. A deleted folder is left out of the next scan.
 
-Story 28 landed: the language page edits language, logging, crossfade, and the media engine. Cancel discards the draft. A missing LibVLC shows Native and leaves the saved LibVLC choice stored.
+Story 28 landed: the language page edits language, logging, crossfade, and the media engine. Cancel discards the draft. A missing LibVLC shows Native and leaves the saved LibVLC choice stored. The about page shows the v1 card: app name, assembly version, description, and links to the website, release notes, support, and the license.
 
 Story 27 landed: light and dark apply at startup, user themes are found by their metadata, and a skin can move the transport. A theme that fails to load shows an error and leaves the dark base in place. The author guide is `docs/themes.md`.
 
@@ -106,7 +106,7 @@ Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus t
 - Story 27b: the operator window is built from skinnable title bar, library, playlist, and transport controls.
 - Story 27c: the settings window lists seven placeholder pages and opens once from the title bar.
 - Story 27: light theme, user-theme discovery, and applying the saved theme at startup. A broken theme shows an error and stays on the dark base.
-- Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice.
+- Story 28: general settings. Language, logging, crossfade, and the media engine save together. Cancel writes nothing. A missing LibVLC shows Native and keeps the stored choice. The about page shows the v1 card: app name, assembly version, description, and links to the website, release notes, support, and the license.
 - Story 29: media folders. The hymns folder is a fixed row. Up to three extra folders are stored, and a fourth is refused with a dialog. A deleted folder is left out of the next scan.
 - Story 30: text and wallpaper. The page edits audience text, position, size, colors, shadow, and the background path. Save writes those keys. A color that is not hex is refused.
 - Story 31: display and theme. The screen page stores the audience display. One screen disables the dropdown, and a missing id falls back. The appearance page lists the themes for the current mode, applies a choice at once, and saves it only when that succeeds. Opening the themes folder creates it and reveals it.

@@ -47,6 +47,14 @@ public class SettingsViewModelTests
         viewModel.SelectedPage = viewModel.Pages[2];
         Assert.Equal("Selección de Pantalla", Page(viewModel).Title);
         Assert.Equal("Coming soon", Page(viewModel).Description);
+
+        var about = new AboutSettingsViewModel(version: "1.0.0");
+        var withAbout = new SettingsViewModel(about: about);
+        withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "about");
+        Assert.Same(about, withAbout.CurrentPage);
+
+        withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "updates");
+        Assert.Equal("Coming soon", Page(withAbout).Description);
     }
 
     private static PlaceholderPageViewModel Page(SettingsViewModel viewModel) =>

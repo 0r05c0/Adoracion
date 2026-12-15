@@ -66,6 +66,39 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
+    /// The about page shows the WPF card: name, version, description, and the four resource links.
+    /// </summary>
+    [AvaloniaFact]
+    public void About_page_shows_the_card_and_resource_links()
+    {
+        var about = new AboutSettingsViewModel(version: "9.9.9");
+        var settings = new SettingsViewModel(about: about);
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "about");
+        var window = new SettingsWindow { DataContext = settings };
+        window.Show();
+
+        var content = window.GetVisualDescendants().Single(control => control.Name == "PART_Content");
+        var text = string.Join(" ", content.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
+        Assert.Contains("About", text);
+        Assert.Contains("Version 9.9.9", text);
+        Assert.Contains("open source", text);
+        Assert.Contains("Resources", text);
+
+        var links = content.GetVisualDescendants().OfType<HyperlinkButton>().ToArray();
+        Assert.Equal(
+            new[]
+            {
+                AboutSettingsViewModel.WebsiteAddress,
+                AboutSettingsViewModel.ReleaseNotesAddress,
+                AboutSettingsViewModel.SupportAddress,
+                AboutSettingsViewModel.LicenseAddress
+            },
+            links.Select(link => link.NavigateUri!.AbsoluteUri).ToArray());
+
+        window.Close();
+    }
+
+    /// <summary>
     /// The settings button opens one window. A second click focuses that window.
     /// </summary>
     [AvaloniaFact]

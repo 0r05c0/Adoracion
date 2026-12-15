@@ -762,6 +762,9 @@
                                 <DataTemplate DataType="vm:AppearanceSettingsViewModel">
                                     <views:AppearanceSettingsView/>
                                 </DataTemplate>
+                                <DataTemplate DataType="vm:AboutSettingsViewModel">
+                                    <views:AboutSettingsView/>
+                                </DataTemplate>
                             </ContentControl.DataTemplates>
                         </ContentControl>
                     </Border>

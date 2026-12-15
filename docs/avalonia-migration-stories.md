@@ -1724,6 +1724,42 @@ Menu text is `Menu_OpenInExplorer` in `resources/Languages.json`, copied from th
 
 - A fake `IDriveSource`: one drive has no menu; two drives list both and the selection switches the folder; a removed selected drive clears; an empty snapshot leaves the tab empty.
 
+
+## Story 43 — Double-click a playlist row
+
+**Branch:** `story/43-playlist-double-click`  
+**Depends on:** 16, 18, 22, 37, 39
+
+**User story:** As an operator, I want to double-click a playlist row to start it, and a single click to only select it.
+
+**Description:** Story 22 played a row on double-click. Story 37 replaced that with select-only: `PlaylistView.axaml` binds `SelectedItem`, and `PlaylistView.axaml.cs` uses the pointer for drag-and-drop. This story puts double-click play back. v1 `PlaylistView_MouseDoubleClick` plays `PlaylistView.SelectedItem`, shows an error and stays put when the file is missing, and uses `HandleCrossfadeTransition` when crossfade is on.
+
+- A single click only selects the row. Next and Previous while stopped only move the selection. They do not start playback. Story 37 Next, Previous, shuffle, and stop stay as they are.
+- A double-click starts that row and the audience follows. The current item stops immediately.
+- A missing file shows the error through `IDialogService`, sets the missing flag, and does not change which row is playing.
+- When crossfade is on, fade into that row through the existing crossfade type. An image does not crossfade. Story 39 holds it.
+- A double-click on the star or the remove button does not play. A drag that moves the pointer is a reorder, not a play.
+
+**WPF sources:** `PlaylistView_MouseDoubleClick` and `HandleCrossfadeTransition` in `Main.xaml.cs`
+
+**Avalonia destination:** `PlaylistView`, `PlaylistViewModel`
+
+**Acceptance criteria:**
+
+- A single click, and Next or Previous while stopped, only move the selection.
+- A double-click starts that row. The audience follows, and the current item stops immediately.
+- A missing file shows the dialog, sets the missing flag, and leaves the playing row where it is.
+- Crossfade on ramps the volume. Crossfade off starts at the current volume. An image does not ramp.
+- A double-click on the star or the remove button does not play. A drag that moves the pointer reorders and does not play.
+
+**Required tests:**
+
+- Fakes only for playback, the dialog, and the clock.
+- Double-click calls play on that index.
+- A second single click does not call play.
+- A missing path calls the dialog and does not call play.
+- Crossfade on ramps the volume. Crossfade off starts at the current volume.
+
 ## Story 44 — Bars that follow the music
 
 **Branch:** `story/44-music-bars`  

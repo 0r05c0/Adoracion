@@ -147,6 +147,87 @@ public class PlaylistPanelTests
     }
 
     /// <summary>
+    /// A double-click starts that row. A single click, including a second one, does not.
+    /// </summary>
+    [AvaloniaFact]
+    public void Double_click_plays_that_row_and_a_single_click_does_not()
+    {
+        var playback = new RecordingPlayback();
+        var viewModel = new PlaylistViewModel(new PlaylistSession(), playback, new IdleDialog(), fileExists: _ => true);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+        window.UpdateLayout();
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        Click(list, window, RowCenter(list, 1, window), 1);
+        Click(list, window, RowCenter(list, 1, window), 1);
+        Assert.Empty(playback.Plays);
+
+        Click(list, window, RowCenter(list, 1, window), 2);
+        Assert.Equal(new[] { "play:worthy.mp3" }, playback.Plays);
+        window.UpdateLayout();
+
+        Click(list, window, RowCenter(list, 0, window), 1);
+        Assert.Equal(new[] { "play:worthy.mp3" }, playback.Plays);
+        Assert.Equal(1, viewModel.Session.NowPlayingIndex);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The star and the remove button keep their own clicks. They do not start the row.
+    /// </summary>
+    [AvaloniaFact]
+    public void Double_click_on_the_star_or_remove_button_does_not_play()
+    {
+        var playback = new RecordingPlayback();
+        var viewModel = new PlaylistViewModel(new PlaylistSession(), playback, new IdleDialog(), fileExists: _ => true);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+        window.UpdateLayout();
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        var row = list.ContainerFromIndex(0)!;
+        Click(RowButton(row, viewModel.ToggleFavoriteCommand), window, 2);
+        Click(RowButton(row, viewModel.RemoveRowCommand), window, 2);
+
+        Assert.Empty(playback.Plays);
+        window.Close();
+    }
+
+    /// <summary>
+    /// A drag that moves the pointer reorders the row and does not start it.
+    /// </summary>
+    [AvaloniaFact]
+    public void A_drag_does_not_play()
+    {
+        var playback = new RecordingPlayback();
+        var viewModel = new PlaylistViewModel(new PlaylistSession(), playback, new IdleDialog(), fileExists: _ => true);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        viewModel.Add(File("Amen"));
+        var view = new PlaylistView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 360 };
+        window.Show();
+        window.UpdateLayout();
+
+        var list = view.FindControl<ListBox>("PlaylistItems");
+        Assert.NotNull(list);
+        Drag(list, window, RowCenter(list, 0, window), RowCenter(list, 2, window), clickCount: 2);
+
+        Assert.Empty(playback.Plays);
+        Assert.Equal(new[] { "Worthy", "Amen", "Holy" }, Titles(viewModel));
+        window.Close();
+    }
+
+    /// <summary>
     /// While a row is moving, that row fades and an empty slot opens where it will land.
     /// </summary>
     [AvaloniaFact]
@@ -211,13 +292,37 @@ public class PlaylistPanelTests
         window.Close();
     }
 
-    private static void Drag(Control origin, Window window, Point start, Point end)
+    private static void Click(Control origin, Window window, Point at, int clickCount)
     {
-        var pointer = Hold(origin, window, start, end);
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+        origin.RaiseEvent(new PointerPressedEventArgs(
+            origin,
+            pointer,
+            window,
+            at,
+            1,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None,
+            clickCount));
+        Release(origin, window, pointer, at);
+    }
+
+    private static void Click(Control origin, Window window, int clickCount)
+    {
+        var at = origin.TranslatePoint(new Point(origin.Bounds.Width / 2, origin.Bounds.Height / 2), window)!.Value;
+        Click(origin, window, at, clickCount);
+    }
+
+    private static Button RowButton(Control row, object command) =>
+        row.GetVisualDescendants().OfType<Button>().Single(candidate => ReferenceEquals(candidate.Command, command));
+
+    private static void Drag(Control origin, Window window, Point start, Point end, int clickCount = 1)
+    {
+        var pointer = Hold(origin, window, start, end, clickCount);
         Release(origin, window, pointer, end);
     }
 
-    private static Pointer Hold(Control origin, Window window, Point start, Point end)
+    private static Pointer Hold(Control origin, Window window, Point start, Point end, int clickCount = 1)
     {
         var pointer = new Pointer(1, PointerType.Mouse, true);
         origin.RaiseEvent(new PointerPressedEventArgs(
@@ -227,7 +332,8 @@ public class PlaylistPanelTests
             start,
             1,
             new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
-            KeyModifiers.None));
+            KeyModifiers.None,
+            clickCount));
         origin.RaiseEvent(new PointerEventArgs(
             InputElement.PointerMovedEvent,
             origin,
@@ -268,6 +374,45 @@ public class PlaylistPanelTests
 
     private static string[] Titles(PlaylistViewModel viewModel) =>
         viewModel.Items.Select(item => item.Title).ToArray();
+
+    private sealed class RecordingPlayback : IPlaybackService
+    {
+        public List<string> Plays { get; } = [];
+
+        public bool IsPlaying { get; private set; }
+
+        public event EventHandler? PlaybackStateChanged;
+
+        public Task PlayAsync(string filePath, CancellationToken token = default)
+        {
+            Plays.Add("play:" + filePath);
+            IsPlaying = true;
+            PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
+        public void TogglePlayPause()
+        {
+        }
+
+        public void Stop() => IsPlaying = false;
+
+        public void SetVolume(int volume)
+        {
+        }
+
+        public long GetTime() => 0;
+
+        public void SetTime(long time)
+        {
+        }
+
+        public long GetDuration() => 0;
+
+        public void Dispose()
+        {
+        }
+    }
 
     private sealed class IdlePlayback : IPlaybackService
     {

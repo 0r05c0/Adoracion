@@ -23,7 +23,7 @@ using Adoracion.App.ViewModels;
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// The playlist list. Dragging a row calls <see cref="ViewModels.PlaylistViewModel.Drop"/>.
+/// The playlist list. A double-click starts that row. Dragging a row calls <see cref="ViewModels.PlaylistViewModel.Drop"/>.
 /// </summary>
 public partial class PlaylistView : UserControl
 {
@@ -32,6 +32,7 @@ public partial class PlaylistView : UserControl
     private ListBox? _rows;
     private int _dragFrom = -1;
     private int _dropIndex = -1;
+    private int _clickCount;
     private double _gap;
     private Point _dragStart;
     private bool _dragMoved;
@@ -118,6 +119,7 @@ public partial class PlaylistView : UserControl
         _dragFrom = index;
         _dragStart = point;
         _dragMoved = false;
+        _clickCount = e.ClickCount;
         e.Pointer.Capture(_rows);
     }
 
@@ -143,22 +145,32 @@ public partial class PlaylistView : UserControl
     {
         var from = _dragFrom;
         var moved = _dragMoved;
+        var clicks = _clickCount;
         var rows = _rows;
         _dragFrom = -1;
         _dragMoved = false;
+        _clickCount = 0;
         var to = moved && rows is not null ? IndexAt(e.GetPosition(rows)) : -1;
         ClearDrop();
         if (rows is not null && ReferenceEquals(e.Pointer.Captured, rows))
             e.Pointer.Capture(null);
 
-        if (!moved || from < 0 || e.InitialPressMouseButton != MouseButton.Left)
+        if (from < 0 || e.InitialPressMouseButton != MouseButton.Left || DataContext is not PlaylistViewModel playlist)
             return;
 
-        if (to < 0 || to == from || DataContext is not PlaylistViewModel playlist)
-            return;
+        // Movement past the drag threshold is a reorder. A double-click plays only when the pointer stayed put.
+        if (moved)
+        {
+            if (to < 0 || to == from)
+                return;
 
-        playlist.Drop(from, to);
-        e.Handled = true;
+            playlist.Drop(from, to);
+            e.Handled = true;
+            return;
+        }
+
+        if (clicks >= 2 && from < playlist.Items.Count)
+            _ = playlist.PlayRowAsync(playlist.Items[from]);
     }
 
     private void OnCaptureLost(object? sender, PointerCaptureLostEventArgs e)
@@ -168,6 +180,7 @@ public partial class PlaylistView : UserControl
 
         _dragFrom = -1;
         _dragMoved = false;
+        _clickCount = 0;
         ClearDrop();
     }
 

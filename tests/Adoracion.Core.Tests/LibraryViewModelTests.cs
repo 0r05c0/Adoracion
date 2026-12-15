@@ -301,6 +301,122 @@ public class LibraryViewModelTests
         Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
     }
 
+    /// <summary>
+    /// One external stick shows the USB tab and does not offer a picker. A second stick adds the picker and keeps that root. The system volume is not a choice.
+    /// </summary>
+    [Fact]
+    public void One_drive_has_no_picker()
+    {
+        using var library = TempLibrary.Create();
+        library.Drives.Volumes.Add(new DriveVolume("C", "System", library.HymnsFolder, isSystem: true));
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.ViewModel.RefreshDrives();
+
+        var usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.False(usb.HasDrivePicker);
+        var choice = Assert.Single(usb.DriveChoices);
+        Assert.Equal("HYMNS", choice.Name);
+        Assert.Equal("E", usb.SelectedDriveId);
+        Assert.Equal(library.Stick, usb.Folder);
+
+        var choir = Path.Combine(library.Root, "choir-stick");
+        Directory.CreateDirectory(choir);
+        library.Drives.Volumes.Add(new DriveVolume("F", "CHOIR", choir, isSystem: false));
+        library.ViewModel.RefreshDrives();
+
+        usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.True(usb.HasDrivePicker);
+        Assert.Equal(library.Stick, usb.Folder);
+        Assert.Equal(new[] { "HYMNS", "CHOIR" }, usb.DriveChoices.Select(volume => volume.Name).ToArray());
+    }
+
+    /// <summary>
+    /// Two sticks are both offered. Choosing one stores that id, lists that root, and a later refresh keeps it.
+    /// </summary>
+    [Fact]
+    public void Choosing_a_drive_lists_that_root_and_a_later_refresh_keeps_it()
+    {
+        using var library = TempLibrary.Create();
+        var choir = Path.Combine(library.Root, "choir-stick");
+        Directory.CreateDirectory(choir);
+        File.WriteAllBytes(Path.Combine(library.Stick, "first.mp3"), []);
+        File.WriteAllBytes(Path.Combine(choir, "second.mp3"), []);
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.Drives.Volumes.Add(new DriveVolume("F", "CHOIR", choir, isSystem: false));
+        library.ViewModel.RefreshDrives();
+
+        var usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.True(usb.HasDrivePicker);
+        Assert.Equal(new[] { "HYMNS", "CHOIR" }, usb.DriveChoices.Select(volume => volume.Name).ToArray());
+        Assert.Equal("E", usb.SelectedDriveId);
+        Assert.Equal(library.Stick, usb.Folder);
+
+        library.ViewModel.SelectDriveCommand.Execute("F");
+
+        usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal("F", usb.SelectedDriveId);
+        Assert.Equal(choir, usb.Folder);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "second.mp3");
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "first.mp3");
+
+        library.ViewModel.RefreshDrives();
+        usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal("F", usb.SelectedDriveId);
+        Assert.Equal(choir, usb.Folder);
+    }
+
+    /// <summary>
+    /// A removed stick clears the selection only when it was the selected one. The tab then lists a stick that remains.
+    /// </summary>
+    [Fact]
+    public void A_removed_selected_drive_clears_and_the_tab_follows_one_that_remains()
+    {
+        using var library = TempLibrary.Create();
+        var choir = Path.Combine(library.Root, "choir-stick");
+        var altar = Path.Combine(library.Root, "altar-stick");
+        Directory.CreateDirectory(choir);
+        Directory.CreateDirectory(altar);
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.Drives.Volumes.Add(new DriveVolume("F", "CHOIR", choir, isSystem: false));
+        library.Drives.Volumes.Add(new DriveVolume("G", "ALTAR", altar, isSystem: false));
+        library.ViewModel.RefreshDrives();
+        library.ViewModel.SelectDriveCommand.Execute("G");
+
+        library.Drives.Volumes.RemoveAll(volume => volume.Id == "F");
+        library.ViewModel.RefreshDrives();
+        var usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal("G", usb.SelectedDriveId);
+        Assert.Equal(altar, usb.Folder);
+
+        library.Drives.Volumes.RemoveAll(volume => volume.Id == "G");
+        library.ViewModel.RefreshDrives();
+        usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
+        Assert.Equal("E", usb.SelectedDriveId);
+        Assert.Equal(library.Stick, usb.Folder);
+        Assert.False(usb.HasDrivePicker);
+    }
+
+    /// <summary>
+    /// An empty snapshot leaves the USB tab hidden, including after the last stick is removed.
+    /// </summary>
+    [Fact]
+    public void An_empty_snapshot_leaves_the_usb_tab_hidden()
+    {
+        using var library = TempLibrary.Create();
+        var thrown = Record.Exception(() => library.ViewModel.RefreshDrives());
+        Assert.Null(thrown);
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.IsUsb);
+
+        library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
+        library.ViewModel.RefreshDrives();
+        Assert.Contains(library.ViewModel.Tabs, tab => tab.IsUsb);
+
+        library.Drives.Volumes.Clear();
+        thrown = Record.Exception(() => library.ViewModel.RefreshDrives());
+        Assert.Null(thrown);
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.IsUsb);
+    }
+
     private sealed class TempLibrary : IDisposable
     {
         private TempLibrary(string root, LibraryViewModel viewModel, FakePlaybackService playback, RecordingReveal reveal, FakeFavoriteStore favorites, string extra, ScriptedDrives drives, string stick)

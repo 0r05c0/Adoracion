@@ -46,6 +46,34 @@ public class DriveListTests
     }
 
     /// <summary>
+    /// Removing the selected volume clears that id. Removing a different volume leaves the selection.
+    /// </summary>
+    [Fact]
+    public void A_removed_selected_volume_clears_while_another_remains()
+    {
+        var source = new FakeDrives(
+            new DriveVolume("E", "HYMNS", "E:\\", isSystem: false),
+            new DriveVolume("F", "CHOIR", "F:\\", isSystem: false),
+            new DriveVolume("G", "ALTAR", "G:\\", isSystem: false));
+        var list = new DriveList(source);
+
+        list.Refresh();
+        list.SelectedId = "G";
+        source.Volumes.RemoveAll(volume => volume.Id == "F");
+        list.Refresh();
+
+        Assert.Equal("G", list.SelectedId);
+        Assert.Equal(2, list.Drives.Count);
+
+        source.Volumes.RemoveAll(volume => volume.Id == "G");
+        list.Refresh();
+
+        Assert.Null(list.SelectedId);
+        var remaining = Assert.Single(list.Drives);
+        Assert.Equal("E", remaining.Id);
+    }
+
+    /// <summary>
     /// A Windows snapshot keeps a removable disk and a non-system fixed disk.
     /// </summary>
     [Fact]

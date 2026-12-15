@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -1677,7 +1677,7 @@ Himnos, folder, and USB rows do not get a star. The only way to add a favorite i
 
 **User story:** As an operator, I want to right-click the Hymns tab to open that folder, and right-click a library row to reveal that file.
 
-**Description:** Restore the v1 library menus. The Hymns tab shows `Menu_OpenInExplorer` and calls the hymns-folder command (`OpenHymnsFolder_Click`). Each library row shows the same label and reveals that file (`OpenInExplorer_Click`). Favorites, a folder tab, and USB do not get a tab menu. The row menu is on Hymns, Favorites, a folder tab, and USB. A missing file reveals its parent folder. `IFileReveal` is Explorer on Windows and `xdg-open` on Linux. Tests use a fake reveal and do not start a process. The folder button at the bottom stays. The menu uses the `ContextMenu` and `MenuItem` styles already in `DarkTheme.axaml`. The item icon is `FolderOpenIcon`.
+**Description:** Restore the v1 library menus. The Hymns tab shows `Menu_OpenInExplorer` and calls the hymns-folder command (`OpenHymnsFolder_Click`). Each library row shows the same label and reveals that file (`OpenInExplorer_Click`). Favorites, a folder tab, and USB do not get that open-folder tab menu. Story 42 puts a separate drive list on the USB tab when more than one stick is connected. The row menu is on Hymns, Favorites, a folder tab, and USB. A missing file reveals its parent folder. `IFileReveal` is Explorer on Windows and `xdg-open` on Linux. Tests use a fake reveal and do not start a process. The folder button at the bottom stays. The menu uses the `ContextMenu` and `MenuItem` styles already in `DarkTheme.axaml`. The item icon is `FolderOpenIcon`.
 
 Menu text is `Menu_OpenInExplorer` in `resources/Languages.json`, copied from the WPF catalog for every language this repo has.
 
@@ -1698,6 +1698,31 @@ Menu text is `Menu_OpenInExplorer` in `resources/Languages.json`, copied from th
 
 - Headless: the Hymns tab and a library row expose the menu and the commands. Favorites, a folder tab, and USB do not expose a tab menu.
 - The view model calls `IFileReveal` with the folder or the file. A fake records the path.
+
+## Story 42 — Pick among USB sticks
+
+**Branch:** `story/42-usb-drive-picker`  
+**Depends on:** 21
+
+**User story:** As an operator, I want to pick which USB stick to browse when more than one is connected.
+
+**Description:** When more than one external volume is connected, the USB tab offers a checkable menu, as v1 does in `UpdateLibraryTabs` when `RemovableDrives.Count > 1`. Each item is the volume name. The selected volume is marked. Choosing an item sets `DriveList.SelectedId` and lists that root. A later left click on the USB tab, when that tab is already selected, opens the same menu. The first click still selects the tab. One volume shows the USB tab and has no picker. Zero volumes leave the tab hidden and do not throw. A refresh clears `SelectedId` when that volume is gone, and the tab then lists a volume that remains. Windows lists removable disks and non-system fixed disks. Linux lists mounts under `/media` and `/run/media` only. Do not copy the WPF "every fixed disk except `C:`" rule. Snapshots stand in for live devices. No `WM_DEVICECHANGE`. The menu uses the `ContextMenu` and `MenuItem` styles already in `DarkTheme.axaml`.
+
+**WPF sources:** `UpdateLibraryTabs` in `Main.xaml.cs`, `DriveService.RemovableDrives`
+
+**Avalonia destination:** `LibraryView`, `LibraryViewModel`, `LibraryTab`, and `DriveList`
+
+**Acceptance criteria:**
+
+- One drive: the USB tab shows that drive and has no picker.
+- Zero drives: the tab stays hidden and nothing throws.
+- Two or more drives: the USB tab offers each volume by name. The current one is marked. Choosing one sets `DriveList.SelectedId` and lists that root.
+- A drive that disappears clears the selection when it was the selected one, and the tab follows a drive that remains.
+- Snapshots stand in for live devices. No `WM_DEVICECHANGE`.
+
+**Required tests:**
+
+- A fake `IDriveSource`: one drive has no menu; two drives list both and the selection switches the folder; a removed selected drive clears; an empty snapshot leaves the tab empty.
 
 ## Future: macOS
 

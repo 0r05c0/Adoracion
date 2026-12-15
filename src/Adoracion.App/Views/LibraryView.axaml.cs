@@ -10,19 +10,27 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Drives;
 using Adoracion.Core.Media;
 
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// Library tabs, search, the hymns folder button, and the right-click menus.
+/// Library tabs, search, the hymns folder button, and the right-click menus. The USB tab lists sticks when more than one is connected.
 /// </summary>
 public partial class LibraryView : UserControl
 {
+    private const string HymnsMenuTag = "hymns";
+
+    private readonly HashSet<ListBoxItem> _tabClicks = [];
+
     /// <summary>
     /// Creates the library view.
     /// </summary>
@@ -39,16 +47,54 @@ public partial class LibraryView : UserControl
             rows.ContainerPrepared += OnRowPrepared;
     }
 
-    // The hymns tab opens its folder. Favorites, a folder tab, and USB do not get that menu.
+    // The hymns tab opens its folder. A USB tab with more than one stick offers those volumes. Other tabs have no tab menu.
     private void OnTabPrepared(object? sender, ContainerPreparedEventArgs e)
     {
         if (sender is not ListBox tabs || e.Container is not ListBoxItem item)
             return;
 
-        if (ItemAt(tabs, e.Index) is LibraryTab { IsHymns: true })
-            item.ContextMenu ??= CreateOpenMenu(nameof(LibraryViewModel.OpenHymnsFolderCommand));
-        else
+        WatchTabClick(item);
+        if (ItemAt(tabs, e.Index) is not LibraryTab tab)
+        {
             item.ContextMenu = null;
+            return;
+        }
+
+        if (tab.IsHymns)
+        {
+            if (item.ContextMenu?.Tag as string != HymnsMenuTag)
+            {
+                var menu = CreateOpenMenu(nameof(LibraryViewModel.OpenHymnsFolderCommand));
+                menu.Tag = HymnsMenuTag;
+                item.ContextMenu = menu;
+            }
+
+            return;
+        }
+
+        item.ContextMenu = tab.HasDrivePicker ? CreateDriveMenu(tab) : null;
+    }
+
+    // A later left click on the USB tab that is already selected opens the drive list. The first click still selects the tab.
+    private void WatchTabClick(ListBoxItem item)
+    {
+        if (_tabClicks.Add(item))
+            item.AddHandler(InputElement.PointerPressedEvent, OnTabPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    private void OnTabPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not ListBoxItem item || !e.GetCurrentPoint(item).Properties.IsLeftButtonPressed)
+            return;
+
+        if (item.DataContext is not LibraryTab { HasDrivePicker: true } tab)
+            return;
+
+        if (DataContext is not LibraryViewModel library || !ReferenceEquals(library.SelectedTab, tab))
+            return;
+
+        item.ContextMenu?.Open(item);
+        e.Handled = true;
     }
 
     private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
@@ -78,6 +124,28 @@ public partial class LibraryView : UserControl
         menu.Items.Add(entry);
         return menu;
     }
+
+    private ContextMenu CreateDriveMenu(LibraryTab tab)
+    {
+        var menu = new ContextMenu();
+        foreach (var volume in tab.DriveChoices)
+        {
+            var entry = new MenuItem
+            {
+                Header = DriveCaption(volume),
+                ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = volume.Id == tab.SelectedDriveId,
+                CommandParameter = volume.Id
+            };
+            entry.Bind(MenuItem.CommandProperty, MenuBinding(nameof(LibraryViewModel.SelectDriveCommand)));
+            menu.Items.Add(entry);
+        }
+
+        return menu;
+    }
+
+    private static string DriveCaption(DriveVolume volume) =>
+        string.IsNullOrWhiteSpace(volume.Name) ? volume.Root : volume.Name;
 
     private Binding MenuBinding(string member) =>
         new("DataContext." + member) { Source = this };

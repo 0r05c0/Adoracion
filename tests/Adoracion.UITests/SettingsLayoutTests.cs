@@ -12,13 +12,19 @@
 
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Adoracion.App.Controls;
 using Adoracion.App.Converters;
+using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
+using Adoracion.Core.Displays;
 
 namespace Adoracion.UITests;
 
@@ -36,7 +42,7 @@ public class SettingsLayoutTests
         var converter = new IconKeyConverter();
         foreach (var key in new[]
                  {
-                     "FolderIcon", "LanguageIcon", "MonitorIcon", "ContrastIcon",
+                     "FolderIcon", "LanguageIcon", "PlayArrowIcon", "MonitorIcon", "ContrastIcon",
                      "PaletteIcon", "UpdateIcon", "InfoIcon"
                  })
         {
@@ -47,18 +53,18 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
-    /// The sidebar lists seven pages. The third page is the screen page.
+    /// The sidebar lists eight pages. The fourth page is the screen page.
     /// </summary>
     [AvaloniaFact]
-    public void Sidebar_lists_seven_pages_and_the_third_is_screen()
+    public void Sidebar_lists_eight_pages_and_the_fourth_is_screen()
     {
         var window = new SettingsWindow { DataContext = new SettingsViewModel() };
         window.Show();
 
         var sidebar = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_Sidebar");
-        Assert.Equal(7, sidebar.Items.Count);
+        Assert.Equal(8, sidebar.Items.Count);
 
-        sidebar.SelectedIndex = 2;
+        sidebar.SelectedIndex = 3;
         var content = window.GetVisualDescendants().Single(control => control.Name == "PART_Content");
         var text = string.Join(" ", content.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
         Assert.Contains("Screen Selection", text);
@@ -118,5 +124,136 @@ public class SettingsLayoutTests
 
         opened.Close();
         window.Close();
+    }
+
+    /// <summary>
+    /// The mouse wheel moves between settings pages and stops at the ends.
+    /// A page that can still scroll keeps the wheel.
+    /// </summary>
+    [AvaloniaFact]
+    public void Mouse_wheel_changes_the_settings_page()
+    {
+        var window = new SettingsWindow
+        {
+            DataContext = new SettingsViewModel(text: new TextWallpaperViewModel(new MemorySettings())),
+            Width = 1000,
+            Height = 640
+        };
+        window.Show();
+
+        var shell = window.GetVisualDescendants().OfType<SettingsShell>().Single();
+        var sidebar = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_Sidebar");
+        Assert.Equal(0, sidebar.SelectedIndex);
+
+        Wheel(sidebar, window, deltaY: -1);
+        Assert.Equal(1, sidebar.SelectedIndex);
+
+        Wheel(sidebar, window, deltaY: 1);
+        Assert.Equal(0, sidebar.SelectedIndex);
+
+        Wheel(sidebar, window, deltaY: 1);
+        Assert.Equal(0, sidebar.SelectedIndex);
+
+        sidebar.SelectedIndex = 5;
+        window.UpdateLayout();
+        var scroll = shell.GetVisualDescendants().OfType<ScrollViewer>()
+            .Where(viewer => !viewer.GetVisualAncestors().Contains(sidebar))
+            .OrderByDescending(viewer => viewer.Extent.Height)
+            .First();
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 1);
+
+        Wheel(scroll, window, deltaY: 1);
+        Assert.Equal(4, sidebar.SelectedIndex);
+
+        sidebar.SelectedIndex = 5;
+        window.UpdateLayout();
+        Wheel(scroll, window, deltaY: -1);
+        Assert.Equal(5, sidebar.SelectedIndex);
+
+        window.Close();
+    }
+
+    /// <summary>
+    /// Every settings page parses and shows.
+    /// </summary>
+    [AvaloniaFact]
+    public void Settings_pages_show()
+    {
+        var store = new MemorySettings();
+        var window = new SettingsWindow
+        {
+            DataContext = new SettingsViewModel(
+                general: new GeneralSettingsViewModel(store, null, false, EnginePlatform.Linux),
+                folders: new FoldersSettingsViewModel(store, new IdleDialog(), "/tmp/hymns"),
+                text: new TextWallpaperViewModel(store),
+                screen: new ScreenSettingsViewModel(store, new OneScreen())),
+            Width = 1000,
+            Height = 640
+        };
+        window.Show();
+        window.UpdateLayout();
+        var sidebar = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_Sidebar");
+        for (var i = 0; i < sidebar.ItemCount; i++)
+        {
+            sidebar.SelectedIndex = i;
+            window.UpdateLayout();
+            Assert.Equal(i, sidebar.SelectedIndex);
+        }
+
+        window.Close();
+    }
+
+    /// <summary>
+    /// A theme mode card uses the large v1 size.
+    /// </summary>
+    [AvaloniaFact]
+    public void Theme_mode_card_uses_the_large_size()
+    {
+        var button = new Button { Classes = { "mode" } };
+        var window = new Window { Content = button, Width = 400, Height = 240 };
+        window.Show();
+
+        Assert.Equal(200, button.Width);
+        Assert.Equal(128, button.Height);
+        window.Close();
+    }
+
+    private static void Wheel(Control origin, Window window, double deltaY)
+    {
+        var pointer = new Pointer(1, PointerType.Mouse, true);
+        origin.RaiseEvent(new PointerWheelEventArgs(
+            origin,
+            pointer,
+            window,
+            new Point(12, 12),
+            1,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+            KeyModifiers.None,
+            new Vector(0, deltaY)));
+    }
+
+    private sealed class IdleDialog : IDialogService
+    {
+        public Task<DialogOutcome> ConfirmAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> AlertAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> ShowErrorAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+    }
+
+    private sealed class OneScreen : IDisplayLayout
+    {
+        public IReadOnlyList<DisplayScreen> Screens { get; } =
+            [new DisplayScreen("primary", 0, 0, 1920, 1080, 0, 0, 1920, 1040, true, 1)];
+
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public void RequestScreenDetails()
+        {
+        }
     }
 }

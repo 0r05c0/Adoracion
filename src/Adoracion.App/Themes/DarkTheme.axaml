@@ -275,15 +275,52 @@
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
     </Style>
+    <Style Selector="Button.primary">
+        <Setter Property="MinHeight" Value="36"/>
+        <Setter Property="Padding" Value="16,8"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+    <Style Selector="Button.primary:pressed">
+        <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+    <Style Selector="Button.primary:disabled">
+        <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+    <Style Selector="Button.primary TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="Button.primary PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
     <Style Selector="Button.mode">
-        <Setter Property="Width" Value="150"/>
-        <Setter Property="Height" Value="95"/>
+        <Setter Property="Width" Value="200"/>
+        <Setter Property="Height" Value="128"/>
         <Setter Property="Background" Value="{DynamicResource PanelBackground}"/>
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="16"/>
+    </Style>
+    <Style Selector="Button.mode PathIcon">
+        <Setter Property="Width" Value="48"/>
+        <Setter Property="Height" Value="48"/>
+    </Style>
+    <Style Selector="Button.mode TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.mode.selected">
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
@@ -291,6 +328,76 @@
     </Style>
     <Style Selector="Button.mode:disabled">
         <Setter Property="Opacity" Value="0.3"/>
+    </Style>
+    <Style Selector="Button.swatch">
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Margin" Value="2"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.swatch:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="Button.swatch.selected, Button.swatch.selected:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="Button.pos">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"/>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.pos:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="Button.pos.selected, Button.pos.selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="Border.monitor">
+        <Setter Property="Width" Value="120"/>
+        <Setter Property="Height" Value="70"/>
+        <Setter Property="Background" Value="{DynamicResource AppBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
+    </Style>
+    <Style Selector="Border.icon-field">
+        <Setter Property="MinWidth" Value="300"/>
+        <Setter Property="MinHeight" Value="36"/>
+        <Setter Property="Padding" Value="12,0,8,0"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+    </Style>
+    <Style Selector="Border.icon-field:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="Border.icon-field:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+    <Style Selector="Border.icon-field:disabled ComboBox">
+        <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="Button.icon.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Danger}"/>
@@ -388,6 +495,25 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
+    <Style Selector="TextBox.field">
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="MinHeight" Value="36"/>
+    </Style>
+    <Style Selector="TextBox.field:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource HoverBackground}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
     <Style Selector="TextBox.search.duplicate /template/ Border#PART_BorderElement">
         <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
         <Setter Property="BorderThickness" Value="2"/>
@@ -433,6 +559,19 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="Padding" Value="6"/>
+    </Style>
+    <Style Selector="ComboBox.plain">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0,0,4,0"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBox.plain:pointerover /template/ Border#Background, ComboBox.plain:dropdownopen /template/ Border#Background, ComboBox.plain:focus-visible /template/ Border#Background">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style Selector="ComboBox:disabled">
         <Setter Property="Opacity" Value="0.4"/>
@@ -551,13 +690,30 @@
     </Style>
     <Style Selector="ListBoxItem.settings-nav">
         <Setter Property="Padding" Value="12,10"/>
+        <Setter Property="Margin" Value="0,1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="ListBoxItem.settings-nav:pointerover">
         <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
     <Style Selector="ListBoxItem.settings-nav:selected">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav:selected:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav:pointerover PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav:selected PathIcon, ListBoxItem.settings-nav:selected:pointerover PathIcon">
         <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
     </Style>
     <Style Selector="Border.column-header">
@@ -582,6 +738,16 @@
         <Setter Property="Foreground" Value="{DynamicResource MissingForeground}"/>
     </Style>
     <Style Selector="TextBlock.subtitle">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Heading}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="TextBlock.field">
         <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
     </Style>
@@ -806,11 +972,11 @@
                             <TextBlock Text="Adoracion" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}"/>
                         </StackPanel>
                         <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding SettingsCaption}" Margin="4,0,0,8"/>
-                        <ListBox Name="PART_Sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage, Mode=TwoWay}" Background="Transparent">
+                        <ListBox Name="PART_Sidebar" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage, Mode=TwoWay}" Background="Transparent" BorderThickness="0" Padding="0">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SettingsPage">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <PathIcon Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}" Foreground="{DynamicResource TextSecondary}"/>
+                                        <PathIcon Data="{Binding IconKey, Converter={StaticResource IconKeyConverter}}"/>
                                         <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -818,17 +984,21 @@
                         </ListBox>
                     </DockPanel>
                     </Border>
-                    <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource AppBackground}" Padding="28,24">
-                        <ContentControl Content="{Binding CurrentPage}">
+                    <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource AppBackground}">
+                        <ScrollViewer Padding="48,32,40,32" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+                        <ContentControl Content="{Binding CurrentPage}" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                             <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:PlaceholderPageViewModel" x:DataType="vm:PlaceholderPageViewModel">
-                                    <StackPanel Spacing="8">
-                                        <TextBlock Classes="title" Text="{Binding Title}"/>
+                                    <StackPanel Spacing="0" MaxWidth="640" HorizontalAlignment="Left">
+                                        <TextBlock Classes="title" Text="{Binding Title}" Margin="0,0,0,8"/>
                                         <TextBlock Classes="subtitle" Text="{Binding Description}"/>
                                     </StackPanel>
                                 </DataTemplate>
                                 <DataTemplate DataType="vm:GeneralSettingsViewModel">
                                     <views:GeneralSettingsView/>
+                                </DataTemplate>
+                                <DataTemplate DataType="vm:PlaybackSettingsPage" x:DataType="vm:PlaybackSettingsPage">
+                                    <views:PlaybackSettingsView DataContext="{Binding Settings}"/>
                                 </DataTemplate>
                                 <DataTemplate DataType="vm:FoldersSettingsViewModel">
                                     <views:FoldersSettingsView/>
@@ -847,6 +1017,7 @@
                                 </DataTemplate>
                             </ContentControl.DataTemplates>
                         </ContentControl>
+                        </ScrollViewer>
                     </Border>
                 </Grid>
             </ControlTemplate>

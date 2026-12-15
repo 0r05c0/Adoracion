@@ -76,4 +76,24 @@ public class TextWallpaperViewModelTests
         Assert.Equal("False", store.GetSetting(SettingKeys.EnableTextShadow));
         Assert.Equal("32", store.GetSetting(SettingKeys.OverlayFontSize));
     }
+
+    /// <summary>
+    /// A swatch and a monitor cell update the draft. An unknown value is ignored.
+    /// </summary>
+    [Fact]
+    public void Swatch_and_position_choices_update_the_draft()
+    {
+        var page = new TextWallpaperViewModel(new FakeSettingsStore());
+
+        page.ChooseTextColorCommand.Execute("#FF0000");
+        page.ChooseShadowColorCommand.Execute("#0000FF");
+        page.ChoosePositionCommand.Execute("Center");
+        page.ChooseTextColorCommand.Execute("nope");
+        page.ChoosePositionCommand.Execute("Middle");
+
+        Assert.Equal("#FF0000", page.TextColor);
+        Assert.Equal("#0000FF", page.ShadowColor);
+        Assert.Equal("Center", page.Position);
+        Assert.Contains("#FFFFFF", TextWallpaperViewModel.Palette);
+    }
 }

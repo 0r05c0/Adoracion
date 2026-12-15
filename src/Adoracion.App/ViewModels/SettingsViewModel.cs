@@ -30,7 +30,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly AboutSettingsViewModel? _about;
 
     /// <summary>
-    /// Creates the seven pages and selects the first.
+    /// Creates the eight pages and selects the first.
     /// </summary>
     /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
     /// <param name="general">The language page.</param>
@@ -59,6 +59,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
             Page("language", "Nav_Language", "Language", "LanguageIcon"),
+            Page("playback", "Nav_Playback", "Playback", "PlayArrowIcon"),
             Page("screen", "Nav_ScreenSelection", "Screen Selection", "MonitorIcon"),
             Page("appearance", "Nav_Appearance", "Appearance", "ContrastIcon"),
             Page("text", "Nav_TextWallpaper", "Text & Wallpaper", "PaletteIcon"),
@@ -100,6 +101,8 @@ public partial class SettingsViewModel : ObservableObject
             return _folders;
         if (page.Id == "language" && _general is not null)
             return _general;
+        if (page.Id == "playback" && _general is not null)
+            return new PlaybackSettingsPage(_general);
         if (page.Id == "text" && _text is not null)
             return _text;
         if (page.Id == "screen" && _screen is not null)

@@ -33,6 +33,8 @@ public class HeadlessApp : Application
     public override void Initialize()
     {
         Resources["IconKeyConverter"] = new IconKeyConverter();
+        Resources["EqualTextConverter"] = new EqualTextConverter();
+        Resources["HexBrushConverter"] = new HexBrushConverter();
         Styles.Add(new FluentTheme());
         var baseUri = new Uri("avares://Adoracion.App/");
         Resources.MergedDictionaries.Add(new ResourceInclude(baseUri)

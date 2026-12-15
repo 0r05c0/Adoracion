@@ -25,7 +25,7 @@ namespace Adoracion.Core.Tests;
 public class SettingsViewModelTests
 {
     /// <summary>
-    /// The seven pages stay in table order. The first page is selected, and the content follows the selection.
+    /// The eight pages stay in table order. The first page is selected, and the content follows the selection.
     /// </summary>
     [Fact]
     public void Pages_start_on_folders_and_follow_the_selection()
@@ -36,17 +36,23 @@ public class SettingsViewModelTests
         {
             ["es"] = new Dictionary<string, string> { ["Nav_ScreenSelection"] = "Selección de Pantalla" }
         };
-        var viewModel = new SettingsViewModel(new Translations(settings, catalog));
+        var general = new GeneralSettingsViewModel(settings, new Translations(settings, catalog), false, EnginePlatform.Linux);
+        var viewModel = new SettingsViewModel(new Translations(settings, catalog), general);
 
         Assert.Equal(
-            new[] { "folders", "language", "screen", "appearance", "text", "updates", "about" },
+            new[] { "folders", "language", "playback", "screen", "appearance", "text", "updates", "about" },
             viewModel.Pages.Select(page => page.Id).ToArray());
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Media Folders", Page(viewModel).Title);
 
-        viewModel.SelectedPage = viewModel.Pages[2];
+        viewModel.SelectedPage = viewModel.Pages[3];
         Assert.Equal("Selección de Pantalla", Page(viewModel).Title);
         Assert.Equal("Coming soon", Page(viewModel).Description);
+
+        viewModel.SelectedPage = viewModel.Pages[2];
+        var playback = Assert.IsType<PlaybackSettingsPage>(viewModel.CurrentPage);
+        Assert.Same(general, playback.Settings);
+        Assert.Equal("Playback", playback.Settings.PlaybackTitle);
 
         var about = new AboutSettingsViewModel(version: "1.0.0");
         var withAbout = new SettingsViewModel(about: about);

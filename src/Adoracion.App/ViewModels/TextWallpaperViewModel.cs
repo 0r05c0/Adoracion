@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -19,6 +20,28 @@ using Adoracion.Core.Localization;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// One color cell. <see cref="Selected"/> follows the color the page is editing.
+/// </summary>
+public partial class SwatchOption : ObservableObject
+{
+    /// <summary>
+    /// Creates a cell for <paramref name="color"/>.
+    /// </summary>
+    /// <param name="color">A hex color.</param>
+    public SwatchOption(string color)
+    {
+        Color = color;
+    }
+
+    /// <summary>Gets the hex color.</summary>
+    public string Color { get; }
+
+    /// <summary>Gets or sets whether this cell is the current color.</summary>
+    [ObservableProperty]
+    private bool _selected;
+}
 
 /// <summary>
 /// Checks a #RGB, #RRGGBB, or #AARRGGBB color.
@@ -97,6 +120,8 @@ public partial class TextWallpaperViewModel : ObservableObject
         BorderLabel = Phrase("Checkbox_EnableTextBorder", "Enable text border");
         SaveText = Phrase("Button_Save", "Save");
         CancelText = Phrase("Button_Cancel", "Cancel");
+        TextSwatches = Palette.Select(color => new SwatchOption(color)).ToArray();
+        ShadowSwatches = Palette.Select(color => new SwatchOption(color)).ToArray();
         Load();
     }
 
@@ -154,6 +179,29 @@ public partial class TextWallpaperViewModel : ObservableObject
     /// <summary>Gets the overlay positions.</summary>
     public IReadOnlyList<string> Positions => PositionNames;
 
+    /// <summary>Gets the swatch colors offered for text and shadow.</summary>
+    public static IReadOnlyList<string> Palette { get; } =
+    [
+        "#FFFFFF",
+        "#000000",
+        "#808080",
+        "#FF0000",
+        "#0000FF",
+        "#008000",
+        "#FFFF00",
+        "#FFA500",
+        "#800080",
+        "#008080",
+        "#FFC0CB",
+        "#A52A2A"
+    ];
+
+    /// <summary>Gets the text-color cells.</summary>
+    public IReadOnlyList<SwatchOption> TextSwatches { get; }
+
+    /// <summary>Gets the shadow-color cells.</summary>
+    public IReadOnlyList<SwatchOption> ShadowSwatches { get; }
+
     /// <summary>Gets or sets the overlay text. An empty stored value shows the fallback verse.</summary>
     [ObservableProperty]
     private string _text = string.Empty;
@@ -207,7 +255,8 @@ public partial class TextWallpaperViewModel : ObservableObject
             if (!HexColor.IsValid(value))
                 return;
 
-            SetProperty(ref _textColor, value);
+            if (SetProperty(ref _textColor, value))
+                Mark(TextSwatches, value);
         }
     }
 
@@ -220,7 +269,8 @@ public partial class TextWallpaperViewModel : ObservableObject
             if (!HexColor.IsValid(value))
                 return;
 
-            SetProperty(ref _shadowColor, value);
+            if (SetProperty(ref _shadowColor, value))
+                Mark(ShadowSwatches, value);
         }
     }
 
@@ -251,6 +301,39 @@ public partial class TextWallpaperViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => Load();
 
+    /// <summary>
+    /// Selects an overlay position from the monitor grid.
+    /// </summary>
+    /// <param name="position">One of <see cref="PositionNames"/>.</param>
+    [RelayCommand]
+    private void ChoosePosition(string? position)
+    {
+        if (position is not null && PositionNames.Contains(position))
+            Position = position;
+    }
+
+    /// <summary>
+    /// Selects a text color from a swatch.
+    /// </summary>
+    /// <param name="color">A hex color.</param>
+    [RelayCommand]
+    private void ChooseTextColor(string? color)
+    {
+        if (HexColor.IsValid(color))
+            TextColor = color!;
+    }
+
+    /// <summary>
+    /// Selects a shadow color from a swatch.
+    /// </summary>
+    /// <param name="color">A hex color.</param>
+    [RelayCommand]
+    private void ChooseShadowColor(string? color)
+    {
+        if (HexColor.IsValid(color))
+            ShadowColor = color!;
+    }
+
     private void Load()
     {
         var text = _settings.GetSetting(SettingKeys.OverlayText, string.Empty);
@@ -267,6 +350,17 @@ public partial class TextWallpaperViewModel : ObservableObject
         BackgroundEnabled = Flag(SettingKeys.EnableBackgroundImage, true);
         BackgroundPath = _settings.GetSetting(SettingKeys.BackgroundImagePath, string.Empty);
         Border = Flag(SettingKeys.EnableTextBorder, false);
+        Mark(TextSwatches, TextColor);
+        Mark(ShadowSwatches, ShadowColor);
+    }
+
+    private static void Mark(IReadOnlyList<SwatchOption>? swatches, string color)
+    {
+        if (swatches is null)
+            return;
+
+        foreach (var swatch in swatches)
+            swatch.Selected = string.Equals(swatch.Color, color, StringComparison.OrdinalIgnoreCase);
     }
 
     private double Number(string key, double fallback)

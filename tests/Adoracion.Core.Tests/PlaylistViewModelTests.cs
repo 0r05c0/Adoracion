@@ -368,6 +368,40 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// The playing row replaces its index with three bars. Another row keeps its index, and stop puts the index back.
+    /// </summary>
+    [Fact]
+    public async Task Playing_row_shows_bars_and_stop_restores_the_index()
+    {
+        var playback = new FakePlaybackService();
+        var viewModel = Create(playback, out var session);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+
+        await viewModel.PlayFromLibraryAsync(File("Worthy"));
+
+        Assert.False(viewModel.Items[0].ShowsBars);
+        Assert.Equal(1, viewModel.Items[0].Index);
+        Assert.True(viewModel.Items[1].ShowsBars);
+        Assert.Equal(VisualizerBars.RowCount, viewModel.Items[1].RowBars.Count);
+        Assert.All(viewModel.Items[1].RowBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+
+        var loud = new double[VisualizerBars.CardCount];
+        loud[0] = 1;
+        playback.SetVisualizerLevels(loud);
+
+        Assert.True(viewModel.Items[1].RowBars[0] > VisualizerBars.Rest);
+        Assert.False(viewModel.Items[0].ShowsBars);
+        Assert.Equal(1, viewModel.Items[0].Index);
+
+        session.StopPlayback();
+        playback.Stop();
+
+        Assert.False(viewModel.Items[1].ShowsBars);
+        Assert.Equal(2, viewModel.Items[1].Index);
+    }
+
+    /// <summary>
     /// Append once ignores a duplicate from the library enqueue path.
     /// </summary>
     [Fact]

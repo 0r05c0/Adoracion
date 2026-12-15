@@ -76,6 +76,58 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// The card bars follow published levels. Silence, pause, and stop leave them short.
+    /// </summary>
+    [Fact]
+    public void Card_bars_follow_levels_and_reset()
+    {
+        using var playback = new FakePlaybackService();
+        using var player = Create(playback, new ManualPlaybackClock());
+        var loud = new double[VisualizerBars.CardCount];
+        loud[0] = 1;
+
+        Assert.Equal(VisualizerBars.CardCount, player.CardBars.Count);
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+
+        playback.SetVisualizerLevels(loud);
+        Assert.Equal(1, player.CardBars[0]);
+        Assert.Equal(VisualizerBars.Rest, player.CardBars[1]);
+
+        playback.SetVisualizerLevels(new double[VisualizerBars.CardCount]);
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+
+        playback.SetVisualizerLevels(loud);
+        player.TogglePlayPauseCommand.Execute(null);
+        player.TogglePlayPauseCommand.Execute(null);
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+
+        playback.SetVisualizerLevels(loud);
+        player.StopCommand.Execute(null);
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+    }
+
+    /// <summary>
+    /// Time remaining uses the same format as the transport clock.
+    /// </summary>
+    [Fact]
+    public void Remaining_text_uses_the_transport_format()
+    {
+        using var playback = new FakePlaybackService { Duration = 120_000 };
+        var clock = new ManualPlaybackClock();
+        using var player = Create(playback, clock);
+
+        player.TogglePlayPauseCommand.Execute(null);
+        clock.Tick();
+        Assert.Equal(TimeText.Format(120_000), player.RemainingText);
+
+        playback.Duration = 3_700_000;
+        playback.Time = 100_000;
+        clock.Tick();
+        Assert.Equal(TimeText.Format(3_600_000), player.RemainingText);
+        Assert.Equal("01:00:00", player.RemainingText);
+    }
+
+    /// <summary>
     /// A clock tick copies the port position into the transport text.
     /// </summary>
     [Fact]
@@ -224,6 +276,24 @@ public class PlayerViewModelTests
         var root = FindRepositoryRoot();
         var source = File.ReadAllText(Path.Combine(root, "src", "Adoracion.App", "ViewModels", "PlayerViewModel.cs"));
         Assert.DoesNotContain("Avalonia", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The operator bars read the playback port. They do not name an engine.
+    /// </summary>
+    [Fact]
+    public void Music_bars_do_not_reference_an_engine()
+    {
+        var root = FindRepositoryRoot();
+        var folder = Path.Combine(root, "src", "Adoracion.App", "ViewModels");
+        foreach (var name in new[] { "PlayerViewModel.cs", "PlaylistViewModel.cs", "PlaylistItem.cs", "VisualizerBars.cs", "VisualizerViewModel.cs" })
+        {
+            var source = File.ReadAllText(Path.Combine(folder, name));
+            Assert.DoesNotContain("LibVLCSharp", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("GStreamerPlayback", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("Vortice", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("MediaFoundation", source, StringComparison.Ordinal);
+        }
     }
 
     private static void Finish(ManualPlaybackClock clock, Task transition)

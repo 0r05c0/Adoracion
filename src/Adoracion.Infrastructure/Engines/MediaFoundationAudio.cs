@@ -32,16 +32,35 @@ internal sealed class MediaFoundationAudio : IDisposable
     private readonly object _gate = new();
     private readonly IMFMediaSource _source;
     private readonly IMFMediaSession _session;
+    private readonly LevelGrabber? _meter;
     private IMFPresentationClock? _clock;
     private IMFSimpleAudioVolume? _volumeControl;
     private int _wantedVolume = 100;
     private int _appliedVolume = -1;
     private bool _disposed;
 
-    private MediaFoundationAudio(IMFMediaSource source, IMFMediaSession session)
+    private MediaFoundationAudio(IMFMediaSource source, IMFMediaSession session, LevelGrabber? meter)
     {
         _source = source;
         _session = session;
+        _meter = meter;
+    }
+
+    /// <summary>
+    /// Occurs with levels from the tap in front of the renderer, or with an empty list when that tap pauses or stops.
+    /// </summary>
+    public event Action<double[]>? LevelsMeasured
+    {
+        add
+        {
+            if (_meter is not null)
+                _meter.Measured += value;
+        }
+        remove
+        {
+            if (_meter is not null)
+                _meter.Measured -= value;
+        }
     }
 
     /// <summary>
@@ -113,9 +132,20 @@ internal sealed class MediaFoundationAudio : IDisposable
     /// <returns>The audio, or null when there is none to play.</returns>
     internal static MediaFoundationAudio? TryOpen(string path, Func<IMFActivate> renderer, out string? error)
     {
+        var opened = Open(path, renderer, withMeter: true, out error);
+        if (opened is not null || error is null)
+            return opened;
+
+        // A failed tap must not replace the renderer. Open the same file again with the renderer alone.
+        return Open(path, renderer, withMeter: false, out error);
+    }
+
+    private static MediaFoundationAudio? Open(string path, Func<IMFActivate> renderer, bool withMeter, out string? error)
+    {
         error = null;
         IMFMediaSource? source = null;
         IMFMediaSession? session = null;
+        LevelGrabber? meter = null;
         try
         {
             using var resolver = MediaFactory.MFCreateSourceResolver();
@@ -128,14 +158,18 @@ internal sealed class MediaFoundationAudio : IDisposable
                 return null;
             }
 
+            if (withMeter)
+                meter = new LevelGrabber();
+
             using (audioStream)
             {
-                using var topology = BuildTopology(source, descriptor, audioStream!, renderer);
+                using var topology = BuildTopology(source, descriptor, audioStream!, renderer, meter);
                 session = MediaFactory.MFCreateMediaSession(null!);
                 session.SetTopology(SessionSetTopologyFlags.None, topology);
             }
 
-            var audio = new MediaFoundationAudio(source, session);
+            var audio = new MediaFoundationAudio(source, session, meter);
+            meter = null;
             source = null;
             session = null;
             if (!audio.WaitUntilReady(out error))
@@ -149,6 +183,7 @@ internal sealed class MediaFoundationAudio : IDisposable
         catch (Exception exception)
         {
             error = exception.Message;
+            meter?.Dispose();
             session?.Dispose();
             if (source is not null)
             {
@@ -307,6 +342,7 @@ internal sealed class MediaFoundationAudio : IDisposable
         _clock?.Dispose();
         _session.Dispose();
         _source.Dispose();
+        _meter?.Dispose();
     }
 
     private static bool SelectFirstAudio(IMFPresentationDescriptor descriptor, out IMFStreamDescriptor? audioStream)
@@ -330,7 +366,7 @@ internal sealed class MediaFoundationAudio : IDisposable
         return audioStream is not null;
     }
 
-    private static IMFTopology BuildTopology(IMFMediaSource source, IMFPresentationDescriptor descriptor, IMFStreamDescriptor audioStream, Func<IMFActivate> createRenderer)
+    private static IMFTopology BuildTopology(IMFMediaSource source, IMFPresentationDescriptor descriptor, IMFStreamDescriptor audioStream, Func<IMFActivate> createRenderer, LevelGrabber? meter)
     {
         var topology = MediaFactory.MFCreateTopology();
         using var sourceNode = MediaFactory.MFCreateTopologyNode(TopologyType.SourcestreamNode);
@@ -345,7 +381,25 @@ internal sealed class MediaFoundationAudio : IDisposable
 
         topology.AddNode(sourceNode);
         topology.AddNode(outputNode);
-        sourceNode.ConnectOutput(0, outputNode, 0);
+        if (meter is null)
+        {
+            sourceNode.ConnectOutput(0, outputNode, 0);
+            return topology;
+        }
+
+        // The renderer stays. The other tee branch only listens.
+        using var tee = MediaFactory.MFCreateTopologyNode(TopologyType.TeeNode);
+        using var meterType = LevelGrabber.CreateMediaType();
+        using var activate = MediaFactory.MFCreateSampleGrabberSinkActivate(meterType, meter);
+        activate.Set(SampleGrabberSinkAttributeKeys.IgnoreClock, 1u);
+        using var meterNode = MediaFactory.MFCreateTopologyNode(TopologyType.OutputNode);
+        meterNode.SetObject(activate);
+        meterNode.Set(TopologyNodeAttributeKeys.NoshutdownOnRemove, false);
+        topology.AddNode(tee);
+        topology.AddNode(meterNode);
+        sourceNode.ConnectOutput(0, tee, 0);
+        tee.ConnectOutput(0, outputNode, 0);
+        tee.ConnectOutput(1, meterNode, 0);
         return topology;
     }
 

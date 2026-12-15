@@ -100,6 +100,7 @@ public class PlaybackPortTests
     private static bool IsMediaFoundationAdapter(string relativePath) =>
         relativePath.Equals("src/Adoracion.Infrastructure/Engines/MediaFoundationPlayback.cs", StringComparison.OrdinalIgnoreCase)
         || relativePath.Equals("src/Adoracion.Infrastructure/Engines/MediaFoundationAudio.cs", StringComparison.OrdinalIgnoreCase)
+        || relativePath.Equals("src/Adoracion.Infrastructure/Engines/MediaFoundationLevelTap.cs", StringComparison.OrdinalIgnoreCase)
         || relativePath.Equals("src/Adoracion.Infrastructure/Engines/GStreamerPlayback.cs", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsEngineBoundary(string relativePath) =>

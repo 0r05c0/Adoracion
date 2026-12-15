@@ -96,6 +96,8 @@ public partial class PlaylistViewModel : ObservableObject
         _audience = audience;
         if (store is not null)
             Files = new PlaylistFileViewModel(store, dialogs, translations);
+        _playback.VisualizerChanged += (_, _) => PostBars();
+        _playback.PlaybackStateChanged += (_, _) => PostBars();
         Reload();
     }
 
@@ -594,6 +596,22 @@ public partial class PlaylistViewModel : ObservableObject
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 
+    private void PostBars()
+    {
+        if (_scheduler is null)
+            ApplyBars();
+        else
+            _scheduler.Post(ApplyBars);
+    }
+
+    private void ApplyBars()
+    {
+        var levels = _playback.VisualizerLevels;
+        var rowBars = VisualizerBars.Scale(levels, VisualizerBars.RowCount);
+        foreach (var item in Items)
+            item.SetBars(item.IsCurrent, rowBars);
+    }
+
     private bool IsFavoritePath(string? path) =>
         _favorites is not null && !string.IsNullOrWhiteSpace(path) && _favorites.Contains(path);
 
@@ -614,6 +632,7 @@ public partial class PlaylistViewModel : ObservableObject
             _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
             OnPropertyChanged(nameof(SelectedItem));
             OnPropertyChanged(nameof(IsEmpty));
+            ApplyBars();
             DurationsReady = FillDurationsAsync(++_durationPass);
         }
         finally

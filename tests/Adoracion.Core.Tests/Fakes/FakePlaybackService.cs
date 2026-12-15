@@ -78,6 +78,8 @@ public sealed class FakePlaybackService : IPlaybackService
         {
             _calls.Add("pause");
             IsPlaying = false;
+            _levels = [];
+            VisualizerChanged?.Invoke(this, EventArgs.Empty);
         }
         else
         {

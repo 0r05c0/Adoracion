@@ -44,6 +44,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     private bool _disposed;
     private volatile int _volume = 100;
     private int _appliedVolume = -1;
+    private readonly LevelFeed _levels = new();
 
     /// <summary>
     /// Gets the extensions the GStreamer adapter reports. Libav covers the library video list, including WebM and FLV.
@@ -75,6 +76,16 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     /// Occurs when play, pause, stop, an error, or the end of the stream changes playback.
     /// </summary>
     public event EventHandler? PlaybackStateChanged;
+
+    /// <summary>Gets the levels from the level branch. Pause and stop clear them.</summary>
+    public IReadOnlyList<double> VisualizerLevels => _levels.Levels;
+
+    /// <summary>Occurs when <see cref="VisualizerLevels"/> changes.</summary>
+    public event EventHandler? VisualizerChanged
+    {
+        add => _levels.Changed += value;
+        remove => _levels.Changed -= value;
+    }
 
     /// <summary>
     /// Turns a missing-plugin or decode failure into a message the caller can show.
@@ -128,6 +139,9 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
         _paused = !_paused;
         IsPlaying = !_paused;
+        if (_paused)
+            _levels.Clear();
+
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -149,6 +163,8 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
             _timeMs = 0;
             PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        _levels.Clear();
     }
 
     /// <summary>
@@ -171,7 +187,10 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     public static string LaunchDescription(string absoluteUri, int volume)
     {
         var level = (Math.Clamp(volume, 0, 100) / 100d).ToString("0.00", CultureInfo.InvariantCulture);
-        return $"playbin uri=\"{absoluteUri}\" volume={level} audio-sink=\"autoaudiosink\" video-sink=\"appsink name=videosink sync=true caps=video/x-raw,format=BGRA\"";
+        // The tee keeps autoaudiosink. The other branch is the level meter: an appsink named level.
+        return "playbin uri=\"" + absoluteUri + "\" volume=" + level
+            + " audio-sink=\"tee name=t ! queue ! autoaudiosink t. ! queue ! audioconvert ! audioresample ! appsink name=level emit-signals=false sync=false max-buffers=1 drop=true caps=audio/x-raw,format=F32LE,channels=1,rate=8000\""
+            + " video-sink=\"appsink name=videosink sync=true caps=video/x-raw,format=BGRA\"";
     }
 
     /// <summary>
@@ -270,6 +289,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         var pipeline = IntPtr.Zero;
         var bus = IntPtr.Zero;
         var sink = IntPtr.Zero;
+        var levelSink = IntPtr.Zero;
         try
         {
             gst_init(IntPtr.Zero, IntPtr.Zero);
@@ -314,6 +334,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
                 if (ended)
                 {
+                    _levels.Clear();
                     IsPlaying = false;
                     ReachedEnd = true;
                     PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
@@ -322,6 +343,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
                 if (_paused)
                 {
+                    _levels.Clear();
                     var pausedAt = DateTime.UtcNow;
                     gst_element_set_state(pipeline, StatePaused);
                     while (_paused && !_stop)
@@ -340,9 +362,14 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                 else if (gst_element_query_position(pipeline, FormatTime, out var positionNs))
                     Interlocked.Exchange(ref _timeMs, Math.Max(0, positionNs / 1_000_000));
 
-                // Playbin adds its video-sink to the playsink bin only after it starts prerolling, so the lookup waits for that.
+                // Playbin adds its sinks to the playsink bin only after it starts prerolling, so the lookup waits for that.
                 if (sink == IntPtr.Zero)
                     sink = gst_bin_get_by_name(pipeline, "videosink");
+
+                if (levelSink == IntPtr.Zero)
+                    levelSink = gst_bin_get_by_name(pipeline, "level");
+
+                PullLevels(levelSink);
 
                 var sample = sink == IntPtr.Zero ? IntPtr.Zero : gst_app_sink_try_pull_sample(sink, 100_000_000);
                 if (sample == IntPtr.Zero)
@@ -375,8 +402,13 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
         }
         finally
         {
+            if (levelSink != IntPtr.Zero)
+                gst_object_unref(levelSink);
+
             if (sink != IntPtr.Zero)
                 gst_object_unref(sink);
+
+            _levels.Clear();
             if (bus != IntPtr.Zero)
                 gst_object_unref(bus);
             if (pipeline != IntPtr.Zero)
@@ -427,6 +459,37 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
         FrameReady?.Invoke(this, new VideoFrame(width, height, stride, bgra));
         _gotFrame = true;
+    }
+
+    private void PullLevels(IntPtr sink)
+    {
+        if (sink == IntPtr.Zero || _paused)
+            return;
+
+        var sample = gst_app_sink_try_pull_sample(sink, 0);
+        if (sample == IntPtr.Zero)
+            return;
+
+        try
+        {
+            var buffer = gst_sample_get_buffer(sample);
+            var size = (int)gst_buffer_get_size(buffer);
+            if (size < 256)
+                return;
+
+            var bytes = new byte[size];
+            gst_buffer_extract(buffer, 0, bytes, (nuint)size);
+            var floats = MemoryMarshal.Cast<byte, float>(bytes);
+            _levels.Publish(AudioMeter.Measure(floats, 1, 8000));
+        }
+        catch (Exception)
+        {
+            // The speakers are on the other branch. A meter failure must not stop them.
+        }
+        finally
+        {
+            gst_sample_unref(sample);
+        }
     }
 
     private static string? PullError(IntPtr bus) => PollBus(bus).Error;

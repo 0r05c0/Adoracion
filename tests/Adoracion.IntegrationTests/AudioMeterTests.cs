@@ -62,4 +62,25 @@ public class AudioMeterTests
         Assert.Equal(samples.Length, muted.Length);
         Assert.All(muted, sample => Assert.Equal(0, sample));
     }
+
+    /// <summary>
+    /// Signed 16-bit PCM stays at full level. That is the layout LibVLC's memory output delivers to the speakers.
+    /// </summary>
+    [Fact]
+    public void Signed_16_bit_pcm_stays_loud_enough_to_hear()
+    {
+        var pcm = new short[2048];
+        for (var index = 0; index < pcm.Length; index++)
+            pcm[index] = (short)(Math.Sin(2 * Math.PI * 440 * index / 8000) * short.MaxValue);
+
+        var floats = AudioMeter.FromSigned16(pcm);
+        Assert.True(Math.Abs(floats.Max()) > 0.9f);
+        Assert.Equal(pcm, AudioMeter.ToSigned16(floats));
+
+        var levels = AudioMeter.Measure(floats, 1, 8000);
+        Assert.Contains(levels, level => level > 0.4);
+
+        var muted = AudioMeter.ToSigned16(AudioMeter.ScaleForSpeakers(floats, 0));
+        Assert.All(muted, sample => Assert.Equal((short)0, sample));
+    }
 }

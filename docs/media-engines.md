@@ -16,7 +16,7 @@ The native engine is the GStreamer already installed with the desktop. A plain b
 - Fedora: `dnf install gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly gstreamer1-plugin-libav`
 - Arch: `pacman -S gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav`
 
-LibVLC is optional: `apt install vlc libvlc-dev`, `dnf install vlc-devel`, or `pacman -S vlc`.
+LibVLC is optional. Install the VLC package: `apt install vlc`, `dnf install vlc`, or `pacman -S vlc`. The app loads `libvlc.so.5` through the system linker, including multiarch folders such as `/usr/lib/aarch64-linux-gnu`. The `libvlc-dev` package is not required.
 
 ## Flatpak
 

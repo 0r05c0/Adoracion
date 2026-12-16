@@ -26,15 +26,24 @@ public partial class PlaybackSettingsView : UserControl
     public PlaybackSettingsView()
     {
         InitializeComponent();
-        if (EngineList is not null)
-            EngineList.ContainerPrepared += OnEnginePrepared;
+        // Load does not assign the x:Name field, so the list is found by name.
+        if (this.FindControl<ComboBox>("EngineList") is { } list)
+            list.ContainerPrepared += OnEnginePrepared;
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
     private static void OnEnginePrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        if (e.Container is Control item && sender is ComboBox list && e.Index >= 0 && e.Index < list.ItemCount && list.Items[e.Index] is ViewModels.EngineOption option)
+        if (e.Container is not Control item)
+            return;
+
+        // DataContext is the row this container is showing. The index is only a fallback.
+        var option = item.DataContext as ViewModels.EngineOption;
+        if (option is null && sender is ComboBox list && e.Index >= 0 && e.Index < list.ItemCount)
+            option = list.Items[e.Index] as ViewModels.EngineOption;
+
+        if (option is not null)
             item.IsEnabled = option.Enabled;
     }
 }

@@ -89,6 +89,13 @@ namespace Adoracion.Infrastructure.Services
                 }
                 else
                 {
+                    // LibVLCSharp imports "libvlc". Distributions ship the runtime as libvlc.so.5.
+                    if (!LibVlcLibrary.PrepareLinux())
+                    {
+                        _logger.Log("LibVLC libraries were not found on this system.");
+                        return;
+                    }
+
                     LibVLCSharp.Shared.Core.Initialize();
                 }
 

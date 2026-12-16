@@ -53,6 +53,19 @@ public class LibVlcLibraryTests
     }
 
     /// <summary>
+    /// Linux loads the runtime soname. The unversioned dev symlink is the second try. Other libraries are left to the default loader.
+    /// </summary>
+    [Fact]
+    public void Linux_import_uses_the_runtime_soname()
+    {
+        Assert.Equal(["libvlc.so.5", "libvlc.so"], LibVlcLibrary.LinuxImportCandidates("libvlc"));
+        Assert.Equal(["libvlccore.so.9", "libvlccore.so"], LibVlcLibrary.LinuxImportCandidates("libvlccore"));
+        Assert.Empty(LibVlcLibrary.LinuxImportCandidates("libpulse"));
+        Assert.Contains("/usr/lib/aarch64-linux-gnu/libvlc.so.5", LibVlcLibrary.LinuxLibraryFiles());
+        Assert.Contains("/usr/lib/x86_64-linux-gnu/libvlc.so.5", LibVlcLibrary.LinuxLibraryFiles());
+    }
+
+    /// <summary>
     /// A folder that does not contain both libraries is left alone, including on Windows.
     /// </summary>
     [Fact]

@@ -86,6 +86,29 @@ public class EngineChoiceTests
             _ => null,
             path => path == "/usr/lib/x86_64-linux-gnu/libvlc.so.5");
         Assert.True(linux.IsLibVlcAvailable);
+
+        var arm = new InstalledEngineAvailability(
+            "app",
+            "linux",
+            _ => null,
+            path => path == "/usr/lib/aarch64-linux-gnu/libvlc.so.5");
+        Assert.True(arm.IsLibVlcAvailable);
+
+        var linked = new InstalledEngineAvailability(
+            "app",
+            "linux",
+            _ => null,
+            _ => false,
+            name => name == "libvlc.so.5");
+        Assert.True(linked.IsLibVlcAvailable);
+
+        var flatpakLinked = new InstalledEngineAvailability(
+            "app",
+            "linux",
+            _ => "com.adoracion.App",
+            _ => false,
+            _ => true);
+        Assert.False(flatpakLinked.IsLibVlcAvailable);
     }
 
     /// <summary>

@@ -13,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,6 +21,7 @@ using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
 using Adoracion.Core.Library;
 using Adoracion.Core.Localization;
+using Adoracion.Core.Media;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.ViewModels;
@@ -34,10 +36,12 @@ public sealed class MediaFolderRow
     /// </summary>
     /// <param name="path">The full folder path.</param>
     /// <param name="canDelete">False for the hymns folder.</param>
-    public MediaFolderRow(string path, bool canDelete)
+    /// <param name="detail">The tracked-file line under the path.</param>
+    public MediaFolderRow(string path, bool canDelete, string detail)
     {
         Path = path;
         CanDelete = canDelete;
+        Detail = detail;
     }
 
     /// <summary>Gets the full folder path.</summary>
@@ -45,6 +49,9 @@ public sealed class MediaFolderRow
 
     /// <summary>Gets whether the row can be removed.</summary>
     public bool CanDelete { get; }
+
+    /// <summary>Gets the tracked-file line, such as "Tracked folder - 3 files".</summary>
+    public string Detail { get; }
 }
 
 /// <summary>
@@ -61,8 +68,11 @@ public partial class FoldersSettingsViewModel : ObservableObject
     private readonly ISettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly Translations? _translations;
+    private readonly Func<Task<string?>>? _pickFolder;
     private readonly MediaPathComparer _paths;
     private readonly string _maxMessage;
+    private readonly string _detailPrefix;
+    private readonly string _detailSuffix;
 
     /// <summary>
     /// Creates the page and loads the saved extra folders.
@@ -71,11 +81,13 @@ public partial class FoldersSettingsViewModel : ObservableObject
     /// <param name="dialogs">Refuses a fourth extra folder.</param>
     /// <param name="hymnsFolder">The hymns folder from story 7. This row cannot be deleted.</param>
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
+    /// <param name="pickFolder">Opens the folder picker when the draft box is empty. Tests omit it.</param>
     public FoldersSettingsViewModel(
         ISettingsStore settings,
         IDialogService dialogs,
         string hymnsFolder,
-        Translations? translations = null)
+        Translations? translations = null,
+        Func<Task<string?>>? pickFolder = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
@@ -83,19 +95,22 @@ public partial class FoldersSettingsViewModel : ObservableObject
             throw new ArgumentException("The hymns folder is required.", nameof(hymnsFolder));
 
         _translations = translations;
+        _pickFolder = pickFolder;
         _paths = MediaPathComparer.ForCurrentSystem();
         Title = Text("Section_MediaFolders_Title", "Media Folders");
         Description = Text("Section_MediaFolders_Description", "Manage where Adoracion looks for your content.");
         AddText = Text("Button_AddFolder", "Add Folder");
         RemoveText = Text("Button_RemoveFolder", "Remove");
         _maxMessage = Text("Tooltip_MaxFoldersReached", MaxFoldersMessage);
-        Folders = new ObservableCollection<MediaFolderRow> { new(hymnsFolder, canDelete: false) };
+        _detailPrefix = Text("Label_TrackedFolder_Prefix", "Tracked folder - ");
+        _detailSuffix = Text("Label_Files_Suffix", " files");
+        Folders = new ObservableCollection<MediaFolderRow> { Row(hymnsFolder, canDelete: false) };
         foreach (var path in MediaFolderList.Read(_settings))
         {
             if (UserCount >= MaxUserFolders || Contains(path))
                 continue;
 
-            Folders.Add(new MediaFolderRow(path, canDelete: true));
+            Folders.Add(Row(path, canDelete: true));
         }
     }
 
@@ -142,6 +157,8 @@ public partial class FoldersSettingsViewModel : ObservableObject
         }
 
         var folder = string.IsNullOrWhiteSpace(path) ? DraftPath : path;
+        if (string.IsNullOrWhiteSpace(folder) && _pickFolder is not null)
+            folder = await _pickFolder() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(folder))
             return;
 
@@ -149,7 +166,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
         if (Contains(folder))
             return;
 
-        Folders.Add(new MediaFolderRow(folder, canDelete: true));
+        Folders.Add(Row(folder, canDelete: true));
         DraftPath = string.Empty;
         Persist();
         OnPropertyChanged(nameof(CanAdd));
@@ -169,6 +186,28 @@ public partial class FoldersSettingsViewModel : ObservableObject
         Persist();
         OnPropertyChanged(nameof(CanAdd));
         OnPropertyChanged(nameof(MaxFoldersTip));
+    }
+
+    private MediaFolderRow Row(string path, bool canDelete) =>
+        new(path, canDelete, _detailPrefix + CountMedia(path) + _detailSuffix);
+
+    private static int CountMedia(string path)
+    {
+        try
+        {
+            if (!Directory.Exists(path))
+                return 0;
+
+            return Directory.EnumerateFiles(path).Count(file => MediaClassifier.DetermineMediaType(file) != MediaType.Unknown);
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return 0;
+        }
     }
 
     private int UserCount => Folders.Count(row => row.CanDelete);

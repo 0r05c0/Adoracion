@@ -42,6 +42,7 @@ public class FoldersSettingsViewModelTests
         Assert.Single(page.Folders);
         Assert.False(page.Folders[0].CanDelete);
         Assert.Equal(library.Hymns, page.Folders[0].Path);
+        Assert.Equal("Tracked folder - 1 files", page.Folders[0].Detail);
         Assert.Empty(MediaFolderList.Read(library.Store));
         Assert.Empty(library.Dialogs.Alerts);
     }
@@ -98,6 +99,27 @@ public class FoldersSettingsViewModelTests
         Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
         Assert.Equal(new[] { FoldersSettingsViewModel.MaxFoldersMessage }, library.Dialogs.Alerts);
         Assert.DoesNotContain(folders[3], MediaFolderList.Read(library.Store));
+    }
+
+    /// <summary>
+    /// An empty draft opens the folder picker and stores the chosen folder.
+    /// </summary>
+    [Fact]
+    public async Task Add_uses_the_folder_picker_when_the_draft_is_empty()
+    {
+        using var library = TempFolders.Create();
+        var picked = Path.Combine(library.Root, "picked");
+        Directory.CreateDirectory(picked);
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Dialogs,
+            library.Hymns,
+            pickFolder: () => Task.FromResult<string?>(picked));
+
+        await page.AddCommand.ExecuteAsync(null);
+
+        Assert.Contains(picked, MediaFolderList.Read(library.Store));
+        Assert.Equal("Tracked folder - 0 files", page.Folders.Single(row => row.CanDelete).Detail);
     }
 
     /// <summary>

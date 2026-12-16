@@ -11,7 +11,10 @@
                 <DataTemplate x:DataType="vm:MediaFolderRow">
                     <Border Classes="card" Padding="16" Margin="0,0,0,12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding Path}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"/>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="{Binding Path}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Classes="muted" Text="{Binding Detail}" Margin="0,4,0,0"/>
+                            </StackPanel>
                             <Button Grid.Column="1"
                                     Classes="icon row-remove"
                                     Command="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).RemoveCommand}"

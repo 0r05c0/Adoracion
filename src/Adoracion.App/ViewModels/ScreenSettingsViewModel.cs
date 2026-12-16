@@ -29,16 +29,18 @@ public sealed class ScreenOption
     /// Creates a row for <paramref name="id"/>.
     /// </summary>
     /// <param name="id">The screen id that is stored.</param>
-    public ScreenOption(string id)
+    /// <param name="label">The name shown in the dropdown.</param>
+    public ScreenOption(string id, string label)
     {
         Id = id;
+        Label = label;
     }
 
     /// <summary>Gets the screen id.</summary>
     public string Id { get; }
 
     /// <summary>Gets the dropdown text.</summary>
-    public string Label => Id;
+    public string Label { get; }
 }
 
 /// <summary>
@@ -46,8 +48,12 @@ public sealed class ScreenOption
 /// </summary>
 public partial class ScreenSettingsViewModel : ObservableObject
 {
+    /// <summary>Gets the English notice shown when only one screen is connected.</summary>
+    public const string SingleScreenMessage = "A secondary monitor is not available";
+
     private readonly ISettingsStore _settings;
     private readonly bool _canChoose;
+    private readonly string _singleScreenTip;
     private bool _loading = true;
 
     /// <summary>
@@ -64,10 +70,13 @@ public partial class ScreenSettingsViewModel : ObservableObject
         Title = translations?.GetString("Section_ScreenSelection_Title", "Screen Selection") ?? "Screen Selection";
         Description = translations?.GetString("Section_ScreenSelection_Description", "Choose which display to use for media playback.")
             ?? "Choose which display to use for media playback.";
+        var primary = translations?.GetString("Label_Primary", "Primary") ?? "Primary";
+        var secondary = translations?.GetString("Label_Secondary", "Secondary") ?? "Secondary";
+        _singleScreenTip = translations?.GetString("Tooltip_NoSecondaryMonitor", SingleScreenMessage) ?? SingleScreenMessage;
 
         var screens = layout.Screens;
         _canChoose = screens.Count > 1;
-        Screens = screens.Select(screen => new ScreenOption(screen.Id)).ToArray();
+        Screens = screens.Select(screen => new ScreenOption(screen.Id, LabelFor(screen, primary, secondary))).ToArray();
         var saved = _settings.GetSetting(SettingKeys.SelectedScreen, string.Empty);
         var choice = DisplayPlacement.Select(screens, string.IsNullOrEmpty(saved) ? null : saved);
         Selected = Screens.FirstOrDefault(option => option.Id == choice.AudienceId);
@@ -83,6 +92,9 @@ public partial class ScreenSettingsViewModel : ObservableObject
     /// <summary>Gets whether the operator can pick a screen. One screen disables the dropdown.</summary>
     public bool CanChoose => _canChoose;
 
+    /// <summary>Gets the notice shown when the dropdown is disabled. Empty when a choice exists.</summary>
+    public string SingleScreenTip => _canChoose ? string.Empty : _singleScreenTip;
+
     /// <summary>Gets the screens in layout order.</summary>
     public IReadOnlyList<ScreenOption> Screens { get; }
 
@@ -96,5 +108,11 @@ public partial class ScreenSettingsViewModel : ObservableObject
             return;
 
         _settings.SetSetting(SettingKeys.SelectedScreen, value.Id);
+    }
+
+    private static string LabelFor(DisplayScreen screen, string primary, string secondary)
+    {
+        var name = screen.Id.Replace(@"\\.\", string.Empty, StringComparison.Ordinal);
+        return name + " (" + (screen.IsPrimary ? primary : secondary) + ")";
     }
 }

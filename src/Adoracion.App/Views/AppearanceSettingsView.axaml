@@ -24,7 +24,7 @@
         <Border Classes="icon-field" Width="416">
             <DockPanel>
                 <PathIcon DockPanel.Dock="Left" Data="{DynamicResource PaletteIcon}" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextSecondary}"/>
-                <ComboBox Classes="plain" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}">
+                <ComboBox x:Name="ThemeList" Classes="plain" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme, Mode=TwoWay}" SelectionChanged="OnThemeSelected">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:ThemeOption">
                             <StackPanel Orientation="Horizontal" Spacing="8">

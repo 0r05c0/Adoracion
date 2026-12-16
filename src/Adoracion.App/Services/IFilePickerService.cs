@@ -14,5 +14,17 @@ namespace Adoracion.App.Services
         /// Returns the selected absolute file path, or <c>null</c> if the user cancelled.
         /// </summary>
         Task<string?> PickMediaFileAsync();
+
+        /// <summary>
+        /// Opens a folder picker. Returns the selected folder, or null when the operator cancels.
+        /// The default returns null so existing test doubles keep compiling.
+        /// </summary>
+        Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
+
+        /// <summary>
+        /// Opens an image picker. Returns the selected file, or null when the operator cancels.
+        /// The default returns null so existing test doubles keep compiling.
+        /// </summary>
+        Task<string?> PickImageAsync() => Task.FromResult<string?>(null);
     }
 }

@@ -37,4 +37,12 @@ public partial class PlaybackSettingsView : UserControl
         if (e.Container is Control item && sender is ComboBox list && e.Index >= 0 && e.Index < list.ItemCount && list.Items[e.Index] is ViewModels.EngineOption option)
             item.IsEnabled = option.Enabled;
     }
+
+    private void OnEngineSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not ViewModels.GeneralSettingsViewModel page || e.AddedItems.Count == 0 || e.AddedItems[0] is not ViewModels.EngineOption option)
+            return;
+
+        page.SelectedEngine = option;
+    }
 }

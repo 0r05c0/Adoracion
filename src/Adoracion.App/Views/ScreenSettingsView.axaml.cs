@@ -11,11 +11,12 @@
  */
 
 using Avalonia.Controls;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// The audience screen dropdown.
+/// The audience screen dropdown. A choice is stored when it changes.
 /// </summary>
 public partial class ScreenSettingsView : UserControl
 {
@@ -25,5 +26,13 @@ public partial class ScreenSettingsView : UserControl
     public ScreenSettingsView()
     {
         InitializeComponent();
+    }
+
+    private void OnScreenSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not ScreenSettingsViewModel page || e.AddedItems.Count == 0 || e.AddedItems[0] is not ScreenOption option)
+            return;
+
+        page.Selected = option;
     }
 }

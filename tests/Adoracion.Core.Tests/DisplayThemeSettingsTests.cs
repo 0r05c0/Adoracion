@@ -38,6 +38,9 @@ public class DisplayThemeSettingsTests
         var two = new ScreenSettingsViewModel(store, new FakeLayout(primary, projector));
 
         Assert.True(two.CanChoose);
+        Assert.Equal(string.Empty, two.SingleScreenTip);
+        Assert.Equal("primary (Primary)", two.Screens.Single(screen => screen.Id == "primary").Label);
+        Assert.Equal("projector (Secondary)", two.Screens.Single(screen => screen.Id == "projector").Label);
         Assert.Equal("projector", two.Selected!.Id);
         two.Selected = two.Screens.Single(screen => screen.Id == "primary");
         Assert.Equal("primary", store.GetSetting(SettingKeys.SelectedScreen));
@@ -49,6 +52,7 @@ public class DisplayThemeSettingsTests
 
         var one = new ScreenSettingsViewModel(store, new FakeLayout(primary));
         Assert.False(one.CanChoose);
+        Assert.Equal(ScreenSettingsViewModel.SingleScreenMessage, one.SingleScreenTip);
         Assert.Equal("primary", one.Selected!.Id);
         Assert.Equal("gone", store.GetSetting(SettingKeys.SelectedScreen));
     }

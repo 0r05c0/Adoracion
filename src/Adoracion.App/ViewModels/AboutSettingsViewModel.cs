@@ -13,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Adoracion.Core.Localization;
 
 namespace Adoracion.App.ViewModels;
@@ -43,7 +44,7 @@ public sealed class AboutLink
 /// <summary>
 /// The about card from the WPF settings window: name, version, description, and the four resource links.
 /// </summary>
-public sealed class AboutSettingsViewModel
+public sealed class AboutSettingsViewModel : ObservableObject, IDisposable
 {
     /// <summary>Gets the official site.</summary>
     public const string WebsiteAddress = "https://0r05c0.github.io/Adoracion/";
@@ -61,6 +62,10 @@ public sealed class AboutSettingsViewModel
     public const string DefaultDescription =
         "Adoracion is an open source Multimedia player designed for worship music presentations and multi-screen multimedia. Built with love for the Christian community. This program is free software and is distributed under the GNU General Public License, version 3. You are free to use and distribute Adoracion for any purpose without any restrictions.";
 
+    private readonly Translations? _translations;
+    private readonly string _versionNumber;
+    private readonly LanguageWatch _languageWatch;
+
     /// <summary>
     /// Creates the page. The version is the application assembly version when none is given.
     /// </summary>
@@ -68,42 +73,62 @@ public sealed class AboutSettingsViewModel
     /// <param name="version">The version number after the version label. Null uses the application assembly.</param>
     public AboutSettingsViewModel(Translations? translations = null, string? version = null)
     {
-        Title = Text(translations, "Section_About_Title", "About");
-        AppName = Text(translations, "Label_AppName", "Adoracion");
-        var number = string.IsNullOrWhiteSpace(version) ? AssemblyVersion() : version;
-        var versionLabel = Text(translations, "Label_VersionInfo", "Version");
-        VersionText = string.IsNullOrWhiteSpace(number) ? versionLabel : $"{versionLabel} {number}";
-        Description = Text(translations, "Label_AppDescription", DefaultDescription);
-        ResourcesLabel = Text(translations, "Label_Resources", "Resources");
-        Links = new[]
-        {
-            new AboutLink(Text(translations, "Link_OfficialWebsite", "Official Website"), WebsiteAddress),
-            new AboutLink(Text(translations, "Link_ReleaseNotes", "Release Notes"), ReleaseNotesAddress),
-            new AboutLink(Text(translations, "Link_Support", "Support"), SupportAddress),
-            new AboutLink(Text(translations, "Link_License", "License"), LicenseAddress)
-        };
+        _translations = translations;
+        _versionNumber = string.IsNullOrWhiteSpace(version) ? AssemblyVersion() : version;
+        Links = BuildLinks();
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the page title.</summary>
-    public string Title { get; }
+    public string Title => Text("Section_About_Title", "About");
 
     /// <summary>Gets the application name.</summary>
-    public string AppName { get; }
+    public string AppName => Text("Label_AppName", "Adoracion");
 
     /// <summary>Gets the version line, the translated label plus the version number.</summary>
-    public string VersionText { get; }
+    public string VersionText
+    {
+        get
+        {
+            var label = Text("Label_VersionInfo", "Version");
+            return string.IsNullOrWhiteSpace(_versionNumber) ? label : $"{label} {_versionNumber}";
+        }
+    }
 
     /// <summary>Gets the description under the name.</summary>
-    public string Description { get; }
+    public string Description => Text("Label_AppDescription", DefaultDescription);
 
     /// <summary>Gets the heading above the links.</summary>
-    public string ResourcesLabel { get; }
+    public string ResourcesLabel => Text("Label_Resources", "Resources");
 
     /// <summary>Gets the resource links in display order.</summary>
-    public IReadOnlyList<AboutLink> Links { get; }
+    public IReadOnlyList<AboutLink> Links { get; private set; }
 
-    private static string Text(Translations? translations, string key, string fallback) =>
-        translations?.GetString(key, fallback) ?? fallback;
+    /// <summary>
+    /// Stops listening for language changes.
+    /// </summary>
+    public void Dispose() => _languageWatch.Dispose();
+
+    private void RefreshLabels()
+    {
+        Links = BuildLinks();
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(AppName));
+        OnPropertyChanged(nameof(VersionText));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(ResourcesLabel));
+        OnPropertyChanged(nameof(Links));
+    }
+
+    private IReadOnlyList<AboutLink> BuildLinks() => new[]
+    {
+        new AboutLink(Text("Link_OfficialWebsite", "Official Website"), WebsiteAddress),
+        new AboutLink(Text("Link_ReleaseNotes", "Release Notes"), ReleaseNotesAddress),
+        new AboutLink(Text("Link_Support", "Support"), SupportAddress),
+        new AboutLink(Text("Link_License", "License"), LicenseAddress)
+    };
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 
     private static string AssemblyVersion()
     {

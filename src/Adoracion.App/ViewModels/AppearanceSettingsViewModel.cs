@@ -57,7 +57,7 @@ public sealed class ThemeOption
 /// <summary>
 /// Theme mode cards and the custom-theme list. A choice applies at once and is saved only when that succeeds.
 /// </summary>
-public partial class AppearanceSettingsViewModel : ObservableObject
+public partial class AppearanceSettingsViewModel : ObservableObject, IDisposable
 {
     /// <summary>Gets the stored name of the built-in theme.</summary>
     public const string DefaultName = "default";
@@ -67,7 +67,8 @@ public partial class AppearanceSettingsViewModel : ObservableObject
     private readonly IFileReveal _reveal;
     private readonly string _themesFolder;
     private readonly Func<IReadOnlyList<ThemeManifest>> _discover;
-    private readonly string _defaultLabel;
+    private readonly Translations? _translations;
+    private readonly LanguageWatch _languageWatch;
     private IReadOnlyList<ThemeManifest> _catalog = [];
     private ThemeMode _mode = ThemeMode.Dark;
     private string _appliedName = DefaultName;
@@ -96,13 +97,7 @@ public partial class AppearanceSettingsViewModel : ObservableObject
         _reveal = reveal ?? throw new ArgumentNullException(nameof(reveal));
         _themesFolder = themesFolder ?? throw new ArgumentNullException(nameof(themesFolder));
         _discover = discover ?? throw new ArgumentNullException(nameof(discover));
-        Title = Phrase(translations, "Section_Appearance_Title", "Theme Appearance");
-        Description = Phrase(translations, "Section_Appearance_Description", "Customize how Adoracion looks.");
-        LightText = Phrase(translations, "Label_LightMode", "Light Mode");
-        DarkText = Phrase(translations, "Label_DarkMode", "Dark Mode");
-        CustomThemeLabel = Phrase(translations, "Label_CustomTheme", "Custom Accent Theme");
-        OpenFolderText = Phrase(translations, "Button_OpenThemesFolder", "Open themes folder");
-        _defaultLabel = Phrase(translations, "Theme_Standard", DefaultName);
+        _translations = translations;
         Themes = new ObservableCollection<ThemeOption>();
         _catalog = _discover();
         var savedName = _settings.GetSetting(SettingKeys.ThemeName, DefaultName);
@@ -111,25 +106,26 @@ public partial class AppearanceSettingsViewModel : ObservableObject
         _appliedName = SelectedTheme?.Name ?? DefaultName;
         _appliedMode = _mode;
         _loading = false;
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the page title.</summary>
-    public string Title { get; }
+    public string Title => Phrase("Section_Appearance_Title", "Theme Appearance");
 
     /// <summary>Gets the page description.</summary>
-    public string Description { get; }
+    public string Description => Phrase("Section_Appearance_Description", "Customize how Adoracion looks.");
 
     /// <summary>Gets the light-mode card text.</summary>
-    public string LightText { get; }
+    public string LightText => Phrase("Label_LightMode", "Light Mode");
 
     /// <summary>Gets the dark-mode card text.</summary>
-    public string DarkText { get; }
+    public string DarkText => Phrase("Label_DarkMode", "Dark Mode");
 
     /// <summary>Gets the custom-theme label.</summary>
-    public string CustomThemeLabel { get; }
+    public string CustomThemeLabel => Phrase("Label_CustomTheme", "Custom Accent Theme");
 
     /// <summary>Gets the open-folder button text.</summary>
-    public string OpenFolderText { get; }
+    public string OpenFolderText => Phrase("Button_OpenThemesFolder", "Open themes folder");
 
     /// <summary>Gets the current mode.</summary>
     public ThemeMode Mode => _mode;
@@ -220,7 +216,7 @@ public partial class AppearanceSettingsViewModel : ObservableObject
         _loading = true;
         _mode = mode;
         Themes.Clear();
-        Themes.Add(new ThemeOption(DefaultName, _defaultLabel, string.Empty));
+        Themes.Add(new ThemeOption(DefaultName, Phrase("Theme_Standard", DefaultName), string.Empty));
         foreach (var item in _catalog)
         {
             if (item.Mode != mode || string.Equals(item.Name, DefaultName, StringComparison.OrdinalIgnoreCase))
@@ -244,6 +240,21 @@ public partial class AppearanceSettingsViewModel : ObservableObject
     private bool Offers(string name, ThemeMode mode) =>
         ThemeSelection.AvailableModes(name, _catalog).Contains(mode);
 
-    private static string Phrase(Translations? translations, string key, string fallback) =>
-        translations?.GetString(key, fallback) ?? fallback;
+    /// <summary>
+    /// Stops listening for language changes.
+    /// </summary>
+    public void Dispose() => _languageWatch.Dispose();
+
+    private void RefreshLabels()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(LightText));
+        OnPropertyChanged(nameof(DarkText));
+        OnPropertyChanged(nameof(CustomThemeLabel));
+        OnPropertyChanged(nameof(OpenFolderText));
+        Show(SelectedTheme?.Name ?? _appliedName, _mode);
+    }
+
+    private string Phrase(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 }

@@ -77,7 +77,7 @@ public static class HexColor
 /// Editors for the audience text and background. The text page and the wallpaper page share this draft.
 /// A position, color, toggle, or slider is stored when it changes. The overlay sentence waits for save, as it did in v1.
 /// </summary>
-public partial class TextWallpaperViewModel : ObservableObject
+public partial class TextWallpaperViewModel : ObservableObject, IDisposable
 {
     /// <summary>Gets the overlay positions the page offers. The nine cells match the v1 monitor grid.</summary>
     public static IReadOnlyList<string> PositionNames { get; } =
@@ -96,6 +96,7 @@ public partial class TextWallpaperViewModel : ObservableObject
     private readonly ISettingsStore _settings;
     private readonly Translations? _translations;
     private readonly Func<Task<string?>>? _pickImage;
+    private readonly LanguageWatch _languageWatch;
     private bool _loading = true;
     private string _textColor = AudienceAppearance.DefaultTextColor;
     private string _shadowColor = AudienceAppearance.DefaultShadowColor;
@@ -111,98 +112,77 @@ public partial class TextWallpaperViewModel : ObservableObject
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _translations = translations;
         _pickImage = pickImage;
-        Title = Phrase("Section_Text_Title", "Text");
-        Description = Phrase("Section_Text_Description", "Customize the overlay text.");
-        WallpaperTitle = Phrase("Section_Wallpaper_Title", "Wallpaper");
-        WallpaperDescription = Phrase("Section_Wallpaper_Description", "Customize the background image.");
-        TextLabel = Phrase("Label_OverlayText", "Overlay Welcome Text");
-        TextDescription = Phrase("Settings_Appearance_OverlayTextDesc", "Enter the text to display on the media screen when idle.");
-        PositionLabel = Phrase("Label_OverlayPosition", "Overlay Position");
-        FontSizeLabel = Phrase("Label_FontSize", "Font Size");
-        TextAlphaLabel = Phrase("Label_TextAlpha", "Text Opacity");
-        TextColorLabel = Phrase("Label_TextColor", "Text Color");
-        ShadowLabel = Phrase("Checkbox_EnableTextShadow", "Enable Text Shadow");
-        ShadowColorLabel = Phrase("Label_ShadowColor", "Shadow Color");
-        ShadowBlurLabel = Phrase("Label_ShadowBlur", "Shadow Blur");
-        ShadowDepthLabel = Phrase("Label_ShadowDepth", "Shadow Depth");
-        ShadowOpacityLabel = Phrase("Label_ShadowOpacity", "Shadow Opacity");
-        BackgroundLabel = Phrase("Checkbox_EnableBackgroundImage", "Enable Background Image");
-        BackgroundPathLabel = Phrase("Label_BackgroundImage", "Background Image");
-        BackgroundDescription = Phrase("Settings_Appearance_BackgroundImageDesc", "Select an image to display as background when idle.");
-        BrowseText = Phrase("Button_BrowseImage", "Browse Image");
-        BorderLabel = Phrase("Checkbox_EnableTextBorder", "Enable text border");
-        SaveText = Phrase("Button_Save", "Save");
-        CancelText = Phrase("Button_Cancel", "Cancel");
         TextSwatches = Palette.Select(color => new SwatchOption(color)).ToArray();
         ShadowSwatches = Palette.Select(color => new SwatchOption(color)).ToArray();
         Load();
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the text page title.</summary>
-    public string Title { get; }
+    public string Title => Phrase("Section_Text_Title", "Text");
 
     /// <summary>Gets the text page description.</summary>
-    public string Description { get; }
+    public string Description => Phrase("Section_Text_Description", "Customize the overlay text.");
 
     /// <summary>Gets the wallpaper page title.</summary>
-    public string WallpaperTitle { get; }
+    public string WallpaperTitle => Phrase("Section_Wallpaper_Title", "Wallpaper");
 
     /// <summary>Gets the wallpaper page description.</summary>
-    public string WallpaperDescription { get; }
+    public string WallpaperDescription => Phrase("Section_Wallpaper_Description", "Customize the background image.");
 
     /// <summary>Gets the overlay-text label.</summary>
-    public string TextLabel { get; }
+    public string TextLabel => Phrase("Label_OverlayText", "Overlay Welcome Text");
 
     /// <summary>Gets the overlay-text description.</summary>
-    public string TextDescription { get; }
+    public string TextDescription => Phrase("Settings_Appearance_OverlayTextDesc", "Enter the text to display on the media screen when idle.");
 
     /// <summary>Gets the position label.</summary>
-    public string PositionLabel { get; }
+    public string PositionLabel => Phrase("Label_OverlayPosition", "Overlay Position");
 
     /// <summary>Gets the font-size label.</summary>
-    public string FontSizeLabel { get; }
+    public string FontSizeLabel => Phrase("Label_FontSize", "Font Size");
 
     /// <summary>Gets the text-opacity label.</summary>
-    public string TextAlphaLabel { get; }
+    public string TextAlphaLabel => Phrase("Label_TextAlpha", "Text Opacity");
 
     /// <summary>Gets the text-color label.</summary>
-    public string TextColorLabel { get; }
+    public string TextColorLabel => Phrase("Label_TextColor", "Text Color");
 
     /// <summary>Gets the shadow toggle label.</summary>
-    public string ShadowLabel { get; }
+    public string ShadowLabel => Phrase("Checkbox_EnableTextShadow", "Enable Text Shadow");
 
     /// <summary>Gets the shadow-color label.</summary>
-    public string ShadowColorLabel { get; }
+    public string ShadowColorLabel => Phrase("Label_ShadowColor", "Shadow Color");
 
     /// <summary>Gets the shadow-blur label.</summary>
-    public string ShadowBlurLabel { get; }
+    public string ShadowBlurLabel => Phrase("Label_ShadowBlur", "Shadow Blur");
 
     /// <summary>Gets the shadow-depth label.</summary>
-    public string ShadowDepthLabel { get; }
+    public string ShadowDepthLabel => Phrase("Label_ShadowDepth", "Shadow Depth");
 
     /// <summary>Gets the shadow-opacity label.</summary>
-    public string ShadowOpacityLabel { get; }
+    public string ShadowOpacityLabel => Phrase("Label_ShadowOpacity", "Shadow Opacity");
 
     /// <summary>Gets the background toggle label.</summary>
-    public string BackgroundLabel { get; }
+    public string BackgroundLabel => Phrase("Checkbox_EnableBackgroundImage", "Enable Background Image");
 
     /// <summary>Gets the background-path label.</summary>
-    public string BackgroundPathLabel { get; }
+    public string BackgroundPathLabel => Phrase("Label_BackgroundImage", "Background Image");
 
     /// <summary>Gets the background-image description.</summary>
-    public string BackgroundDescription { get; }
+    public string BackgroundDescription => Phrase("Settings_Appearance_BackgroundImageDesc", "Select an image to display as background when idle.");
 
     /// <summary>Gets the browse-button text.</summary>
-    public string BrowseText { get; }
+    public string BrowseText => Phrase("Button_BrowseImage", "Browse Image");
 
     /// <summary>Gets the text-border label.</summary>
-    public string BorderLabel { get; }
+    public string BorderLabel => Phrase("Checkbox_EnableTextBorder", "Enable text border");
 
     /// <summary>Gets the save-button text.</summary>
-    public string SaveText { get; }
+    public string SaveText => Phrase("Button_Save", "Save");
 
     /// <summary>Gets the cancel-button text.</summary>
-    public string CancelText { get; }
+    public string CancelText => Phrase("Button_Cancel", "Cancel");
 
     /// <summary>Gets the overlay positions.</summary>
     public IReadOnlyList<string> Positions => PositionNames;
@@ -470,6 +450,37 @@ public partial class TextWallpaperViewModel : ObservableObject
     private static string Number(double value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Flag(bool value) => value ? "True" : "False";
+
+    /// <summary>
+    /// Stops listening for language changes.
+    /// </summary>
+    public void Dispose() => _languageWatch.Dispose();
+
+    private void RefreshLabels()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(WallpaperTitle));
+        OnPropertyChanged(nameof(WallpaperDescription));
+        OnPropertyChanged(nameof(TextLabel));
+        OnPropertyChanged(nameof(TextDescription));
+        OnPropertyChanged(nameof(PositionLabel));
+        OnPropertyChanged(nameof(FontSizeLabel));
+        OnPropertyChanged(nameof(TextAlphaLabel));
+        OnPropertyChanged(nameof(TextColorLabel));
+        OnPropertyChanged(nameof(ShadowLabel));
+        OnPropertyChanged(nameof(ShadowColorLabel));
+        OnPropertyChanged(nameof(ShadowBlurLabel));
+        OnPropertyChanged(nameof(ShadowDepthLabel));
+        OnPropertyChanged(nameof(ShadowOpacityLabel));
+        OnPropertyChanged(nameof(BackgroundLabel));
+        OnPropertyChanged(nameof(BackgroundPathLabel));
+        OnPropertyChanged(nameof(BackgroundDescription));
+        OnPropertyChanged(nameof(BrowseText));
+        OnPropertyChanged(nameof(BorderLabel));
+        OnPropertyChanged(nameof(SaveText));
+        OnPropertyChanged(nameof(CancelText));
+    }
 
     private string Phrase(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 }

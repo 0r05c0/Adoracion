@@ -44,9 +44,11 @@ public class ThemeApplyTests
         {
             Assert.True(applier.Apply(new ThemeChoice(ThemeMode.Light, null)).Applied);
             Assert.Equal(Color.Parse("#f6f6f8"), Background());
+            Assert.Equal(Color.Parse("#f6f6f8"), Brush("SettingsPageBackground"));
 
             Assert.True(applier.Apply(new ThemeChoice(ThemeMode.Dark, null)).Applied);
             Assert.Equal(Color.Parse("#1a1f2e"), Background());
+            Assert.Equal(Color.Parse("#111521"), Brush("SettingsPageBackground"));
         }
         finally
         {
@@ -116,9 +118,11 @@ public class ThemeApplyTests
         }
     }
 
-    private static Color Background()
+    private static Color Background() => Brush("AppBackground");
+
+    private static Color Brush(string key)
     {
-        Assert.True(Application.Current!.TryGetResource("AppBackground", null, out var brush));
+        Assert.True(Application.Current!.TryGetResource(key, null, out var brush));
         return ((SolidColorBrush)brush!).Color;
     }
 

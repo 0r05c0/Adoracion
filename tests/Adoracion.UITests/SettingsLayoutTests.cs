@@ -15,6 +15,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -74,6 +75,38 @@ public class SettingsLayoutTests
         var content = window.GetVisualDescendants().Single(control => control.Name == "PART_Content");
         var text = string.Join(" ", content.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
         Assert.Contains("Screen Selection", text);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The settings window uses the v1 page color, and the selected page is primary text with no fill.
+    /// </summary>
+    [AvaloniaFact]
+    public void Settings_page_is_darker_than_the_sidebar_and_selection_is_primary_text()
+    {
+        var window = new SettingsWindow { DataContext = new SettingsViewModel() };
+        window.Show();
+
+        Assert.Equal(Color.Parse("#111521"), ((ISolidColorBrush)window.Background!).Color);
+        var content = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_Content");
+        Assert.Equal(Color.Parse("#111521"), ((ISolidColorBrush)content.Background!).Color);
+
+        var sidebar = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_Sidebar");
+        var rail = sidebar.GetVisualAncestors().OfType<Border>().First();
+        Assert.Equal(Color.Parse("#1a1f2e"), ((ISolidColorBrush)rail.Background!).Color);
+
+        var selected = sidebar.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsSelected);
+        var presenter = selected.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)presenter.Background!).Color);
+        Assert.Equal(Color.Parse("#1e4ddc"), ((ISolidColorBrush)presenter.Foreground!).Color);
+        Assert.Equal(FontWeight.SemiBold, presenter.FontWeight);
+        Assert.Equal(Color.Parse("#1e4ddc"), ((ISolidColorBrush)selected.GetVisualDescendants().OfType<PathIcon>().Single().Foreground!).Color);
+
+        var idle = sidebar.GetVisualDescendants().OfType<ListBoxItem>().First(item => !item.IsSelected);
+        var idlePresenter = idle.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
+        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)idlePresenter.Background!).Color);
+        Assert.Equal(Color.Parse("#64748b"), ((ISolidColorBrush)idlePresenter.Foreground!).Color);
+
         window.Close();
     }
 

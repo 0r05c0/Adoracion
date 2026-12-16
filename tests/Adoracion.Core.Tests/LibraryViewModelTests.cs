@@ -54,6 +54,44 @@ public class LibraryViewModelTests
 
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
         Assert.Equal(3, library.ViewModel.Visible.Count);
+        var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
+        Assert.Equal("Choir", tab.Title);
+        Assert.True(tab.CanClose);
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+    }
+
+    /// <summary>
+    /// Adding a media folder opens its tab and selects it. Removing that folder closes the tab and drops its files from hymns.
+    /// </summary>
+    [Fact]
+    public void Adding_a_media_folder_opens_and_selects_its_tab()
+    {
+        using var library = TempLibrary.Create();
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
+
+        library.ViewModel.ShowMediaFolder(library.ExtraFolder);
+
+        var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
+        Assert.Equal("Choir", tab.Title);
+        Assert.True(tab.CanClose);
+        Assert.Same(tab, library.ViewModel.SelectedTab);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+
+        library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+
+        library.ViewModel.ShowMediaFolder(Path.Combine(library.Root, "missing"));
+        Assert.Single(library.ViewModel.Tabs, candidate => candidate.CanClose);
+
+        library.ViewModel.ShowMediaFolder(library.HymnsFolder);
+        Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
+        Assert.Single(library.ViewModel.Tabs, candidate => candidate.CanClose);
+
+        library.ViewModel.HideMediaFolder(library.ExtraFolder);
+
+        Assert.DoesNotContain(library.ViewModel.Tabs, candidate => candidate.Folder == library.ExtraFolder);
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
     }
 
     /// <summary>

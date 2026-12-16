@@ -574,6 +574,18 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
+    <Style Selector="TextBox.field.invalid /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="TextBox.field.invalid:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
+    <Style Selector="TextBox.field.invalid:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+    </Style>
     <Style Selector="TextBox.search.duplicate /template/ Border#PART_BorderElement">
         <Setter Property="BorderBrush" Value="{DynamicResource Danger}"/>
         <Setter Property="BorderThickness" Value="2"/>

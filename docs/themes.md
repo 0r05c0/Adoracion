@@ -131,7 +131,7 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `Button.primary` | The filled button on the save and open playlist dialog |
 | `Slider.flat` | The seek bar and the volume slider |
 | `TextBox.search` | Library search. Add `duplicate` when a playlist name is already saved |
-| `TextBox.field` | A text box on a settings page |
+| `TextBox.field` | A text box on a settings page. Add `invalid` when the media-folder path is not a folder |
 | `ComboBox` and `ComboBoxItem` | The display picker and settings dropdowns |
 | `ComboBox.plain` | A dropdown drawn inside `Border.icon-field` |
 | `TabItem` | Tab headers |

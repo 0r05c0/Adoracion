@@ -227,11 +227,13 @@ namespace Adoracion.App
                     {
                         DataContext = audience
                     };
+                    var appearanceStore = provider.GetRequiredService<ISettingsStore>();
                     mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
                         playback,
-                        AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),
+                        AudienceAppearance.Read(appearanceStore),
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3)),
-                        playPause: transport is null ? null : () => transport.TogglePlayPauseCommand.Execute(null)));
+                        playPause: transport is null ? null : () => transport.TogglePlayPauseCommand.Execute(null),
+                        settings: appearanceStore));
                     audience.PropertyChanged += (_, change) =>
                     {
                         if (change.PropertyName is nameof(AudienceViewModel.IsVideoVisible)

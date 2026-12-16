@@ -16,7 +16,7 @@ using System.Collections.Generic;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// Maps playback levels onto the operator card and the three bars of a playlist row.
+/// Maps playback levels onto the operator card.
 /// A level of 0 stays at <see cref="Rest"/>, the short bar v1 used when the visualizer was reset.
 /// </summary>
 public static class VisualizerBars
@@ -24,11 +24,22 @@ public static class VisualizerBars
     /// <summary>Gets how many bars the transport card draws.</summary>
     public const int CardCount = 15;
 
-    /// <summary>Gets how many bars replace the index of the playing row.</summary>
-    public const int RowCount = 3;
-
     /// <summary>Gets the short bar, as a fraction of the theme height. v1 resets each bar to 5/35.</summary>
     public const double Rest = 5d / 35d;
+
+    /// <summary>
+    /// Builds <paramref name="count"/> marks parked at <see cref="Rest"/>.
+    /// </summary>
+    /// <param name="count">How many bars to return.</param>
+    /// <returns>One mark per bar.</returns>
+    public static LevelMark[] Marks(int count)
+    {
+        var marks = new LevelMark[count];
+        for (var index = 0; index < count; index++)
+            marks[index] = new LevelMark(Rest);
+
+        return marks;
+    }
 
     /// <summary>
     /// Builds <paramref name="count"/> bar scales from <paramref name="levels"/>. Empty and silent levels stay at <see cref="Rest"/>.

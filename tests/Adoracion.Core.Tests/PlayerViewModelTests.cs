@@ -87,23 +87,23 @@ public class PlayerViewModelTests
         loud[0] = 1;
 
         Assert.Equal(VisualizerBars.CardCount, player.CardBars.Count);
-        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar.Scale));
 
         playback.SetVisualizerLevels(loud);
-        Assert.Equal(1, player.CardBars[0]);
-        Assert.Equal(VisualizerBars.Rest, player.CardBars[1]);
+        Assert.Equal(1, player.CardBars[0].Scale);
+        Assert.Equal(VisualizerBars.Rest, player.CardBars[1].Scale);
 
         playback.SetVisualizerLevels(new double[VisualizerBars.CardCount]);
-        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar.Scale));
 
         playback.SetVisualizerLevels(loud);
         player.TogglePlayPauseCommand.Execute(null);
         player.TogglePlayPauseCommand.Execute(null);
-        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar.Scale));
 
         playback.SetVisualizerLevels(loud);
         player.StopCommand.Execute(null);
-        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar));
+        Assert.All(player.CardBars, bar => Assert.Equal(VisualizerBars.Rest, bar.Scale));
     }
 
     /// <summary>
@@ -286,7 +286,7 @@ public class PlayerViewModelTests
     {
         var root = FindRepositoryRoot();
         var folder = Path.Combine(root, "src", "Adoracion.App", "ViewModels");
-        foreach (var name in new[] { "PlayerViewModel.cs", "PlaylistViewModel.cs", "PlaylistItem.cs", "VisualizerBars.cs", "VisualizerViewModel.cs" })
+        foreach (var name in new[] { "PlayerViewModel.cs", "PlaylistViewModel.cs", "PlaylistItem.cs", "VisualizerBars.cs", "LevelMark.cs" })
         {
             var source = File.ReadAllText(Path.Combine(folder, name));
             Assert.DoesNotContain("LibVLCSharp", source, StringComparison.Ordinal);

@@ -30,6 +30,7 @@ using Adoracion.App.Views;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
+using Adoracion.Core.Scheduling;
 
 namespace Adoracion.UITests;
 
@@ -89,6 +90,32 @@ public class PlayerLayoutTests
             Assert.Contains(part, names);
         }
 
+        window.Close();
+    }
+
+    /// <summary>
+    /// A published level changes the painted height of that transport bar. Silence stays short.
+    /// </summary>
+    [AvaloniaFact]
+    public void Operator_bars_follow_published_levels()
+    {
+        var playback = new LevelPlayback();
+        using var player = new PlayerViewModel(playback, new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
+        var window = new MainWindow { DataContext = player, Width = 1100, Height = 720 };
+        window.Show();
+        window.UpdateLayout();
+
+        var bars = window.GetVisualDescendants().OfType<LevelBar>().ToList();
+        Assert.Equal(VisualizerBars.CardCount, bars.Count);
+        Assert.All(bars, bar => Assert.InRange(bar.Child!.Bounds.Height, 3, 6));
+
+        var loud = new double[VisualizerBars.CardCount];
+        loud[0] = 1;
+        playback.Publish(loud);
+        window.UpdateLayout();
+
+        Assert.InRange(bars[0].Child!.Bounds.Height, 26, 28);
+        Assert.InRange(bars[1].Child!.Bounds.Height, 3, 6);
         window.Close();
     }
 
@@ -214,6 +241,71 @@ public class PlayerLayoutTests
         finally
         {
             Application.Current.Styles.Remove(overlay);
+        }
+    }
+
+    private sealed class LevelPlayback : IPlaybackService
+    {
+        private double[] _levels = [];
+
+        public bool IsPlaying => false;
+
+        public IReadOnlyList<double> VisualizerLevels => _levels;
+
+        public event EventHandler? PlaybackStateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event EventHandler? VisualizerChanged;
+
+        public void Publish(double[] levels)
+        {
+            _levels = levels;
+            VisualizerChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public Task PlayAsync(string filePath, CancellationToken token = default) => Task.CompletedTask;
+
+        public void TogglePlayPause()
+        {
+        }
+
+        public void Stop()
+        {
+        }
+
+        public void SetVolume(int volume)
+        {
+        }
+
+        public long GetTime() => 0;
+
+        public void SetTime(long time)
+        {
+        }
+
+        public long GetDuration() => 0;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class IdlePicker : IFilePickerService
+    {
+        public Task<string?> PickMediaFileAsync() => Task.FromResult<string?>(null);
+    }
+
+    private sealed class IdleClock : IPlaybackClock
+    {
+        public void Start(Action tick)
+        {
+        }
+
+        public void Stop()
+        {
         }
     }
 

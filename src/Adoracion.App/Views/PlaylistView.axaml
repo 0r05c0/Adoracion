@@ -44,22 +44,11 @@
                                     </Grid.ColumnDefinitions>
                                     <Panel>
                                         <TextBlock Text="{Binding Index}" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding !ShowsBars}"/>
-                                        <ItemsControl ItemsSource="{Binding RowBars}" IsVisible="{Binding ShowsBars}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Height="{DynamicResource Size_MiniVisualizerBarHeight}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Size_VisualizerBarGap}" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="x:Double" x:CompileBindings="False">
-                                                    <Border Classes="mini-level-bar">
-                                                        <Border.RenderTransform>
-                                                            <ScaleTransform ScaleY="{Binding}"/>
-                                                        </Border.RenderTransform>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                        <StackPanel IsVisible="{Binding ShowsBars}" Orientation="Horizontal" Spacing="{DynamicResource Size_VisualizerBarGap}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Height="{DynamicResource Size_MiniVisualizerBarHeight}">
+                                            <Border Classes="mini-level-bar a"/>
+                                            <Border Classes="mini-level-bar b"/>
+                                            <Border Classes="mini-level-bar c"/>
+                                        </StackPanel>
                                     </Panel>
                                     <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"/>
                                     <Panel Grid.Column="2" VerticalAlignment="Center">

@@ -119,6 +119,56 @@ public class AudienceWindowTests
     }
 
     /// <summary>
+    /// The welcome sentence shows while the audience window is idle, including during audio, and hides over a playlist image or video.
+    /// </summary>
+    [AvaloniaFact]
+    public void Audience_text_shows_only_while_idle()
+    {
+        var image = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(image, [0x89, 0x50, 0x4E, 0x47]);
+        try
+        {
+            var store = new RecordingSettings();
+            store.SetSetting(SettingKeys.OverlayText, "Amen");
+            var audience = new AudienceViewModel();
+            var window = new MediaWindow { DataContext = audience };
+            window.AttachOverlay(new AudienceOverlayViewModel(
+                new AnnouncingPlayback(),
+                AudienceAppearance.Read(store),
+                new HeldScheduler(),
+                _ => false,
+                settings: store));
+            window.Show();
+
+            var caption = window.FindControl<AudienceCaption>("OverlayText")!;
+            Assert.True(caption.IsVisible);
+            Assert.Equal("Amen", caption.Text);
+
+            audience.Show(image);
+            Assert.False(caption.IsVisible);
+
+            audience.BeginFade(image);
+            Assert.False(caption.IsVisible);
+
+            audience.Show("sermon.mp4");
+            Assert.False(caption.IsVisible);
+
+            audience.Show("hymn.mp3");
+            Assert.True(caption.IsVisible);
+            Assert.Equal("Amen", caption.Text);
+
+            audience.Show("sermon.mp4");
+            audience.ClearPresentation();
+            Assert.True(caption.IsVisible);
+            window.Shutdown();
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
     /// The audience sentence uses the saved color, outline, size, and position, and a later edit updates it.
     /// </summary>
     [AvaloniaFact]

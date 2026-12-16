@@ -14,6 +14,9 @@ class Program
     {
         // The media flyout reads the process id from the first window. This has to run first.
         WindowsMediaIdentity.Prepare();
+        // The themed splash waits on Avalonia, the theme, and settings. This card is up before that.
+        EarlySplash.Show();
+        WindowsMediaIdentity.EnsureShortcut();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

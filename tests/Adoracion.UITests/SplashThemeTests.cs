@@ -179,12 +179,13 @@ public class SplashThemeTests
 
         var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "Adoracion.App", "App.axaml.cs"));
         var show = source.IndexOf("splash.Show()", StringComparison.Ordinal);
+        var early = source.IndexOf("Dispatcher.UIThread.Post(EarlySplash.Close, DispatcherPriority.Background)", StringComparison.Ordinal);
         var post = source.IndexOf("Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background)", StringComparison.Ordinal);
         var hymns = source.IndexOf("Splash_Hymns", StringComparison.Ordinal);
         var visualizer = source.IndexOf("Splash_Visualizer", StringComparison.Ordinal);
         var close = source.IndexOf("splash.Close()", StringComparison.Ordinal);
         var release = source.LastIndexOf("ShutdownMode.OnLastWindowClose", StringComparison.Ordinal);
-        Assert.True(show >= 0 && post > show && hymns > post && visualizer > hymns && close > visualizer && release > close);
+        Assert.True(show >= 0 && early > show && post > early && hymns > post && visualizer > hymns && close > visualizer && release > close);
     }
 
     private sealed class IdleSettings : ISettingsStore

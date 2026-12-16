@@ -56,7 +56,8 @@ internal static partial class WindowsMediaIdentity
 
     /// <summary>
     /// Registers the process id before any window exists. The composition root calls this from <c>Main</c>.
-    /// A window created earlier keeps the generic name.
+    /// A window created earlier keeps the generic name. The Start Menu shortcut is
+    /// <see cref="EnsureShortcut"/>, which Main calls after the plain splash card is visible.
     /// </summary>
     internal static void Prepare()
     {
@@ -82,8 +83,6 @@ internal static partial class WindowsMediaIdentity
         {
             // A registry miss leaves the shortcut as the name source.
         }
-
-        EnsureShortcut();
     }
 
     /// <summary>

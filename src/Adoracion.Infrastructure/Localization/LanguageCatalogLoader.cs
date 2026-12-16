@@ -13,6 +13,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Adoracion.Infrastructure.Serialization;
 
 namespace Adoracion.Infrastructure.Localization;
 
@@ -33,7 +34,9 @@ public static class LanguageCatalogLoader
 
         try
         {
-            var raw = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(jsonPath));
+            var raw = JsonSerializer.Deserialize(
+                File.ReadAllText(jsonPath),
+                StoredJsonContext.Default.DictionaryStringDictionaryStringString);
             if (raw is null)
                 return new Dictionary<string, IReadOnlyDictionary<string, string>>();
 

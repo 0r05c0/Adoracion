@@ -362,6 +362,49 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
+    /// Save sits beside the overlay sentence, and each position cell fills the monitor so it can be chosen.
+    /// </summary>
+    [AvaloniaFact]
+    public void Save_sits_beside_the_sentence_and_position_cells_fill_the_monitor()
+    {
+        var page = new TextWallpaperViewModel(new MemorySettings());
+        var settings = new SettingsViewModel(text: page);
+        settings.SelectedPage = settings.Pages.Single(item => item.Id == "text");
+        var window = new SettingsWindow { DataContext = settings, Width = 1000, Height = 720 };
+        window.Show();
+
+        var content = Content(window);
+        var box = content.GetVisualDescendants().OfType<TextBox>().First();
+        var save = content.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "Save");
+        var boxOrigin = box.TranslatePoint(new Point(0, 0), window)!.Value;
+        var saveOrigin = save.TranslatePoint(new Point(0, 0), window)!.Value;
+        Assert.True(saveOrigin.X >= boxOrigin.X + box.Bounds.Width - 4);
+        Assert.True(box.Bounds.Height < 80);
+        var boxMiddle = boxOrigin.Y + (box.Bounds.Height / 2);
+        var saveMiddle = saveOrigin.Y + (save.Bounds.Height / 2);
+        var delta = boxMiddle - saveMiddle;
+        if (delta < 0)
+            delta = -delta;
+        Assert.True(delta < 12);
+
+        var cells = content.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("pos")).ToList();
+        Assert.Equal(9, cells.Count);
+        Assert.Contains("selected", cells[6].Classes);
+        foreach (var cell in cells)
+        {
+            Assert.True(cell.Bounds.Width > 30);
+            Assert.True(cell.Bounds.Height > 16);
+        }
+
+        cells[1].Command!.Execute(cells[1].CommandParameter);
+        window.UpdateLayout();
+        Assert.Equal("TopCenter", page.Position);
+        Assert.Contains("selected", cells[1].Classes);
+        Assert.DoesNotContain("selected", cells[6].Classes);
+        window.Close();
+    }
+
+    /// <summary>
     /// A theme mode card uses the large v1 size.
     /// </summary>
     [AvaloniaFact]

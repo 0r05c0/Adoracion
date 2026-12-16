@@ -15,7 +15,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
@@ -72,6 +74,7 @@ public class PlaylistFileDialogTests
 
         var combo = Find<ComboBox>(window, "PART_Selector");
         combo.Text = "sun";
+        Dispatcher.UIThread.RunJobs();
         Assert.Equal(new[] { "Sunday" }, files.FilteredNames.ToArray());
         window.Close();
 
@@ -87,6 +90,58 @@ public class PlaylistFileDialogTests
         Assert.Contains("duplicate", name.Classes);
         Assert.False(files.CanAccept);
         Assert.False(accept.IsEnabled);
+        window.Close();
+    }
+
+    /// <summary>
+    /// Typing a saved name, then changing it, narrows the open list and keeps accepting keystrokes.
+    /// </summary>
+    [AvaloniaFact]
+    public void Typing_a_playlist_name_filters_and_returns()
+    {
+        var store = new MemoryPlaylists();
+        store.Save("Sunday", new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        store.Save("Choir", new[] { new MediaFile { Name = "Amen", FilePath = "amen.mp3", Type = MediaType.Audio } });
+        var files = new PlaylistFileViewModel(store, new IdleDialog());
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+
+        var name = Find<TextBox>(window, "PART_Name");
+        name.Focus();
+        foreach (var letter in "Evening")
+        {
+            window.KeyTextInput(letter.ToString());
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Equal("Evening", files.Name);
+        Assert.Equal("Evening", name.Text);
+        Assert.True(files.CanAccept);
+        window.Close();
+
+        files.BeginOpen();
+        window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        var combo = Find<ComboBox>(window, "PART_Selector");
+        combo.Focus();
+        combo.IsDropDownOpen = true;
+        var editor = combo.GetVisualDescendants().OfType<TextBox>().First();
+        editor.Focus();
+        foreach (var prefix in new[] { "S", "Su", "Sun", "Sund", "Sunda", "Sunday", "Sunda" })
+        {
+            editor.Text = prefix;
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Equal("Sunda", editor.Text);
+        Assert.Equal("Sunda", files.FilterText);
+        Assert.Equal(new[] { "Sunday" }, files.FilteredNames.ToArray());
+        Assert.Null(files.SelectedName);
+        editor.Text = "Sunday";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Sunday", files.SelectedName);
+        Assert.Equal(new[] { "Holy" }, files.Preview.Select(row => row.Title).ToArray());
         window.Close();
     }
 

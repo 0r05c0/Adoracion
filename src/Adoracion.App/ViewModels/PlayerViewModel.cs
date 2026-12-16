@@ -337,11 +337,18 @@ namespace Adoracion.App.ViewModels
 
             if (_crossfade is null)
             {
+                HoldOutgoingVideo(path);
                 await _playbackService.PlayAsync(path, CancellationToken.None);
                 return;
             }
 
-            await _crossfade.TransitionAsync(path, _playbackService.Volume, fadeOut);
+            await _crossfade.TransitionAsync(path, _playbackService.Volume, fadeOut, () => HoldOutgoingVideo(path));
+        }
+
+        private void HoldOutgoingVideo(string path)
+        {
+            if (MediaClassifier.IsVideoFile(path))
+                _audience?.CaptureOutgoingVideo();
         }
 
         private bool IsHeldImage()

@@ -533,11 +533,23 @@ public partial class PlaylistViewModel : ObservableObject
 
         if (_crossfade is null)
         {
+            HoldOutgoingVideo(path);
             await _playback.PlayAsync(path);
             return;
         }
 
-        await _crossfade.TransitionAsync(path, _playback.Volume, fadeOut && _playback.IsPlaying);
+        await _crossfade.TransitionAsync(
+            path,
+            _playback.Volume,
+            fadeOut && _playback.IsPlaying,
+            () => HoldOutgoingVideo(path));
+    }
+
+    private void HoldOutgoingVideo(string path)
+    {
+        // The engine replaces frames as soon as the next file opens, so the copy has to happen first.
+        if (MediaClassifier.IsVideoFile(path))
+            _audience?.CaptureOutgoingVideo();
     }
 
     private async Task ShowImageAsync(MediaFile file, string path)

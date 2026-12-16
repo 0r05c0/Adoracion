@@ -29,6 +29,7 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 
 ## Themes
 
+- Visual pictures fade on the audience window. Stop fades the picture out to the idle screen. Play fades the picture in. Next and previous dissolve from the outgoing item into the next one: a still stays fully opaque while the next still fades in, and a video keeps the outgoing frame over the next video. The idle wallpaper stays covered for that change.
 - The app is skinnable like old Winamp: themes change colors, sizes, shapes, icons, and layout. The contract is "Themes and skins" in the stories file.
 - Built-in files: `src/Adoracion.App/Themes/DarkTheme.axaml` (complete base, six sections: metadata, palette, semantic colors, sizes and shapes, general controls, layout templates), `LightTheme.axaml` (metadata and palette only), and `Icons.axaml` (the 36 WPF icon keys as `StreamGeometry`).
 - Load order: `FluentTheme`, `Icons.axaml`, `DarkTheme.axaml`, then one override layer (`LightTheme.axaml` or a user theme). Missing keys fall back to the base.

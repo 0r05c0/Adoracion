@@ -10,9 +10,11 @@
         Icon="avares://Adoracion.App/adoracion-icon.ico">
   <Grid>
     <local:ImageViewer x:Name="IdleImage" IsVisible="False"/>
-    <controls:VideoSurface x:Name="VideoSurfaceControl" IsVisible="{Binding IsVideoVisible}"/>
-    <local:ImageViewer x:Name="ImgViewer" IsVisible="{Binding IsImageVisible}"/>
     <controls:AudienceCaption x:Name="OverlayText"/>
+    <controls:VideoSurface x:Name="VideoSurfaceControl" IsVisible="{Binding IsVideoVisible}" Opacity="{Binding VideoOpacity}"/>
+    <Image x:Name="HoldFrame" Stretch="Uniform" IsHitTestVisible="False" IsVisible="{Binding IsHoldVisible}" Opacity="{Binding HoldOpacity}"/>
+    <local:ImageViewer x:Name="ImgViewer" IsVisible="{Binding IsImageVisible}" Opacity="{Binding ImageOpacity}"/>
+    <local:ImageViewer x:Name="IncomingImage" IsVisible="{Binding IsIncomingVisible}" Opacity="{Binding IncomingOpacity}"/>
     <Button x:Name="OverlayClose" x:CompileBindings="False" Content="Close" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="24"
             Command="{Binding CloseCommand}" IsVisible="{Binding ControlsVisible}" />
     <StackPanel x:Name="AudienceOverlay" x:CompileBindings="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24">

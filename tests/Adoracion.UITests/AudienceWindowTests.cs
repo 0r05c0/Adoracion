@@ -239,6 +239,155 @@ public class AudienceWindowTests
         window.Shutdown();
     }
 
+    /// <summary>
+    /// A still fades in over the idle screen, and the next still fades in over that picture.
+    /// </summary>
+    [AvaloniaFact]
+    public void Stills_fade_in_and_the_next_still_stays_over_the_picture()
+    {
+        var first = TempPng();
+        var second = TempPng();
+        var clock = new ManualClock();
+        try
+        {
+            var store = new RecordingSettings();
+            store.SetSetting(SettingKeys.OverlayText, "Amen");
+            var audience = new AudienceViewModel(visuals: clock);
+            var window = new MediaWindow { DataContext = audience };
+            window.AttachOverlay(new AudienceOverlayViewModel(
+                new AnnouncingPlayback(),
+                AudienceAppearance.Read(store),
+                new HeldScheduler(),
+                _ => false,
+                settings: store));
+            window.Show();
+
+            var caption = window.FindControl<AudienceCaption>("OverlayText")!;
+            var shown = window.FindControl<ImageViewer>("ImgViewer")!;
+            var incoming = window.FindControl<ImageViewer>("IncomingImage")!;
+
+            audience.Show(first);
+            Assert.True(shown.IsVisible);
+            Assert.Equal(0, shown.Opacity);
+            Assert.True(caption.IsVisible);
+
+            Finish(clock);
+            Assert.Equal(1, shown.Opacity);
+            Assert.False(caption.IsVisible);
+
+            audience.Show(second);
+            Assert.True(incoming.IsVisible);
+            Assert.Equal(0, incoming.Opacity);
+            Assert.Equal(1, shown.Opacity);
+            Assert.False(caption.IsVisible);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, shown.Opacity);
+                Assert.False(caption.IsVisible);
+                clock.Tick();
+            }
+
+            Assert.False(incoming.IsVisible);
+            Assert.False(caption.IsVisible);
+            window.Shutdown();
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+        }
+    }
+
+    /// <summary>
+    /// Next video fades the held frame away. The new video stays fully visible, and the idle caption stays hidden.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Next_video_fades_the_held_frame_over_the_new_video()
+    {
+        var playback = new AnnouncingPlayback();
+        var clock = new ManualClock();
+        var store = new RecordingSettings();
+        store.SetSetting(SettingKeys.OverlayText, "Amen");
+        var audience = new AudienceViewModel(playback, visuals: clock);
+        var window = new MediaWindow { DataContext = audience };
+        window.AttachOverlay(new AudienceOverlayViewModel(
+            playback,
+            AudienceAppearance.Read(store),
+            new HeldScheduler(),
+            _ => false,
+            settings: store));
+        window.Show();
+
+        await playback.PlayAsync("sermon-a.mp4");
+        window.VideoSurface!.Present(new VideoFrame(8, 8, 32, new byte[8 * 32]));
+        Finish(clock);
+
+        var surface = window.FindControl<VideoSurface>("VideoSurfaceControl")!;
+        var hold = window.FindControl<Image>("HoldFrame")!;
+        var caption = window.FindControl<AudienceCaption>("OverlayText")!;
+        Assert.Equal(1, surface.Opacity);
+        Assert.False(caption.IsVisible);
+
+        audience.CaptureOutgoingVideo();
+        Assert.True(hold.IsVisible);
+        Assert.Equal(1, hold.Opacity);
+        Assert.NotNull(hold.Source);
+
+        await playback.PlayAsync("sermon-b.mp4");
+        Assert.Equal(1, surface.Opacity);
+        var faded = false;
+        while (clock.IsRunning)
+        {
+            Assert.Equal(1, surface.Opacity);
+            Assert.False(caption.IsVisible);
+            if (hold.Opacity < 1)
+                faded = true;
+            clock.Tick();
+        }
+
+        Assert.True(faded);
+        Assert.False(hold.IsVisible);
+        Assert.True(surface.IsVisible);
+        window.Shutdown();
+    }
+
+    private static void Finish(ManualClock clock)
+    {
+        var guard = 0;
+        while (clock.IsRunning && guard++ < 50)
+            clock.Tick();
+
+        Assert.False(clock.IsRunning);
+    }
+
+    private static string TempPng()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47]);
+        return path;
+    }
+
+    private sealed class ManualClock : IPlaybackClock
+    {
+        private Action? _tick;
+
+        public bool IsRunning { get; private set; }
+
+        public void Start(Action tick)
+        {
+            _tick = tick;
+            IsRunning = true;
+        }
+
+        public void Stop() => IsRunning = false;
+
+        public void Tick()
+        {
+            if (IsRunning)
+                _tick?.Invoke();
+        }
+    }
+
     private sealed class HeldScheduler : IUiScheduler
     {
         public void Post(Action action)

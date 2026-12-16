@@ -401,6 +401,84 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// Next and previous dissolve between pictures. The idle wallpaper stays covered.
+    /// </summary>
+    [Fact]
+    public async Task Next_and_previous_fade_between_items()
+    {
+        var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        var audience = new AudienceViewModel(playback, visuals: clock);
+        audience.OutgoingHoldRequested += (_, _) => audience.ArmHold();
+        var session = new PlaylistSession();
+        var viewModel = new PlaylistViewModel(
+            session,
+            playback,
+            new ScriptedDialogs(DialogOutcome.Accept),
+            audience: audience,
+            fileExists: _ => true);
+        var first = TempMedia("one.png");
+        var second = TempMedia("two.png");
+        try
+        {
+            viewModel.Add(new MediaFile { Name = "One", FilePath = first, Type = MediaType.Image });
+            viewModel.Add(new MediaFile { Name = "Two", FilePath = second, Type = MediaType.Image });
+            viewModel.Add(new MediaFile { Name = "Sermon", FilePath = "sermon-a.mp4", Type = MediaType.Video });
+            viewModel.Add(new MediaFile { Name = "Lesson", FilePath = "sermon-b.mp4", Type = MediaType.Video });
+
+            await viewModel.PlayRowAsync(viewModel.Items[0]);
+            FinishVisual(clock);
+            await viewModel.PlayNextCommand.ExecuteAsync(null);
+            Assert.Equal(first, audience.ImagePath);
+            Assert.Equal(second, audience.IncomingImagePath);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, audience.ImageOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+
+            Assert.Equal(second, audience.ImagePath);
+            await viewModel.PlayPreviousCommand.ExecuteAsync(null);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, audience.ImageOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+
+            Assert.Equal(first, audience.ImagePath);
+            Assert.True(audience.CoversIdle);
+
+            await viewModel.PlayRowAsync(viewModel.Items[2]);
+            FinishVisual(clock);
+            await viewModel.PlayNextCommand.ExecuteAsync(null);
+            Assert.Equal(1, audience.VideoOpacity);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, audience.VideoOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+
+            Assert.True(audience.IsVideoVisible);
+            Assert.True(audience.CoversIdle);
+            await viewModel.PlayPreviousCommand.ExecuteAsync(null);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, audience.VideoOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+        }
+        finally
+        {
+            System.IO.File.Delete(first);
+            System.IO.File.Delete(second);
+        }
+    }
+
+    /// <summary>
     /// Append once ignores a duplicate from the library enqueue path.
     /// </summary>
     [Fact]
@@ -412,6 +490,15 @@ public class PlaylistViewModelTests
         viewModel.Add(file);
 
         Assert.Single(session.Items);
+    }
+
+    private static void FinishVisual(ManualPlaybackClock clock)
+    {
+        var guard = 0;
+        while (clock.IsRunning && guard++ < 50)
+            clock.Tick();
+
+        Assert.False(clock.IsRunning);
     }
 
     private static void Finish(ManualPlaybackClock clock, Task transition)

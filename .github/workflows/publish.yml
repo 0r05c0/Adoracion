@@ -80,6 +80,8 @@ jobs:
           fi
           grep -q 'LibVLC engine' packaging/installer_script.iss
           grep -q 'Flags: unchecked' packaging/installer_script.iss
+          grep -q 'Types: full' packaging/installer_script.iss
+          grep -q 'Name: "compact"' packaging/installer_script.iss
           grep -q 'LicenseFile=' packaging/installer_script.iss
           grep -q 'THIRD-PARTY-NOTICES.md' packaging/installer_script.iss
 

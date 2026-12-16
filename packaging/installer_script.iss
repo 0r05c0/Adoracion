@@ -39,8 +39,14 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+; compact is the default type, so the LibVLC engine starts unchecked.
+[Types]
+Name: "compact"; Description: "Standard installation"
+Name: "full"; Description: "Full installation"
+Name: "custom"; Description: "Custom installation"; Flags: iscustom
+
 [Components]
-Name: "libvlc"; Description: "LibVLC engine"; Flags: unchecked
+Name: "libvlc"; Description: "LibVLC engine"; Types: full
 
 [Files]
 Source: "{#SourcePath}\*"; DestDir: "{app}"; Excludes: "libvlc\*"; Flags: ignoreversion recursesubdirs createallsubdirs

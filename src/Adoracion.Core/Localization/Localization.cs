@@ -63,6 +63,22 @@ public sealed class Translations
     public IReadOnlyCollection<string> Languages => _catalog.Keys.ToArray();
 
     /// <summary>
+    /// Returns the name shown for <paramref name="languageCode"/>. A missing name uses the code in uppercase.
+    /// </summary>
+    /// <param name="languageCode">A catalog language code.</param>
+    /// <returns>The <c>__displayName</c> entry, or the code in uppercase.</returns>
+    public string NameOf(string languageCode)
+    {
+        if (!string.IsNullOrEmpty(languageCode)
+            && _catalog.TryGetValue(languageCode, out var table)
+            && table.TryGetValue("__displayName", out var name)
+            && !string.IsNullOrWhiteSpace(name))
+            return name;
+
+        return (languageCode ?? string.Empty).ToUpperInvariant();
+    }
+
+    /// <summary>
     /// Returns the translation for <paramref name="key"/>, or <paramref name="fallback"/> when it is missing.
     /// </summary>
     /// <param name="key">The translation key.</param>

@@ -12,11 +12,12 @@
 
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// The language page. Logging, crossfade, and the media engine are on the playback page.
+/// The language page. A choice is stored when the dropdown changes.
 /// </summary>
 public partial class GeneralSettingsView : UserControl
 {
@@ -26,4 +27,12 @@ public partial class GeneralSettingsView : UserControl
     public GeneralSettingsView() => InitializeComponent();
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    private void OnLanguageSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not GeneralSettingsViewModel page || e.AddedItems.Count == 0 || e.AddedItems[0] is not LanguageOption option)
+            return;
+
+        page.SelectedLanguage = option;
+    }
 }

@@ -19,12 +19,16 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using System.Collections.Generic;
 using Adoracion.App.Controls;
 using Adoracion.App.Converters;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
 using Adoracion.Core.Displays;
+using Adoracion.Core.Localization;
+using Adoracion.Core.Media;
+using Adoracion.Core.Settings;
 
 namespace Adoracion.UITests;
 
@@ -204,6 +208,60 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
+    /// Choosing a language, a screen, or logging stores that choice without a separate save button.
+    /// </summary>
+    [AvaloniaFact]
+    public void Settings_dropdowns_store_the_selection()
+    {
+        var store = new MemorySettings();
+        var catalog = new Dictionary<string, IReadOnlyDictionary<string, string>>
+        {
+            ["en"] = new Dictionary<string, string> { ["__displayName"] = "English" },
+            ["es"] = new Dictionary<string, string> { ["__displayName"] = "Español" }
+        };
+        var translations = new Translations(store, catalog);
+        var general = new GeneralSettingsViewModel(store, translations, true, EnginePlatform.Linux);
+        var screen = new ScreenSettingsViewModel(store, new TwoScreens());
+        var settings = new SettingsViewModel(
+            translations,
+            general,
+            text: new TextWallpaperViewModel(store),
+            screen: screen);
+        var window = new SettingsWindow { DataContext = settings, Width = 1000, Height = 640 };
+        window.Show();
+
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "language");
+        window.UpdateLayout();
+        var language = Content(window).GetVisualDescendants().OfType<ComboBox>().Single();
+        Assert.Equal("English", ((LanguageOption)language.SelectedItem!).Label);
+        language.SelectedIndex = 1;
+        Assert.Equal("es", store.GetSetting(SettingKeys.Language));
+
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "playback");
+        window.UpdateLayout();
+        var logging = Content(window).GetVisualDescendants().OfType<ToggleSwitch>().First();
+        logging.IsChecked = true;
+        Assert.Equal("true", store.GetSetting(SettingKeys.Logging, "false"));
+        var engine = Content(window).GetVisualDescendants().OfType<ComboBox>().Single();
+        engine.SelectedIndex = 1;
+        Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine));
+
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "screen");
+        window.UpdateLayout();
+        var screens = Content(window).GetVisualDescendants().OfType<ComboBox>().Single();
+        Assert.Equal("projector (Secondary)", ((ScreenOption)screens.SelectedItem!).Label);
+        screens.SelectedIndex = 0;
+        Assert.Equal("primary", store.GetSetting(SettingKeys.SelectedScreen));
+
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "text");
+        window.UpdateLayout();
+        var positions = Content(window).GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("pos"));
+        Assert.Equal(9, positions);
+
+        window.Close();
+    }
+
+    /// <summary>
     /// A theme mode card uses the large v1 size.
     /// </summary>
     [AvaloniaFact]
@@ -217,6 +275,9 @@ public class SettingsLayoutTests
         Assert.Equal(128, button.Height);
         window.Close();
     }
+
+    private static Visual Content(Window window) =>
+        window.GetVisualDescendants().Single(control => control.Name == "PART_Content");
 
     private static void Wheel(Control origin, Window window, double deltaY)
     {
@@ -245,6 +306,25 @@ public class SettingsLayoutTests
     {
         public IReadOnlyList<DisplayScreen> Screens { get; } =
             [new DisplayScreen("primary", 0, 0, 1920, 1080, 0, 0, 1920, 1040, true, 1)];
+
+        public event EventHandler? Changed
+        {
+            add { }
+            remove { }
+        }
+
+        public void RequestScreenDetails()
+        {
+        }
+    }
+
+    private sealed class TwoScreens : IDisplayLayout
+    {
+        public IReadOnlyList<DisplayScreen> Screens { get; } =
+        [
+            new DisplayScreen("primary", 0, 0, 1920, 1080, 0, 0, 1920, 1040, true, 1),
+            new DisplayScreen("projector", 1920, 0, 1920, 1080, 1920, 0, 1920, 1040, false, 1)
+        ];
 
         public event EventHandler? Changed
         {

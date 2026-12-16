@@ -65,7 +65,30 @@ public sealed class EngineOption
 }
 
 /// <summary>
-/// Language, logging, crossfade, and the media engine. Edits stay local until save.
+/// One language in the settings dropdown. The stored value is the code. The label is the display name.
+/// </summary>
+public sealed class LanguageOption
+{
+    /// <summary>
+    /// Creates a row.
+    /// </summary>
+    /// <param name="code">The language code stored in settings.</param>
+    /// <param name="label">The name shown in the dropdown.</param>
+    public LanguageOption(string code, string label)
+    {
+        Code = code;
+        Label = label;
+    }
+
+    /// <summary>Gets the language code stored in settings.</summary>
+    public string Code { get; }
+
+    /// <summary>Gets the dropdown text.</summary>
+    public string Label { get; }
+}
+
+/// <summary>
+/// Language, logging, crossfade, and the media engine. A change is stored immediately, as in v1.
 /// </summary>
 public partial class GeneralSettingsViewModel : ObservableObject
 {
@@ -84,6 +107,7 @@ public partial class GeneralSettingsViewModel : ObservableObject
     private readonly ISettingsStore _settings;
     private readonly Translations? _translations;
     private readonly bool _libVlcAvailable;
+    private bool _loading = true;
 
     /// <summary>
     /// Loads the saved values. A saved LibVLC choice shows Native when LibVLC is missing, and the stored value stays.
@@ -111,7 +135,9 @@ public partial class GeneralSettingsViewModel : ObservableObject
             new EngineOption(EngineChoice.NativeSetting, NativeLabel, enabled: true),
             new EngineOption(EngineChoice.LibVlcSetting, "LibVLC", libVlcAvailable)
         };
-        Languages = translations?.Languages.ToArray() ?? new[] { Translations.DefaultLanguage };
+        Languages = translations is null
+            ? new[] { new LanguageOption(Translations.DefaultLanguage, "EN") }
+            : translations.Languages.Select(code => new LanguageOption(code, translations.NameOf(code))).ToArray();
         Title = Text("Section_Language_Title", "Language");
         Description = Text("Section_Language_Description", "Choose your preferred language.");
         PlaybackTitle = Text("Section_Playback_Title", "Playback");
@@ -177,32 +203,65 @@ public partial class GeneralSettingsViewModel : ObservableObject
     /// <summary>Gets the engine document path.</summary>
     public string EngineDocumentPath => EngineDocument;
 
-    /// <summary>Gets the language codes the operator can pick.</summary>
-    public IReadOnlyList<string> Languages { get; }
+    /// <summary>Gets the languages the operator can pick.</summary>
+    public IReadOnlyList<LanguageOption> Languages { get; }
+
+    /// <summary>Gets or sets the language row. The stored value is <see cref="LanguageOption.Code"/>.</summary>
+    public LanguageOption? SelectedLanguage
+    {
+        get => Languages.FirstOrDefault(option => string.Equals(option.Code, Language, StringComparison.OrdinalIgnoreCase))
+            ?? Languages.FirstOrDefault();
+        set
+        {
+            if (value is null || string.Equals(value.Code, Language, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Language = value.Code;
+        }
+    }
 
     /// <summary>Gets the engine rows. Native is always enabled.</summary>
     public IReadOnlyList<EngineOption> Engines { get; }
 
-    /// <summary>Gets or sets the language draft.</summary>
+    /// <summary>Gets or sets the selected language code.</summary>
     [ObservableProperty]
     private string _language = Translations.DefaultLanguage;
 
-    /// <summary>Gets or sets the logging draft.</summary>
+    /// <summary>Gets or sets whether logging is on. A change is stored.</summary>
     [ObservableProperty]
     private bool _logging;
 
-    /// <summary>Gets or sets the crossfade draft. It applies on the next transition.</summary>
+    /// <summary>Gets or sets whether crossfade is on. A change is stored and applies on the next transition.</summary>
     [ObservableProperty]
     private bool _crossfade;
 
-    /// <summary>Gets or sets the engine draft. A disabled row is ignored.</summary>
+    /// <summary>Gets or sets the engine row. A disabled row is ignored, and a change is stored.</summary>
     [ObservableProperty]
     private EngineOption? _selectedEngine;
+
+    partial void OnLanguageChanged(string value)
+    {
+        if (Languages is not null)
+            OnPropertyChanged(nameof(SelectedLanguage));
+        PersistLanguage(value);
+    }
+
+    partial void OnLoggingChanged(bool value) => PersistFlag(SettingKeys.Logging, value, "false");
+
+    partial void OnCrossfadeChanged(bool value) => PersistFlag(SettingKeys.Crossfade, value, "false");
 
     partial void OnSelectedEngineChanged(EngineOption? value)
     {
         if (value is { Enabled: false })
+        {
             SelectedEngine = Engines[0];
+            return;
+        }
+
+        if (_loading || value is null)
+            return;
+
+        PersistEngine(value.Value);
     }
 
     /// <summary>
@@ -211,20 +270,10 @@ public partial class GeneralSettingsViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        if (!string.IsNullOrWhiteSpace(Language))
-            _settings.SetSetting(SettingKeys.Language, Language);
-
-        _translations?.SetLanguage(Language);
-        _settings.SetSetting(SettingKeys.Logging, Logging ? "true" : "false");
-        _settings.SetSetting(SettingKeys.Crossfade, Crossfade ? "true" : "false");
-
-        var selected = SelectedEngine?.Value ?? EngineChoice.NativeSetting;
-        var saved = _settings.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting);
-        var showingFallback = !_libVlcAvailable
-            && string.Equals(saved, EngineChoice.LibVlcSetting, StringComparison.Ordinal)
-            && string.Equals(selected, EngineChoice.NativeSetting, StringComparison.Ordinal);
-        if (!showingFallback && (_libVlcAvailable || !string.Equals(selected, EngineChoice.LibVlcSetting, StringComparison.Ordinal)))
-            _settings.SetSetting(SettingKeys.MediaEngine, selected);
+        PersistLanguage(Language);
+        PersistFlag(SettingKeys.Logging, Logging, "false");
+        PersistFlag(SettingKeys.Crossfade, Crossfade, "false");
+        PersistEngine(SelectedEngine?.Value ?? EngineChoice.NativeSetting);
     }
 
     /// <summary>
@@ -235,6 +284,7 @@ public partial class GeneralSettingsViewModel : ObservableObject
 
     private void Load()
     {
+        _loading = true;
         Language = _settings.GetSetting(SettingKeys.Language, Translations.DefaultLanguage);
         if (string.IsNullOrWhiteSpace(Language))
             Language = Translations.DefaultLanguage;
@@ -247,6 +297,53 @@ public partial class GeneralSettingsViewModel : ObservableObject
         var value = showNative ? EngineChoice.NativeSetting : saved;
         SelectedEngine = Engines.FirstOrDefault(option => string.Equals(option.Value, value, StringComparison.Ordinal))
             ?? Engines[0];
+        _loading = false;
+        OnPropertyChanged(nameof(SelectedLanguage));
+    }
+
+    private void PersistLanguage(string code)
+    {
+        if (_loading || string.IsNullOrWhiteSpace(code))
+            return;
+
+        var saved = _settings.GetSetting(SettingKeys.Language, Translations.DefaultLanguage);
+        if (string.IsNullOrWhiteSpace(saved))
+            saved = Translations.DefaultLanguage;
+        if (string.Equals(saved, code, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _settings.SetSetting(SettingKeys.Language, code);
+        _translations?.SetLanguage(code);
+    }
+
+    private void PersistFlag(string key, bool value, string fallback)
+    {
+        if (_loading)
+            return;
+
+        var text = value ? "true" : "false";
+        var saved = _settings.GetSetting(key, fallback);
+        if (string.Equals(saved, text, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _settings.SetSetting(key, text);
+    }
+
+    private void PersistEngine(string selected)
+    {
+        if (_loading)
+            return;
+
+        var saved = _settings.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting);
+        var showingFallback = !_libVlcAvailable
+            && string.Equals(saved, EngineChoice.LibVlcSetting, StringComparison.Ordinal)
+            && string.Equals(selected, EngineChoice.NativeSetting, StringComparison.Ordinal);
+        if (showingFallback || (!_libVlcAvailable && string.Equals(selected, EngineChoice.LibVlcSetting, StringComparison.Ordinal)))
+            return;
+        if (string.Equals(saved, selected, StringComparison.Ordinal))
+            return;
+
+        _settings.SetSetting(SettingKeys.MediaEngine, selected);
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;

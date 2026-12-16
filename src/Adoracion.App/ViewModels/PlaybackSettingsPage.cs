@@ -13,7 +13,7 @@
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// The playback settings page. It shows the same draft as the language page so one save writes both.
+/// The playback settings page. It shows the general settings, and a change is stored when it happens.
 /// </summary>
 /// <param name="Settings">Logging, crossfade, the media engine, and the language draft.</param>
 public sealed record PlaybackSettingsPage(GeneralSettingsViewModel Settings);

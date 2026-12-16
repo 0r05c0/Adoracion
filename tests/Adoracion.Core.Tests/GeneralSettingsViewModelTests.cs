@@ -21,45 +21,44 @@ using Adoracion.Core.Tests.Fakes;
 namespace Adoracion.Core.Tests;
 
 /// <summary>
-/// The general settings page saves on request and describes the media engine.
+/// The general settings page stores a selection when it changes and describes the media engine.
 /// </summary>
 public class GeneralSettingsViewModelTests
 {
     /// <summary>
-    /// Save writes language, logging, crossfade, and the engine. Cancel puts the drafts back and writes nothing.
+    /// Language, logging, crossfade, and the engine are stored when they change. The dropdown shows display names.
+    /// Cancel reloads those stored values. A missing LibVLC choice is not erased by the Native fallback.
     /// </summary>
     [Fact]
-    public void Save_writes_each_value_and_cancel_does_not()
+    public void Each_selection_is_stored_when_it_changes()
     {
         var store = new FakeSettingsStore();
         var translations = new Translations(store, Catalog());
         var page = Page(store, translations, available: true, EnginePlatform.Windows);
 
-        page.Language = "es";
-        page.Logging = true;
-        page.Crossfade = true;
-        page.SelectedEngine = page.Engines.Single(option => option.Value == EngineChoice.LibVlcSetting);
-        page.CancelCommand.Execute(null);
-
-        Assert.Equal("en", page.Language);
-        Assert.False(page.Logging);
-        Assert.False(page.Crossfade);
-        Assert.Equal(EngineChoice.NativeSetting, page.SelectedEngine!.Value);
+        Assert.Equal("English", page.Languages.Single(option => option.Code == "en").Label);
+        Assert.Equal("Español", page.Languages.Single(option => option.Code == "es").Label);
         Assert.Equal("en", store.GetSetting(SettingKeys.Language, "en"));
-        Assert.Equal("false", store.GetSetting(SettingKeys.Logging, "false"));
-        Assert.Equal("false", store.GetSetting(SettingKeys.Crossfade, "false"));
-        Assert.Equal(EngineChoice.NativeSetting, store.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting));
 
-        page.Language = "es";
+        page.SelectedLanguage = page.Languages.Single(option => option.Code == "es");
         page.Logging = true;
         page.Crossfade = true;
         page.SelectedEngine = page.Engines.Single(option => option.Value == EngineChoice.LibVlcSetting);
-        page.SaveCommand.Execute(null);
 
+        Assert.Equal("es", page.Language);
         Assert.Equal("es", store.GetSetting(SettingKeys.Language, "en"));
         Assert.Equal("es", translations.Language);
         Assert.Equal("true", store.GetSetting(SettingKeys.Logging, "false"));
         Assert.Equal("true", store.GetSetting(SettingKeys.Crossfade, "false"));
+        Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting));
+
+        page.CancelCommand.Execute(null);
+
+        Assert.Equal("es", page.Language);
+        Assert.True(page.Logging);
+        Assert.True(page.Crossfade);
+        Assert.Equal(EngineChoice.LibVlcSetting, page.SelectedEngine!.Value);
+        page.SaveCommand.Execute(null);
         Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting));
     }
 
@@ -108,7 +107,7 @@ public class GeneralSettingsViewModelTests
     private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Catalog() =>
         new Dictionary<string, IReadOnlyDictionary<string, string>>
         {
-            ["en"] = new Dictionary<string, string>(),
-            ["es"] = new Dictionary<string, string>()
+            ["en"] = new Dictionary<string, string> { ["__displayName"] = "English" },
+            ["es"] = new Dictionary<string, string> { ["__displayName"] = "Español" }
         };
 }

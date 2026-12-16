@@ -47,7 +47,7 @@ public class SettingsLayoutTests
         foreach (var key in new[]
                  {
                      "FolderIcon", "LanguageIcon", "PlayArrowIcon", "MonitorIcon", "ContrastIcon",
-                     "PaletteIcon", "UpdateIcon", "InfoIcon"
+                     "PaletteIcon", "ImageIcon", "UpdateIcon", "InfoIcon"
                  })
         {
             Assert.IsAssignableFrom<Geometry>(converter.Convert(key, typeof(Geometry), null, CultureInfo.InvariantCulture));
@@ -57,16 +57,16 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
-    /// The sidebar lists eight pages. The fourth page is the screen page.
+    /// The sidebar lists nine pages. The fourth page is the screen page.
     /// </summary>
     [AvaloniaFact]
-    public void Sidebar_lists_eight_pages_and_the_fourth_is_screen()
+    public void Sidebar_lists_nine_pages_and_the_fourth_is_screen()
     {
         var window = new SettingsWindow { DataContext = new SettingsViewModel() };
         window.Show();
 
         var sidebar = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "PART_Sidebar");
-        Assert.Equal(8, sidebar.Items.Count);
+        Assert.Equal(9, sidebar.Items.Count);
 
         sidebar.SelectedIndex = 3;
         var content = window.GetVisualDescendants().Single(control => control.Name == "PART_Content");
@@ -257,6 +257,36 @@ public class SettingsLayoutTests
         window.UpdateLayout();
         var positions = Content(window).GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("pos"));
         Assert.Equal(9, positions);
+
+        window.Close();
+    }
+
+    /// <summary>
+    /// Wallpaper is its own page. The image icon marks that section, and the text page keeps the overlay.
+    /// </summary>
+    [AvaloniaFact]
+    public void Wallpaper_page_shows_the_image_icon_and_the_background()
+    {
+        var settings = new SettingsViewModel(text: new TextWallpaperViewModel(new MemorySettings()));
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "wallpaper");
+        var window = new SettingsWindow { DataContext = settings, Width = 1000, Height = 640 };
+        window.Show();
+
+        var content = Content(window);
+        var labels = string.Join(" ", content.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
+        Assert.Contains("Wallpaper", labels);
+        Assert.Contains("Background Image", labels);
+        Assert.Contains(
+            "Browse Image",
+            content.GetVisualDescendants().OfType<Button>().Select(button => button.Content as string));
+        var icon = Assert.Single(content.GetVisualDescendants().OfType<PathIcon>());
+        Assert.Equal(window.FindResource("ImageIcon"), icon.Data);
+
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "text");
+        window.UpdateLayout();
+        var textPage = string.Join(" ", Content(window).GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text));
+        Assert.Contains("Overlay Welcome Text", textPage);
+        Assert.DoesNotContain("Background Image", textPage);
 
         window.Close();
     }

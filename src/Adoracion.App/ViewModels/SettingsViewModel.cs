@@ -30,12 +30,12 @@ public partial class SettingsViewModel : ObservableObject
     private readonly AboutSettingsViewModel? _about;
 
     /// <summary>
-    /// Creates the eight pages and selects the first.
+    /// Creates the nine pages and selects the first.
     /// </summary>
     /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
     /// <param name="general">The language page.</param>
     /// <param name="folders">The media-folders page.</param>
-    /// <param name="text">The text and wallpaper page.</param>
+    /// <param name="text">The text and wallpaper draft.</param>
     /// <param name="screen">The audience-screen page.</param>
     /// <param name="appearance">The theme page.</param>
     /// <param name="about">The about page.</param>
@@ -62,7 +62,8 @@ public partial class SettingsViewModel : ObservableObject
             Page("playback", "Nav_Playback", "Playback", "PlayArrowIcon"),
             Page("screen", "Nav_ScreenSelection", "Screen Selection", "MonitorIcon"),
             Page("appearance", "Nav_Appearance", "Appearance", "ContrastIcon"),
-            Page("text", "Nav_TextWallpaper", "Text & Wallpaper", "PaletteIcon"),
+            Page("text", "Nav_Text", "Text", "PaletteIcon"),
+            Page("wallpaper", "Nav_Wallpaper", "Wallpaper", "ImageIcon"),
             Page("updates", "Nav_Updates", "Updates", "UpdateIcon"),
             Page("about", "Nav_About", "About", "InfoIcon")
         };
@@ -105,6 +106,8 @@ public partial class SettingsViewModel : ObservableObject
             return new PlaybackSettingsPage(_general);
         if (page.Id == "text" && _text is not null)
             return _text;
+        if (page.Id == "wallpaper" && _text is not null)
+            return new WallpaperSettingsPage(_text);
         if (page.Id == "screen" && _screen is not null)
             return _screen;
         if (page.Id == "appearance" && _appearance is not null)

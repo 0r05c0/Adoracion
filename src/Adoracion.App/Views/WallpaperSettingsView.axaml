@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.WallpaperSettingsView"
+             x:DataType="vm:TextWallpaperViewModel">
+    <StackPanel Spacing="0" MaxWidth="720" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
+            <PathIcon Data="{DynamicResource ImageIcon}" Width="22" Height="22" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}"/>
+            <TextBlock Classes="title" Text="{Binding WallpaperTitle}" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Classes="subtitle" Text="{Binding WallpaperDescription}" Margin="0,0,0,24"/>
+
+        <TextBlock Classes="section" Text="{Binding BackgroundPathLabel}"/>
+        <TextBlock Classes="muted" Text="{Binding BackgroundDescription}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+        <ToggleSwitch Content="{Binding BackgroundLabel}" IsChecked="{Binding BackgroundEnabled, Mode=TwoWay}" Margin="0,0,0,12"/>
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <TextBox Classes="field" Text="{Binding BackgroundPath}" IsReadOnly="True" IsEnabled="{Binding BackgroundEnabled}" Margin="0,0,8,0"/>
+            <Button Grid.Column="1" Classes="primary" Content="{Binding BrowseText}" Command="{Binding BrowseCommand}" IsEnabled="{Binding BackgroundEnabled}"/>
+        </Grid>
+        <Border BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" Width="416" Height="200" HorizontalAlignment="Left" IsVisible="{Binding BackgroundEnabled}">
+            <Image x:Name="Preview" Stretch="Uniform"/>
+        </Border>
+    </StackPanel>
+</UserControl>

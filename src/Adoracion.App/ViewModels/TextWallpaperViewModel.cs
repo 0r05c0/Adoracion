@@ -74,8 +74,8 @@ public static class HexColor
 }
 
 /// <summary>
-/// Editors for the audience text and background. A position, color, toggle, or slider is stored when it changes.
-/// The overlay sentence waits for save, as it did in v1.
+/// Editors for the audience text and background. The text page and the wallpaper page share this draft.
+/// A position, color, toggle, or slider is stored when it changes. The overlay sentence waits for save, as it did in v1.
 /// </summary>
 public partial class TextWallpaperViewModel : ObservableObject
 {
@@ -111,8 +111,10 @@ public partial class TextWallpaperViewModel : ObservableObject
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _translations = translations;
         _pickImage = pickImage;
-        Title = Phrase("Section_TextWallpaper_Title", "Text & Wallpaper");
-        Description = Phrase("Section_TextWallpaper_Description", "Customize the overlay text and background image.");
+        Title = Phrase("Section_Text_Title", "Text");
+        Description = Phrase("Section_Text_Description", "Customize the overlay text.");
+        WallpaperTitle = Phrase("Section_Wallpaper_Title", "Wallpaper");
+        WallpaperDescription = Phrase("Section_Wallpaper_Description", "Customize the background image.");
         TextLabel = Phrase("Label_OverlayText", "Overlay Welcome Text");
         TextDescription = Phrase("Settings_Appearance_OverlayTextDesc", "Enter the text to display on the media screen when idle.");
         PositionLabel = Phrase("Label_OverlayPosition", "Overlay Position");
@@ -136,11 +138,17 @@ public partial class TextWallpaperViewModel : ObservableObject
         Load();
     }
 
-    /// <summary>Gets the page title.</summary>
+    /// <summary>Gets the text page title.</summary>
     public string Title { get; }
 
-    /// <summary>Gets the page description.</summary>
+    /// <summary>Gets the text page description.</summary>
     public string Description { get; }
+
+    /// <summary>Gets the wallpaper page title.</summary>
+    public string WallpaperTitle { get; }
+
+    /// <summary>Gets the wallpaper page description.</summary>
+    public string WallpaperDescription { get; }
 
     /// <summary>Gets the overlay-text label.</summary>
     public string TextLabel { get; }

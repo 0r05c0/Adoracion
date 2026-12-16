@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars and the playing-row bars from the playback port. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars and the playing-row bars from the playback port. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. Story 46 publishes now playing to the Windows media flyout and to Linux desktop shells, and accepts play, pause, stop, next, previous, and seek from those shells. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -32,6 +32,7 @@ Core defines operations, not engines.
 | `IDriveSource` | Windows and Linux volume rules | `WM_DEVICECHANGE` in shared code |
 | `IDisplayLayout` | Avalonia `TopLevel.Screens` | WinForms `Screen`, `HWND` |
 | `IThumbnailToolbarService` (story 45) | Windows taskbar thumbnail toolbar. No-op on Linux and macOS | `ITaskbarList3`, `HWND`, `WM_COMMAND`, and `HICON` outside the Windows adapter |
+| `ISystemMediaService` (story 46) | Windows System Media Transport Controls, Linux MPRIS. No-op on macOS | WinRT `Windows.Media` types, D-Bus types, `HWND`, and `MPNowPlayingInfoCenter` outside their adapters |
 
 Every engine delivers frames as a Core `VideoFrame` (width, height, stride, BGRA bytes). One Avalonia `VideoSurface` control paints them, on the operator window and on the audience window. No view references an engine library. `VideoView` and its floating-window overlay workaround are removed in story 15. Dependency injection registers the interface only. The composition root in `App.axaml.cs` may see the concrete adapter. View models and Core may not.
 
@@ -1463,6 +1464,7 @@ Tasks for this pull request:
 - Generate offline NuGet sources with the Flatpak .NET generator (`flatpak-dotnet-generator.py` from flatpak-builder-tools). The build does not reach NuGet.
 - Playback uses GStreamer from the runtime, plus the runtime's codecs extension for H.264 and AAC. Do not bundle LibVLC. Story 15 detection reports LibVLC as unavailable here.
 - `finish-args`: `--share=ipc`, `--socket=x11`, `--device=dri`, and `--socket=pulseaudio`. Use `--socket=x11`, not `fallback-x11`: Avalonia runs on X11 by default, including through XWayland on Wayland desktops, and with `fallback-x11` a Wayland session gets no X11 socket and the app cannot start. Revisit this if the app adopts the early-stage `Avalonia.Wayland` backend.
+- Also grant `--own-name=org.mpris.MediaPlayer2.adoracion`. Story 46 publishes MPRIS on that name. The session bus is already available inside Flatpak. Do not grant `--talk-name` for other players.
 - No `--filesystem=host` and no blanket `--filesystem=home`. Grant `--filesystem=xdg-music:create` for the default `Adoracion` library. Other hymn folders the user adds go through the file portal. Grant `/media` and `/run/media` for mounted USB sticks.
 - The USB tab reads those two mount trees only. Unmounted block devices stay hidden. Say that in the metainfo.
 - App data stays in the Flatpak data directory (`~/.var/app/<id>/`), which story 5 already uses.
@@ -1477,6 +1479,7 @@ Tasks for this pull request:
 **Acceptance criteria:**
 
 - The manifest grants X11, IPC, DRI, PulseAudio, `xdg-music:create`, `/media`, and `/run/media`.
+- The manifest owns `org.mpris.MediaPlayer2.adoracion`.
 - The manifest does not grant `host` or all of `home`.
 - The bundle contains no LibVLC.
 - The license files are under `/app/share/licenses/<app-id>/`.
@@ -1864,6 +1867,99 @@ The four buttons:
 - The command decoder maps `THBN_CLICKED` and one of the four ids to that button. Another `WM_COMMAND`, and any other message, map to no button.
 - The button struct size is 552.
 
+## Story 46 — System media controls
+
+**Branch:** `story/46-system-media`  
+**Depends on:** 12, 37, 39, 45
+
+**User story:** As an operator, I want the playing hymn on the system media controls, and I want play, pause, stop, next, previous, and seek from that shell to run the same actions as the transport.
+
+**Description:** Two native layers stay separate. Story 45 is the Windows taskbar thumbnail (`IThumbnailToolbarService`): previous, play/pause, stop, and next on the hover preview. This story is the system media session. On Windows that is System Media Transport Controls: the Quick Settings media flyout, the lock screen, and hardware media keys. On Linux that is MPRIS on the session bus: GNOME, KDE, XFCE, and Wayland media applets, and the same hardware keys. macOS registers a no-op. The macOS plan at the bottom of this file names the adapter that will replace it. Do not add that adapter in this story.
+
+On Windows both layers run together. The thumbnail adapter and this adapter do not call each other and do not share a window hook. A hardware key arrives as a system-media command. It is not also a thumbnail click. Both end in the transport commands from story 37 and story 39.
+
+The project stays one `net10.0` project. Do not add `net10.0-windows10.0.19041.0`, `net10.0-macos`, a Windows App SDK package, or the WinRT `MediaPlayer`. Those targets would split the project. The Windows adapter reaches System Media Transport Controls through `combase.dll`.
+
+`ISystemMediaService` lives in `Adoracion.Core`:
+
+- `Publish` takes one `SystemMediaSnapshot`.
+- `Clear` returns the session to stopped with no title and disables every control.
+- `CommandRequested` reports a `SystemMediaCommand`.
+
+`SystemPlaybackState` is `Stopped`, `Playing`, or `Paused`. `SystemMediaSnapshot` carries the state, the title, the position, the duration, an optional artist, an optional album, and an optional art path. `SystemMediaCommand` carries a kind and, for seek, the absolute position. The kinds are `Play`, `Pause`, `Toggle`, `Stop`, `Next`, `Previous`, and `Seek`. The port has no window handle, no WinRT type, no D-Bus type, and no Avalonia type.
+
+`NullSystemMediaService` lives in `Adoracion.Core`. `Publish` and `Clear` return. `CommandRequested` does not fire.
+
+`WindowsSystemMediaService` and `LinuxSystemMediaService` live in `Adoracion.App`, beside the file-reveal adapters. `App.axaml.cs` registers them the same way it registers `IThumbnailToolbarService`. `StartupSelection` names Windows, Linux, or the null service. macOS gets the null service. View models do not call `OperatingSystem.IsWindows()` or `OperatingSystem.IsLinux()`.
+
+`SystemMediaSync` is created in `OpenAudience` with the operator window's `PlayerViewModel`, its `PlaylistViewModel`, the port, and `IUiScheduler`. It is not a second resolve of those view models, and it is not inside `MediaThumbnailToolbar`. It publishes when play state or the current row changes, and it calls `Clear` when the operator window closes. A command can arrive off the operator thread. The sync posts it through the scheduler before it runs a transport command. The test scheduler runs inline.
+
+The sync reads `IsPlaying`, `CurrentTimeMs`, `DurationMs`, and the playlist row whose `IsCurrent` is true. It does not reference an engine. The title is that row's `Title`. Artist and album stay empty: `MediaFile` has no artist or album field. The snapshot still carries those fields.
+
+State and which controls are enabled:
+
+- An empty playlist is `Stopped`, with an empty title. Play, pause, stop, next, previous, and seek are disabled.
+- A playlist with rows, and no current audio, video, or image, is `Stopped` with an empty title. Play, next, and previous are enabled. Pause, stop, and seek are disabled. The selected row is not now playing.
+- A held image (story 39) is `Stopped`. The title is the image title. The art path is that file. Play, stop, next, and previous are enabled. Pause and seek are disabled.
+- When `IsPlaying` is true, the state is `Playing`. Play, pause, stop, next, and previous are enabled. Seek is enabled when `DurationMs` is greater than zero. The title is the current row.
+- Paused is `IsPlaying` false while a current audio or video row remains. Stop clears that row, so a stopped transport is not paused. Enables match playing.
+
+Position is the playhead. `SystemMediaPace` publishes a position change immediately when the state or the current row changes, and when the playhead moves while playback is not running. While playing, another position publish waits until a second has passed since the last one. The shell interpolates with the playback rate. Tests pass the clock.
+
+A command runs the transport once:
+
+- `Play` runs `TogglePlayPauseCommand` only when playback is not running.
+- `Pause` runs it only when `IsPlaying` is true.
+- `Toggle` always runs it.
+- `Stop` runs `StopCommand`.
+- `Next` runs `PlayNextCommand`. `Previous` runs `PlayPreviousCommand`.
+- `Seek` sets `CurrentTimeMs` to the position in milliseconds. A held image, a stopped transport, and a duration of zero ignore seek.
+
+Windows, all inside `WindowsSystemMediaService`:
+
+- `Bind` is not on the port. The composition root calls it from the operator window's `Opened` handler, when `TryGetPlatformHandle()` has a handle, at the same point as `WindowsThumbnailToolbarService.Bind`. The audience window and the splash are not bound. Calls stay on that UI thread. Do not call `CoInitializeEx` again.
+- Activate the class `Windows.Media.SystemMediaTransportControls` with `RoGetActivationFactory` (`combase.dll`) for `ISystemMediaTransportControlsInterop`, IID `ddb0472d-c911-4a1f-86d9-dc3d71a95f5a`. `WindowsCreateString` and `WindowsDeleteString` build the class name. `GetForWindow` then asks for `ISystemMediaTransportControls`, IID `99fa3ff4-1742-42a6-902e-087d41f965ec`. The handle must be a top-level window of this process.
+- A missing export or a failed `GetForWindow` leaves the integration off and does not throw. Playback continues.
+- `Publish` sets the playback status (`Stopped` 2, `Playing` 3, `Paused` 4), enables the buttons from the snapshot, and updates the music display (title, artist, and album only when present). Call the display updater's update method or the flyout stays stale. The timeline start is zero, the end is the duration, and the position is the playhead. The rate is 1 while playing and 0 otherwise, so a pause does not keep the flyout moving. `Clear` sets status `Closed` (0) and disables every button.
+- A shell button maps through an internal decoder. `Play` is 0, `Pause` is 1, `Stop` is 2, `Next` is 6, and `Previous` is 7. `Record` (3), `FastForward` (4), `Rewind` (5), `ChannelUp` (8), and `ChannelDown` (9) map to no command. A position change from the shell is a `Seek` with an absolute `TimeSpan`.
+- Art is optional. The adapter reads `ArtPath` only when the file is PNG or JPEG and at most 1 MB. A larger file, another type, or a failed read omits the thumbnail. This story does not read ID3 tags and does not add a tag library. Audio and video send no art. A skin does not recolor this flyout, and `docs/themes.md` gains no binding.
+
+Linux, all inside `LinuxSystemMediaService`:
+
+- The package is `Tmds.DBus.Protocol` (MIT, https://github.com/tmds/Tmds.DBus.Protocol), referenced by `Adoracion.App`. The implementation pull request adds it under MIT in `THIRD-PARTY-NOTICES.md`. Do not add the older `Tmds.DBus` package. A source generator is not required. Tmds types stay inside this adapter. Core does not reference the package.
+- Connect to the session bus (`DBUS_SESSION_BUS_ADDRESS`). A missing bus leaves the integration off and does not throw. Own `org.mpris.MediaPlayer2.adoracion` at `/org/mpris/MediaPlayer2`. A name that is already taken leaves this instance off and does not throw. `Clear` does not release the name. Process exit drops it.
+- Implement `org.mpris.MediaPlayer2` and `org.mpris.MediaPlayer2.Player` only. Do not implement TrackList or Playlists.
+- Root: `CanQuit` false and `Quit` returns without exiting. `CanRaise` false and `Raise` returns without focusing a window. `HasTrackList` false. `Identity` is `Adoracion`. `DesktopEntry` is `FLATPAK_ID` when that variable is set, and is omitted otherwise. `SupportedUriSchemes` is `file`. `SupportedMimeTypes` lists the audio, video, and image types the library scan accepts, with no wildcard.
+- Player: `PlaybackStatus` is `Playing`, `Paused`, or `Stopped`. `Rate` is 1 while playing and 0 otherwise. `MinimumRate` and `MaximumRate` are 1. `CanControl` is true while a snapshot is published and false after `Clear`. `CanPlay`, `CanPause`, `CanGoNext`, `CanGoPrevious`, and `CanSeek` follow the enable rules above. Metadata uses `mpris:trackid` (`/org/mpris/MediaPlayer2/Track/{index}` from the row index), `mpris:length` in microseconds, `xesam:title`, `xesam:artist` as a string array (empty when the artist is missing), and `xesam:album` when present. `mpris:artUrl` is a `file://` URI only for a held local image. `Position` is microseconds. Emit `PropertiesChanged` when a published value changes.
+- `Play`, `Pause`, `PlayPause`, `Stop`, `Next`, and `Previous` map to those commands. `Seek` adds its microsecond offset to the last published position, clamps it to the duration, and emits `Seek`. `SetPosition` is ignored when the track id is not the current track. `Volume` reports the transport volume as a fraction of 100. A write is ignored. This story does not add a volume command.
+- Story 36's manifest owns `org.mpris.MediaPlayer2.adoracion`. This story does not create the Flatpak manifest.
+
+**WPF sources:** none.
+
+**Avalonia destination:** `ISystemMediaService`, `NullSystemMediaService`, and the snapshot and command types in `Adoracion.Core`. `WindowsSystemMediaService`, `LinuxSystemMediaService`, `SystemMediaSync`, `SystemMediaPace`, and the registration in `App.axaml.cs` and `StartupSelection`. `Tmds.DBus.Protocol` in `THIRD-PARTY-NOTICES.md`.
+
+**Acceptance criteria:**
+
+- The port is `Publish`, `Clear`, and `CommandRequested`. View models do not reference Avalonia, a window handle, WinRT, D-Bus, or `OperatingSystem`.
+- Windows registers the SMTC adapter. Linux registers the MPRIS adapter. macOS registers the null service. The null service accepts `Publish` and `Clear` and never raises a command.
+- The operator window is the only bound window. `Bind` runs from that window's `Opened` handler. Linux needs no window.
+- Story 45 keeps its own adapter. A system-media command does not click a thumbnail button.
+- Playing, paused, stopped, a held image, and an empty playlist publish the state and the enables above. The title is the current row. Artist and album are empty.
+- `Play` while playing does nothing. `Pause` while not playing does nothing. `Toggle`, `Stop`, `Next`, and `Previous` run that transport command once. `Seek` sets `CurrentTimeMs`. A held image and a stopped transport ignore seek.
+- Position publishes immediately when the track or the state changes, and at most once a second while playing.
+- A failed SMTC activation or a missing session bus does not throw. `Quit` does not exit the process.
+- The target framework stays `net10.0`. Tests do not call `RoGetActivationFactory`, do not open a session bus, and do not open a window.
+
+**Required tests:**
+
+- Fakes only. No Avalonia window, no `combase`, and no D-Bus connection.
+- The null service ignores publish and clear.
+- Playing records `Playing`. A current audio row with `IsPlaying` false records `Paused`. Stopped, a held image, and an empty playlist record `Stopped`. A held image keeps its title and enables stop. An empty playlist disables every control. Artist and album are empty.
+- A raised `Play` while paused runs toggle once. `Play` while playing does not. `Pause` while playing runs toggle once. `Pause` while stopped does not. `Toggle`, `Stop`, `Next`, and `Previous` run once. `Seek` sets the millisecond position. `Seek` on a held image does not. Closing the operator window clears the session.
+- The SMTC decoder maps buttons 0, 1, 2, 6, and 7 to play, pause, stop, next, and previous. Buttons 3, 4, 5, 8, and 9 map to no command.
+- The MPRIS map uses `Playing`, `Paused`, and `Stopped`, a length in microseconds, an artist array, `CanQuit` false, the bus name `org.mpris.MediaPlayer2.adoracion`, and the object path `/org/mpris/MediaPlayer2`. `Quit` and `Raise` produce no command.
+- The pace publishes a track change immediately and holds a playing position inside the same second.
+
 ## Future: macOS
 
 Not a current pull request. The ports from the Windows and Linux work stay as they are.
@@ -1874,5 +1970,6 @@ Not a current pull request. The ports from the Windows and Linux work stay as th
 - A native engine adapter (AVFoundation) that produces `VideoFrame`, and optional LibVLC macOS binaries inside the LibVLC adapter.
 - There is no Flatpak equivalent.
 - Story 45's no-op stays the thumbnail toolbar. There is no Dock button bar in that story.
+- Story 46's no-op stays the system media port until this plan starts. The macOS adapter then fills `MPNowPlayingInfoCenter` and subscribes to `MPRemoteCommandCenter` (play, pause, toggle, next, previous, and change playback position) behind `ISystemMediaService`. Objective-C interop stays inside that adapter. There is no `net10.0-macos` target and no second project.
 
 Do not start this work while stories 1–36 are open.

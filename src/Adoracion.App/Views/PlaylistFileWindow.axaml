@@ -5,6 +5,7 @@
         x:Class="Adoracion.App.Views.PlaylistFileWindow"
         x:DataType="vm:PlaylistFileViewModel"
         Title="{Binding TitleText}"
+        Icon="avares://Adoracion.App/adoracion-icon.ico"
         Width="400"
         Height="500"
         CanResize="False"

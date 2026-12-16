@@ -7,6 +7,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RuntimeIdentifiers>win-x64;linux-x64;osx-x64</RuntimeIdentifiers>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>adoracion-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
@@ -51,6 +52,7 @@
   <ItemGroup>
     <AvaloniaXaml Remove="Themes\**" />
     <AvaloniaResource Include="Themes\**" />
+    <AvaloniaResource Include="adoracion-icon.ico" />
   </ItemGroup>
 
 </Project>

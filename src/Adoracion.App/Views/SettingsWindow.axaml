@@ -5,6 +5,7 @@
         x:Class="Adoracion.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="{Binding WindowTitle}"
+        Icon="avares://Adoracion.App/adoracion-icon.ico"
         Width="1000"
         Height="640"
         WindowStartupLocation="CenterOwner"

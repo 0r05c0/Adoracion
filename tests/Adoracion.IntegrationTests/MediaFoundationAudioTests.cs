@@ -159,6 +159,69 @@ public class MediaFoundationAudioTests
     }
 
     /// <summary>
+    /// Levels keep arriving after the preroll. A rateless tap receives about one second and then the bars freeze until the next item.
+    /// </summary>
+#if WINDOWS
+    [Fact]
+#else
+    [Fact(Skip = "Media Foundation runs on Windows.")]
+#endif
+    public async Task Meter_keeps_reporting_after_the_preroll()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "adoracion-tone-" + Guid.NewGuid().ToString("N") + ".wav");
+        WriteTone(path, seconds: 5);
+        try
+        {
+            using var sink = new CountingSink();
+            using var audio = MediaFoundationAudio.TryOpen(path, sink.CreateRenderer, out var error);
+            Assert.True(audio is not null, error);
+
+            var count = 0;
+            var latest = 0L;
+            var loudLate = 0;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            audio.LevelsMeasured += levels =>
+            {
+                if (levels.Length == 0)
+                    return;
+
+                var at = watch.ElapsedMilliseconds;
+                Interlocked.Increment(ref count);
+                Interlocked.Exchange(ref latest, at);
+                if (at < 1500)
+                    return;
+
+                foreach (var level in levels)
+                {
+                    if (level > 0.05)
+                    {
+                        Interlocked.Exchange(ref loudLate, 1);
+                        break;
+                    }
+                }
+            };
+
+            audio.Start(0);
+            await WaitFor(() =>
+            {
+                audio.Update();
+                return audio.PositionMs > 1800 || audio.Ended || audio.Error is not null;
+            });
+
+            Assert.Null(audio.Error);
+            Assert.False(audio.Ended);
+            Assert.True(audio.PositionMs > 1800, "the playhead stopped during the preroll");
+            Assert.True(Volatile.Read(ref count) >= 4, "the meter published " + count + " blocks");
+            Assert.True(Volatile.Read(ref latest) > 1500, "levels stopped at " + latest + " ms");
+            Assert.Equal(1, Volatile.Read(ref loudLate));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     /// A renderer that cannot be created gives a reason instead of silence.
     /// </summary>
 #if WINDOWS

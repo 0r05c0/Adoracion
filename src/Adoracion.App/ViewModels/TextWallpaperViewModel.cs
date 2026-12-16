@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Adoracion.Core.Localization;
@@ -73,17 +74,20 @@ public static class HexColor
 }
 
 /// <summary>
-/// Editors for the audience text and background. Save writes the store the audience reads.
+/// Editors for the audience text and background. The text page and the wallpaper page share this draft.
+/// A position, color, toggle, or slider is stored when it changes. The overlay sentence waits for save, as it did in v1.
 /// </summary>
 public partial class TextWallpaperViewModel : ObservableObject
 {
-    /// <summary>Gets the overlay positions the page offers.</summary>
+    /// <summary>Gets the overlay positions the page offers. The nine cells match the v1 monitor grid.</summary>
     public static IReadOnlyList<string> PositionNames { get; } =
     [
         "TopLeft",
         "TopCenter",
         "TopRight",
+        "CenterLeft",
         "Center",
+        "CenterRight",
         "BottomLeft",
         "BottomCenter",
         "BottomRight"
@@ -91,6 +95,8 @@ public partial class TextWallpaperViewModel : ObservableObject
 
     private readonly ISettingsStore _settings;
     private readonly Translations? _translations;
+    private readonly Func<Task<string?>>? _pickImage;
+    private bool _loading = true;
     private string _textColor = AudienceAppearance.DefaultTextColor;
     private string _shadowColor = AudienceAppearance.DefaultShadowColor;
 
@@ -99,13 +105,18 @@ public partial class TextWallpaperViewModel : ObservableObject
     /// </summary>
     /// <param name="settings">The settings store the audience window reads.</param>
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
-    public TextWallpaperViewModel(ISettingsStore settings, Translations? translations = null)
+    /// <param name="pickImage">Opens the image picker. Tests omit it.</param>
+    public TextWallpaperViewModel(ISettingsStore settings, Translations? translations = null, Func<Task<string?>>? pickImage = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _translations = translations;
-        Title = Phrase("Section_TextWallpaper_Title", "Text & Wallpaper");
-        Description = Phrase("Section_TextWallpaper_Description", "Customize the overlay text and background image.");
+        _pickImage = pickImage;
+        Title = Phrase("Section_Text_Title", "Text");
+        Description = Phrase("Section_Text_Description", "Customize the overlay text.");
+        WallpaperTitle = Phrase("Section_Wallpaper_Title", "Wallpaper");
+        WallpaperDescription = Phrase("Section_Wallpaper_Description", "Customize the background image.");
         TextLabel = Phrase("Label_OverlayText", "Overlay Welcome Text");
+        TextDescription = Phrase("Settings_Appearance_OverlayTextDesc", "Enter the text to display on the media screen when idle.");
         PositionLabel = Phrase("Label_OverlayPosition", "Overlay Position");
         FontSizeLabel = Phrase("Label_FontSize", "Font Size");
         TextAlphaLabel = Phrase("Label_TextAlpha", "Text Opacity");
@@ -117,6 +128,8 @@ public partial class TextWallpaperViewModel : ObservableObject
         ShadowOpacityLabel = Phrase("Label_ShadowOpacity", "Shadow Opacity");
         BackgroundLabel = Phrase("Checkbox_EnableBackgroundImage", "Enable Background Image");
         BackgroundPathLabel = Phrase("Label_BackgroundImage", "Background Image");
+        BackgroundDescription = Phrase("Settings_Appearance_BackgroundImageDesc", "Select an image to display as background when idle.");
+        BrowseText = Phrase("Button_BrowseImage", "Browse Image");
         BorderLabel = Phrase("Checkbox_EnableTextBorder", "Enable text border");
         SaveText = Phrase("Button_Save", "Save");
         CancelText = Phrase("Button_Cancel", "Cancel");
@@ -125,14 +138,23 @@ public partial class TextWallpaperViewModel : ObservableObject
         Load();
     }
 
-    /// <summary>Gets the page title.</summary>
+    /// <summary>Gets the text page title.</summary>
     public string Title { get; }
 
-    /// <summary>Gets the page description.</summary>
+    /// <summary>Gets the text page description.</summary>
     public string Description { get; }
+
+    /// <summary>Gets the wallpaper page title.</summary>
+    public string WallpaperTitle { get; }
+
+    /// <summary>Gets the wallpaper page description.</summary>
+    public string WallpaperDescription { get; }
 
     /// <summary>Gets the overlay-text label.</summary>
     public string TextLabel { get; }
+
+    /// <summary>Gets the overlay-text description.</summary>
+    public string TextDescription { get; }
 
     /// <summary>Gets the position label.</summary>
     public string PositionLabel { get; }
@@ -166,6 +188,12 @@ public partial class TextWallpaperViewModel : ObservableObject
 
     /// <summary>Gets the background-path label.</summary>
     public string BackgroundPathLabel { get; }
+
+    /// <summary>Gets the background-image description.</summary>
+    public string BackgroundDescription { get; }
+
+    /// <summary>Gets the browse-button text.</summary>
+    public string BrowseText { get; }
 
     /// <summary>Gets the text-border label.</summary>
     public string BorderLabel { get; }
@@ -256,7 +284,10 @@ public partial class TextWallpaperViewModel : ObservableObject
                 return;
 
             if (SetProperty(ref _textColor, value))
+            {
                 Mark(TextSwatches, value);
+                Persist(SettingKeys.OverlayTextColor, value);
+            }
         }
     }
 
@@ -270,9 +301,36 @@ public partial class TextWallpaperViewModel : ObservableObject
                 return;
 
             if (SetProperty(ref _shadowColor, value))
+            {
                 Mark(ShadowSwatches, value);
+                Persist(SettingKeys.OverlayShadowColor, value);
+            }
         }
     }
+
+    partial void OnPositionChanged(string value)
+    {
+        if (PositionNames.Contains(value))
+            Persist(SettingKeys.OverlayPosition, value);
+    }
+
+    partial void OnFontSizeChanged(double value) => Persist(SettingKeys.OverlayFontSize, Number(value));
+
+    partial void OnTextAlphaChanged(double value) => Persist(SettingKeys.OverlayTextAlpha, Number(value));
+
+    partial void OnShadowChanged(bool value) => Persist(SettingKeys.EnableTextShadow, Flag(value));
+
+    partial void OnShadowBlurChanged(double value) => Persist(SettingKeys.OverlayShadowBlur, Number(value));
+
+    partial void OnShadowDepthChanged(double value) => Persist(SettingKeys.OverlayShadowDepth, Number(value));
+
+    partial void OnShadowOpacityChanged(double value) => Persist(SettingKeys.OverlayShadowOpacity, Number(value));
+
+    partial void OnBackgroundEnabledChanged(bool value) => Persist(SettingKeys.EnableBackgroundImage, Flag(value));
+
+    partial void OnBackgroundPathChanged(string value) => Persist(SettingKeys.BackgroundImagePath, value ?? string.Empty);
+
+    partial void OnBorderChanged(bool value) => Persist(SettingKeys.EnableTextBorder, Flag(value));
 
     /// <summary>
     /// Writes every appearance key. Numbers use the invariant culture.
@@ -296,10 +354,26 @@ public partial class TextWallpaperViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Reloads the stored values and drops the draft.
+    /// Reloads the stored values and drops the overlay-text draft.
     /// </summary>
     [RelayCommand]
     private void Cancel() => Load();
+
+    /// <summary>
+    /// Opens the image picker and stores the chosen path.
+    /// </summary>
+    [RelayCommand]
+    private async Task Browse()
+    {
+        if (_pickImage is null)
+            return;
+
+        var path = await _pickImage();
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        BackgroundPath = path;
+    }
 
     /// <summary>
     /// Selects an overlay position from the monitor grid.
@@ -336,6 +410,7 @@ public partial class TextWallpaperViewModel : ObservableObject
 
     private void Load()
     {
+        _loading = true;
         var text = _settings.GetSetting(SettingKeys.OverlayText, string.Empty);
         Text = string.IsNullOrWhiteSpace(text) ? AudienceAppearance.FallbackText : text;
         Position = _settings.GetSetting(SettingKeys.OverlayPosition, AudienceAppearance.DefaultPosition);
@@ -352,6 +427,15 @@ public partial class TextWallpaperViewModel : ObservableObject
         Border = Flag(SettingKeys.EnableTextBorder, false);
         Mark(TextSwatches, TextColor);
         Mark(ShadowSwatches, ShadowColor);
+        _loading = false;
+    }
+
+    private void Persist(string key, string value)
+    {
+        if (_loading)
+            return;
+
+        _settings.SetSetting(key, value);
     }
 
     private static void Mark(IReadOnlyList<SwatchOption>? swatches, string color)

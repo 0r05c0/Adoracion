@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Adoracion.App.ViewModels;
@@ -59,5 +60,15 @@ public partial class AppearanceSettingsView : UserControl
 
         LightCard.Classes.Set("selected", _page?.LightSelected == true);
         DarkCard.Classes.Set("selected", _page?.DarkSelected == true);
+    }
+
+    private void OnThemeSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_page is null || e.AddedItems.Count == 0 || e.AddedItems[0] is not ThemeOption option)
+            return;
+        if (string.Equals(_page.SelectedTheme?.Name, option.Name, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _page.SelectedTheme = option;
     }
 }

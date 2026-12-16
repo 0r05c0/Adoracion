@@ -87,6 +87,7 @@ public class TextWallpaperViewModelTests
 
         page.ChooseTextColorCommand.Execute("#FF0000");
         page.ChooseShadowColorCommand.Execute("#0000FF");
+        page.ChoosePositionCommand.Execute("CenterLeft");
         page.ChoosePositionCommand.Execute("Center");
         page.ChooseTextColorCommand.Execute("nope");
         page.ChoosePositionCommand.Execute("Middle");
@@ -94,6 +95,40 @@ public class TextWallpaperViewModelTests
         Assert.Equal("#FF0000", page.TextColor);
         Assert.Equal("#0000FF", page.ShadowColor);
         Assert.Equal("Center", page.Position);
+        Assert.Contains("CenterLeft", TextWallpaperViewModel.PositionNames);
+        Assert.Contains("CenterRight", TextWallpaperViewModel.PositionNames);
         Assert.Contains("#FFFFFF", TextWallpaperViewModel.Palette);
+
+        var store = new FakeSettingsStore();
+        var stored = new TextWallpaperViewModel(store);
+        stored.Text = "Not yet";
+        stored.ChoosePositionCommand.Execute("TopRight");
+        stored.ChooseTextColorCommand.Execute("#FF0000");
+        stored.Shadow = false;
+        stored.FontSize = 32;
+
+        Assert.Equal(string.Empty, store.GetSetting(SettingKeys.OverlayText));
+        Assert.Equal("TopRight", store.GetSetting(SettingKeys.OverlayPosition));
+        Assert.Equal("#FF0000", store.GetSetting(SettingKeys.OverlayTextColor));
+        Assert.Equal("False", store.GetSetting(SettingKeys.EnableTextShadow));
+        Assert.Equal("32", store.GetSetting(SettingKeys.OverlayFontSize));
+    }
+
+    /// <summary>
+    /// Browsing an image stores its path. Cancelling the picker leaves the path alone.
+    /// </summary>
+    [Fact]
+    public async Task Browse_stores_the_chosen_image_path()
+    {
+        var store = new FakeSettingsStore();
+        var skipped = new TextWallpaperViewModel(store, pickImage: () => System.Threading.Tasks.Task.FromResult<string?>(null));
+        await skipped.BrowseCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, store.GetSetting(SettingKeys.BackgroundImagePath));
+
+        var page = new TextWallpaperViewModel(store, pickImage: () => System.Threading.Tasks.Task.FromResult<string?>("wall.png"));
+        await page.BrowseCommand.ExecuteAsync(null);
+
+        Assert.Equal("wall.png", page.BackgroundPath);
+        Assert.Equal("wall.png", store.GetSetting(SettingKeys.BackgroundImagePath));
     }
 }

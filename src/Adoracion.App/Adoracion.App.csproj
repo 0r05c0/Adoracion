@@ -7,6 +7,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RuntimeIdentifiers>win-x64;linux-x64;osx-x64</RuntimeIdentifiers>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>adoracion-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- win-x64 publish, and a Windows `dotnet run` with no runtime identifier. Linux builds stay without the package. -->
@@ -56,6 +57,7 @@
   <ItemGroup>
     <AvaloniaXaml Remove="Themes\**" />
     <AvaloniaResource Include="Themes\**" />
+    <AvaloniaResource Include="adoracion-icon.ico" />
   </ItemGroup>
 
 </Project>

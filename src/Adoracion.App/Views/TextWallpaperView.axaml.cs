@@ -15,12 +15,12 @@ using Avalonia.Controls;
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// Audience overlay text and background image.
+/// Audience overlay text.
 /// </summary>
 public partial class TextWallpaperView : UserControl
 {
     /// <summary>
-    /// Creates the text and wallpaper page.
+    /// Creates the text page.
     /// </summary>
     public TextWallpaperView()
     {

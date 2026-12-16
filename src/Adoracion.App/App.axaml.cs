@@ -149,8 +149,9 @@ namespace Adoracion.App
                                 settings,
                                 provider.GetRequiredService<IDialogService>(),
                                 hymns,
-                                translations),
-                            new TextWallpaperViewModel(settings, translations),
+                                translations,
+                                () => filePicker.PickFolderAsync()),
+                            new TextWallpaperViewModel(settings, translations, () => filePicker.PickImageAsync()),
                             new ScreenSettingsViewModel(
                                 settings,
                                 new AvaloniaDisplayLayout(mainWindow.Screens),

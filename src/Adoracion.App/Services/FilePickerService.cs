@@ -23,12 +23,10 @@ namespace Adoracion.App.Services
 
         public async Task<string?> PickMediaFileAsync()
         {
-            if (_mainWindow == null) return null;
+            var storage = Storage();
+            if (storage == null) return null;
 
-            var topLevel = TopLevel.GetTopLevel(_mainWindow);
-            if (topLevel == null) return null;
-
-            var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = "Open Media File",
                 AllowMultiple = false,
@@ -43,6 +41,55 @@ namespace Adoracion.App.Services
             });
 
             return files.Count > 0 ? files[0].Path.LocalPath : null;
+        }
+
+        /// <summary>
+        /// Opens the folder picker used by the media-folders page.
+        /// </summary>
+        /// <returns>The selected folder, or null when the operator cancels.</returns>
+        public async Task<string?> PickFolderAsync()
+        {
+            var storage = Storage();
+            if (storage == null) return null;
+
+            var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                AllowMultiple = false,
+                Title = "Add Folder"
+            });
+
+            return folders.Count > 0 ? folders[0].Path.LocalPath : null;
+        }
+
+        /// <summary>
+        /// Opens the image picker used by the wallpaper page.
+        /// </summary>
+        /// <returns>The selected image, or null when the operator cancels.</returns>
+        public async Task<string?> PickImageAsync()
+        {
+            var storage = Storage();
+            if (storage == null) return null;
+
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Browse Image",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("Image Files")
+                    {
+                        Patterns = new[] { "*.jpg", "*.jpeg", "*.png", "*.bmp", "*.gif" }
+                    }
+                }
+            });
+
+            return files.Count > 0 ? files[0].Path.LocalPath : null;
+        }
+
+        private IStorageProvider? Storage()
+        {
+            if (_mainWindow == null) return null;
+            return TopLevel.GetTopLevel(_mainWindow)?.StorageProvider;
         }
     }
 }

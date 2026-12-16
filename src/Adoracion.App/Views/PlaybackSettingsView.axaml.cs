@@ -46,4 +46,12 @@ public partial class PlaybackSettingsView : UserControl
         if (option is not null)
             item.IsEnabled = option.Enabled;
     }
+
+    private void OnEngineSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not ViewModels.GeneralSettingsViewModel page || e.AddedItems.Count == 0 || e.AddedItems[0] is not ViewModels.EngineOption option)
+            return;
+
+        page.SelectedEngine = option;
+    }
 }

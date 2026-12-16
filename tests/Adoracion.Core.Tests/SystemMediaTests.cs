@@ -371,6 +371,19 @@ public class SystemMediaTests
     }
 
     /// <summary>
+    /// The Windows flyout label is Adoracion. The id has no spaces, and the shortcut file carries that label.
+    /// </summary>
+    [Fact]
+    public void Windows_media_identity_names_the_flyout_adoracion()
+    {
+        Assert.Equal("Adoracion", WindowsMediaIdentity.DisplayName);
+        Assert.Equal("Adoracion.Adoracion", WindowsMediaIdentity.AppUserModelId);
+        Assert.DoesNotContain(' ', WindowsMediaIdentity.AppUserModelId);
+        Assert.Equal(Path.Combine("Programs", "Adoracion.lnk"), WindowsMediaIdentity.ShortcutPath("Programs"));
+        WindowsMediaIdentity.Stamp(0);
+    }
+
+    /// <summary>
     /// Publishing before the window is bound, and a missing session bus, do not throw.
     /// </summary>
     [Fact]

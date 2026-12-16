@@ -14,9 +14,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Adoracion.App.Services;
@@ -143,6 +145,72 @@ public class PlaylistFileDialogTests
         Assert.Equal("Sunday", files.SelectedName);
         Assert.Equal(new[] { "Holy" }, files.Preview.Select(row => row.Title).ToArray());
         window.Close();
+    }
+
+    /// <summary>
+    /// A click on the open field shows the saved names, a second click closes that list, and a row selects the playlist.
+    /// </summary>
+    [AvaloniaFact]
+    public void Clicking_the_playlist_selector_opens_selects_and_closes()
+    {
+        var store = new MemoryPlaylists();
+        store.Save("Sunday", new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        store.Save("Choir", new[] { new MediaFile { Name = "Amen", FilePath = "amen.mp3", Type = MediaType.Audio } });
+        var files = new PlaylistFileViewModel(store, new IdleDialog());
+        files.BeginOpen();
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        var combo = Find<ComboBox>(window, "PART_Selector");
+        Click(window, combo);
+        Assert.True(combo.IsDropDownOpen);
+        Assert.Equal(new[] { "Choir", "Sunday" }, files.FilteredNames.ToArray());
+
+        Click(window, combo);
+        Assert.False(combo.IsDropDownOpen);
+
+        Click(window, combo);
+        Assert.True(combo.IsDropDownOpen);
+        var sunday = window.GetVisualDescendants().OfType<ComboBoxItem>()
+            .First(item => item.DataContext is string name && name == "Sunday");
+        Click(window, sunday);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Sunday", files.SelectedName);
+        Assert.Equal(new[] { "Holy" }, files.Preview.Select(row => row.Title).ToArray());
+        Assert.False(combo.IsDropDownOpen);
+        window.Close();
+    }
+
+    /// <summary>
+    /// Keyboard focus still opens the saved-name list.
+    /// </summary>
+    [AvaloniaFact]
+    public void Focusing_the_playlist_selector_opens_the_list()
+    {
+        var store = new MemoryPlaylists();
+        store.Save("Sunday", new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        var files = new PlaylistFileViewModel(store, new IdleDialog());
+        files.BeginOpen();
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+
+        var combo = Find<ComboBox>(window, "PART_Selector");
+        combo.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(combo.IsDropDownOpen);
+        window.Close();
+    }
+
+    private static void Click(Window window, Control target)
+    {
+        window.UpdateLayout();
+        var at = target.TranslatePoint(new Point(8, target.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static T Find<T>(Control root, string name)

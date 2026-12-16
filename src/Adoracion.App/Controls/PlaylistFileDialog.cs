@@ -15,6 +15,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Adoracion.App.ViewModels;
 
@@ -31,6 +33,9 @@ public class PlaylistFileDialog : TemplatedControl
     private TextBox? _editor;
     private Button? _clear;
     private bool _restoringSelector;
+    private bool _pressingSelector;
+    private bool _openAfterPress;
+    private int _dropDownClose;
 
     /// <inheritdoc />
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -49,6 +54,8 @@ public class PlaylistFileDialog : TemplatedControl
         {
             _selector.PropertyChanged += OnSelectorPropertyChanged;
             _selector.KeyDown += OnAcceptKey;
+            _selector.AddHandler(InputElement.PointerPressedEvent, OnSelectorPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+            _selector.AddHandler(InputElement.PointerReleasedEvent, OnSelectorPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
             AttachEditor();
         }
 
@@ -71,6 +78,8 @@ public class PlaylistFileDialog : TemplatedControl
                 _editor.TextChanged -= OnEditorTextChanged;
             _selector.PropertyChanged -= OnSelectorPropertyChanged;
             _selector.KeyDown -= OnAcceptKey;
+            _selector.RemoveHandler(InputElement.PointerPressedEvent, OnSelectorPointerPressed);
+            _selector.RemoveHandler(InputElement.PointerReleasedEvent, OnSelectorPointerReleased);
         }
 
         _editor = null;
@@ -112,9 +121,36 @@ public class PlaylistFileDialog : TemplatedControl
             RestoreSelectorText();
     }
 
+    private void OnSelectorPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_selector is null || !e.GetCurrentPoint(_selector).Properties.IsLeftButtonPressed)
+            return;
+
+        _pressingSelector = true;
+        _openAfterPress = !_selector.IsDropDownOpen;
+    }
+
+    private void OnSelectorPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var selector = _selector;
+        var open = _openAfterPress && selector is not null && !selector.IsDropDownOpen && selector.IsKeyboardFocusWithin;
+        _pressingSelector = false;
+        _openAfterPress = false;
+        if (open && selector is not null)
+            selector.IsDropDownOpen = true;
+    }
+
     private void OnSelectorPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == InputElement.IsFocusedProperty && _selector?.IsFocused == true)
+        if (change.Property == ComboBox.IsDropDownOpenProperty && change.NewValue is false)
+            NoteDropDownClosed();
+
+        // Opening during the pointer press, or while the list is closing, writes IsDropDownOpen
+        // through the popup's two-way IsOpen binding and overflows the stack.
+        if (change.Property == InputElement.IsFocusedProperty
+            && _selector is { IsFocused: true }
+            && !_pressingSelector
+            && _dropDownClose == 0)
             _selector.IsDropDownOpen = true;
 
         if (change.Property == ComboBox.TextProperty)
@@ -122,6 +158,16 @@ public class PlaylistFileDialog : TemplatedControl
             AttachEditor();
             RestoreSelectorText();
         }
+    }
+
+    private void NoteDropDownClosed()
+    {
+        var generation = ++_dropDownClose;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_dropDownClose == generation)
+                _dropDownClose = 0;
+        }, DispatcherPriority.Background);
     }
 
     private void RestoreSelectorText()

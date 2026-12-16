@@ -387,7 +387,7 @@ internal sealed class MediaFoundationAudio : IDisposable
             return topology;
         }
 
-        // The renderer stays. The other tee branch only listens.
+        // The renderer stays. The grabber ignores the clock so it does not drop samples as late, and its callback copies only a short prefix.
         using var tee = MediaFactory.MFCreateTopologyNode(TopologyType.TeeNode);
         using var meterType = LevelGrabber.CreateMediaType();
         using var activate = MediaFactory.MFCreateSampleGrabberSinkActivate(meterType, meter);

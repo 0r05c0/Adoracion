@@ -43,6 +43,7 @@ public class GStreamerPlaybackTests
         var description = GStreamerPlayback.LaunchDescription("file:///tmp/hymn.mp3", 80);
         Assert.Contains("autoaudiosink", description, StringComparison.Ordinal);
         Assert.Contains("name=level", description, StringComparison.Ordinal);
+        Assert.Contains("leaky=downstream", description, StringComparison.Ordinal);
         Assert.Contains("volume=0.80", description, StringComparison.Ordinal);
         Assert.Contains("videosink", description, StringComparison.Ordinal);
     }

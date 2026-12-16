@@ -100,6 +100,17 @@ public class StartupTests
         Assert.Equal(StartupSelection.Null, StartupSelection.ThumbnailToolbar(windows: false));
     }
 
+    /// <summary>
+    /// Windows registers the media flyout, Linux registers MPRIS, and macOS registers the null service.
+    /// </summary>
+    [Fact]
+    public void System_media_is_the_flyout_on_windows_mpris_on_linux_and_null_on_macos()
+    {
+        Assert.Equal(StartupSelection.Windows, StartupSelection.SystemMedia(windows: true, linux: false));
+        Assert.Equal(StartupSelection.Linux, StartupSelection.SystemMedia(windows: false, linux: true));
+        Assert.Equal(StartupSelection.Null, StartupSelection.SystemMedia(windows: false, linux: false));
+    }
+
     private static IEngineAvailability Available(bool libVlc) => new Flag(libVlc);
 
     private sealed class Flag : IEngineAvailability

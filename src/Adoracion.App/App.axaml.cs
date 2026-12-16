@@ -53,6 +53,14 @@ namespace Adoracion.App
                 StartupSelection.ThumbnailToolbar(windows) == StartupSelection.Windows
                     ? (IThumbnailToolbarService)new WindowsThumbnailToolbarService()
                     : new NullThumbnailToolbarService());
+            var linux = OperatingSystem.IsLinux();
+            services.AddSingleton<ISystemMediaService>(_ =>
+                StartupSelection.SystemMedia(windows, linux) switch
+                {
+                    StartupSelection.Windows => new WindowsSystemMediaService(),
+                    StartupSelection.Linux => new LinuxSystemMediaService(),
+                    _ => new NullSystemMediaService()
+                });
             services.AddSingleton<IDriveSource>(_ => StartupSelection.Drives(windows) == StartupSelection.Windows
                 ? (IDriveSource)new WindowsDriveSource()
                 : new LinuxDriveSource());
@@ -201,7 +209,16 @@ namespace Adoracion.App
                             playlist,
                             provider.GetRequiredService<IThumbnailToolbarService>(),
                             provider.GetRequiredService<Translations>());
-                        mainWindow.Closed += (_, _) => taskbar.Close();
+                        var systemMedia = new SystemMediaSync(
+                            transport,
+                            playlist,
+                            provider.GetRequiredService<ISystemMediaService>(),
+                            provider.GetRequiredService<IUiScheduler>());
+                        mainWindow.Closed += (_, _) =>
+                        {
+                            taskbar.Close();
+                            systemMedia.Close();
+                        };
                     }
 
                     var audience = provider.GetRequiredService<AudienceViewModel>();
@@ -253,6 +270,11 @@ namespace Adoracion.App
                             && mainWindow.TryGetPlatformHandle() is { Handle: var handle }
                             && handle != IntPtr.Zero)
                             taskbar.Bind(mainWindow);
+
+                        if (provider.GetRequiredService<ISystemMediaService>() is WindowsSystemMediaService windowsMedia
+                            && mainWindow.TryGetPlatformHandle() is { Handle: var mediaHandle }
+                            && mediaHandle != IntPtr.Zero)
+                            windowsMedia.Bind(mainWindow);
 
                         var settings = provider.GetRequiredService<ISettingsStore>();
                         arrangement = new WindowArrangement(

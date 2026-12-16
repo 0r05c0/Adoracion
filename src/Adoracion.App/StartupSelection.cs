@@ -34,7 +34,7 @@ public static class StartupSelection
     /// <summary>Gets the Linux drive and file-reveal adapters.</summary>
     public const string Linux = "Linux";
 
-    /// <summary>Gets the thumbnail toolbar that does nothing.</summary>
+    /// <summary>Gets the adapter that does nothing.</summary>
     public const string Null = "Null";
 
     /// <summary>
@@ -66,4 +66,13 @@ public static class StartupSelection
     /// <param name="windows">True when the process is running on Windows.</param>
     /// <returns>Windows, or the null service.</returns>
     public static string ThumbnailToolbar(bool windows) => windows ? Windows : Null;
+
+    /// <summary>
+    /// Returns the system media adapter. Windows uses the media flyout, Linux uses MPRIS, and macOS uses the null service.
+    /// </summary>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <param name="linux">True when the process is running on Linux.</param>
+    /// <returns>Windows, Linux, or the null service.</returns>
+    public static string SystemMedia(bool windows, bool linux) =>
+        windows ? Windows : linux ? Linux : Null;
 }

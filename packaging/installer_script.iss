@@ -30,6 +30,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
+SetupIconFile=..\src\Adoracion.App\adoracion-icon.ico
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

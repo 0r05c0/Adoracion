@@ -6,6 +6,7 @@
         x:Class="Adoracion.App.Views.MainWindow"
         x:DataType="vm:PlayerViewModel"
         Title="Adoracion"
+        Icon="avares://Adoracion.App/adoracion-icon.ico"
         Width="1100" Height="720"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"

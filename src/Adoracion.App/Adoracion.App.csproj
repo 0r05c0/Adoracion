@@ -10,7 +10,12 @@
     <ApplicationIcon>adoracion-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+  <!-- win-x64 publish, and a Windows `dotnet run` with no runtime identifier. Linux builds stay without the package. -->
+  <PropertyGroup>
+    <UseWindowsLibVlc Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">true</UseWindowsLibVlc>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UseWindowsLibVlc)' == 'true'">
     <VlcWindowsX64Enabled>true</VlcWindowsX64Enabled>
     <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
   </PropertyGroup>
@@ -29,7 +34,7 @@
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.2" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+  <ItemGroup Condition="'$(UseWindowsLibVlc)' == 'true'">
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
     <VlcWindowsX64ExcludeFiles Include="plugins/lua/%2A%2A" />
     <VlcWindowsX64ExcludeFiles Include="plugins/gui/%2A%2A" />

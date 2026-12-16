@@ -15,9 +15,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using System.Collections.Generic;
 using Adoracion.App.Controls;
@@ -258,6 +260,74 @@ public class SettingsLayoutTests
         var positions = Content(window).GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("pos"));
         Assert.Equal(9, positions);
 
+        window.Close();
+    }
+
+    /// <summary>
+    /// A click on the LibVLC row selects it when detection found the library.
+    /// </summary>
+    [AvaloniaFact]
+    public void LibVlc_row_can_be_selected_when_the_library_is_present()
+    {
+        var store = new MemorySettings();
+        var page = new GeneralSettingsViewModel(store, null, true, EnginePlatform.Linux);
+        var settings = new SettingsViewModel(general: page);
+        settings.SelectedPage = settings.Pages.Single(candidate => candidate.Id == "playback");
+        var window = new SettingsWindow { DataContext = settings, Width = 1000, Height = 640 };
+        window.Show();
+        window.UpdateLayout();
+
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "EngineList");
+        combo.IsDropDownOpen = true;
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        var items = combo.GetVisualDescendants().OfType<ComboBoxItem>().ToList();
+        if (items.Count < 2)
+            items = window.GetVisualDescendants().OfType<ComboBoxItem>().ToList();
+
+        Assert.Equal(2, items.Count);
+        var libVlc = items[1];
+        Assert.True(libVlc.IsEnabled);
+        Assert.Equal(EngineChoice.LibVlcSetting, ((EngineOption)libVlc.DataContext!).Value);
+
+        var at = libVlc.TranslatePoint(new Point(libVlc.Bounds.Width / 2, libVlc.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(EngineChoice.LibVlcSetting, page.SelectedEngine!.Value);
+        Assert.Equal(EngineChoice.LibVlcSetting, ((EngineOption)combo.SelectedItem!).Value);
+        window.Close();
+    }
+
+    /// <summary>
+    /// A missing LibVLC leaves that row disabled, and a click keeps Native selected.
+    /// </summary>
+    [AvaloniaFact]
+    public void Missing_libvlc_row_stays_unselected()
+    {
+        var page = new GeneralSettingsViewModel(new MemorySettings(), null, false, EnginePlatform.Linux);
+        var settings = new SettingsViewModel(general: page);
+        settings.SelectedPage = settings.Pages.Single(candidate => candidate.Id == "playback");
+        var window = new SettingsWindow { DataContext = settings, Width = 1000, Height = 640 };
+        window.Show();
+        window.UpdateLayout();
+
+        var combo = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "EngineList");
+        combo.IsDropDownOpen = true;
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        var libVlc = window.GetVisualDescendants().OfType<ComboBoxItem>().Single(item => item.DataContext is EngineOption option && option.Value == EngineChoice.LibVlcSetting);
+        Assert.False(libVlc.IsEnabled);
+
+        var at = libVlc.TranslatePoint(new Point(libVlc.Bounds.Width / 2, libVlc.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(EngineChoice.NativeSetting, page.SelectedEngine!.Value);
         window.Close();
     }
 

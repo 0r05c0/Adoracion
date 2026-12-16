@@ -17,12 +17,27 @@ using LibVLCSharp.Shared;
 namespace Adoracion.Infrastructure.Engines;
 
 /// <summary>
-/// Finds the Windows LibVLC package and points native loads at that folder.
+/// Finds LibVLC and points native loads at that copy. Windows uses the package folder. Linux uses the system soname.
 /// </summary>
 internal static class LibVlcLibrary
 {
     private static string? _prepared;
     private static int _resolver;
+
+    private static readonly string[] LinuxDirectories =
+    [
+        "/usr/lib/x86_64-linux-gnu",
+        "/usr/lib/aarch64-linux-gnu",
+        "/usr/lib/arm-linux-gnueabihf",
+        "/usr/lib/i386-linux-gnu",
+        "/usr/lib/riscv64-linux-gnu",
+        "/usr/lib64",
+        "/usr/lib",
+        "/usr/local/lib64",
+        "/usr/local/lib",
+        "/lib64",
+        "/lib"
+    ];
 
     /// <summary>
     /// Returns the folder that contains both Windows libraries, or null.
@@ -76,6 +91,46 @@ internal static class LibVlcLibrary
         return true;
     }
 
+    /// <summary>
+    /// Lists the system files a Linux install uses for libvlc. The dev symlink <c>libvlc.so</c> is not required.
+    /// </summary>
+    /// <returns>Absolute paths of <c>libvlc.so.5</c>.</returns>
+    public static IEnumerable<string> LinuxLibraryFiles()
+    {
+        foreach (var directory in LinuxDirectories)
+            yield return directory + "/libvlc.so.5";
+    }
+
+    /// <summary>
+    /// Names LibVLCSharp asks the loader for, in the order a Linux process should try them.
+    /// </summary>
+    /// <param name="libraryName">The imported library name.</param>
+    /// <returns>The soname and the unversioned name, or an empty list for a different library.</returns>
+    public static IReadOnlyList<string> LinuxImportCandidates(string libraryName) => libraryName switch
+    {
+        "libvlc" or "libvlc.so" or "libvlc.so.5" => ["libvlc.so.5", "libvlc.so"],
+        "libvlccore" or "libvlccore.so" or "libvlccore.so.9" => ["libvlccore.so.9", "libvlccore.so"],
+        _ => []
+    };
+
+    /// <summary>
+    /// Makes later LibVLC loads use the system soname. Windows does nothing.
+    /// </summary>
+    /// <returns>True when Linux can load libvlc.</returns>
+    public static bool PrepareLinux()
+    {
+        if (!OperatingSystem.IsLinux())
+            return false;
+
+        if (!LinuxImportCandidates("libvlc").Any(name => NativeLibrary.TryLoad(name, out _)))
+            return false;
+
+        if (Interlocked.Exchange(ref _resolver, 1) == 0)
+            NativeLibrary.SetDllImportResolver(typeof(LibVLC).Assembly, Resolve);
+
+        return true;
+    }
+
     private static string ArchitectureFolder() =>
         RuntimeInformation.ProcessArchitecture == Architecture.X86 ? "win-x86" : "win-x64";
 
@@ -98,10 +153,14 @@ internal static class LibVlcLibrary
         _prepared = directory;
     }
 
-    // LibVLCSharp preloads with LoadLibraryW, then P/Invoke searches the application directory.
+    // Windows: LibVLCSharp preloads with LoadLibraryW, then P/Invoke searches the application directory.
     // The package lives in libvlc/win-x64, so that search reports the DLL is missing.
+    // Linux: LibVLCSharp imports "libvlc", and distributions ship the runtime as libvlc.so.5.
     private static IntPtr Resolve(string libraryName, Assembly _, DllImportSearchPath? __)
     {
+        if (OperatingSystem.IsLinux())
+            return ResolveLinux(libraryName);
+
         if (_prepared is null)
             return IntPtr.Zero;
 
@@ -118,6 +177,17 @@ internal static class LibVlcLibrary
             LoadLibraryW(Path.Combine(_prepared, "libvlccore.dll"));
 
         return LoadLibraryW(Path.Combine(_prepared, fileName));
+    }
+
+    private static IntPtr ResolveLinux(string libraryName)
+    {
+        foreach (var candidate in LinuxImportCandidates(libraryName))
+        {
+            if (NativeLibrary.TryLoad(candidate, out var handle))
+                return handle;
+        }
+
+        return IntPtr.Zero;
     }
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]

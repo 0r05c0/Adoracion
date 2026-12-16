@@ -12,11 +12,12 @@
 
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Adoracion.Infrastructure.Engines;
 
 /// <summary>
-/// Finds the optional LibVLC install. Windows looks for libvlc.dll and libvlccore.dll beside the app. Linux looks for the system library. Flatpak has neither.
+/// Finds the optional LibVLC install. Windows looks for libvlc.dll and libvlccore.dll beside the app. Linux looks for libvlc.so.5 on the system linker path. Flatpak has neither.
 /// </summary>
 public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAvailability
 {
@@ -24,6 +25,7 @@ public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAv
     private readonly string _platform;
     private readonly Func<string, string?> _environment;
     private readonly Func<string, bool> _pathExists;
+    private readonly Func<string, bool> _libraryLoads;
 
     /// <summary>
     /// Creates a probe for the current operating system.
@@ -34,7 +36,8 @@ public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAv
             contentRoot,
             OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : "other",
             Environment.GetEnvironmentVariable,
-            path => Directory.Exists(path) || File.Exists(path))
+            path => Directory.Exists(path) || File.Exists(path),
+            static name => NativeLibrary.TryLoad(name, out _))
     {
     }
 
@@ -45,16 +48,19 @@ public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAv
     /// <param name="platform">"windows", "linux", or another name.</param>
     /// <param name="environment">Reads an environment variable.</param>
     /// <param name="pathExists">Returns whether a file or directory exists.</param>
+    /// <param name="libraryLoads">Returns whether the process can load a native library name. Tests pass a stand-in. Null never loads.</param>
     public InstalledEngineAvailability(
         string contentRoot,
         string platform,
         Func<string, string?> environment,
-        Func<string, bool> pathExists)
+        Func<string, bool> pathExists,
+        Func<string, bool>? libraryLoads = null)
     {
         _contentRoot = contentRoot ?? throw new ArgumentNullException(nameof(contentRoot));
         _platform = platform ?? throw new ArgumentNullException(nameof(platform));
         _environment = environment ?? throw new ArgumentNullException(nameof(environment));
         _pathExists = pathExists ?? throw new ArgumentNullException(nameof(pathExists));
+        _libraryLoads = libraryLoads ?? (_ => false);
     }
 
     /// <summary>
@@ -72,9 +78,19 @@ public sealed class InstalledEngineAvailability : Adoracion.Core.Media.IEngineAv
 
             if (string.Equals(_platform, "linux", StringComparison.OrdinalIgnoreCase))
             {
-                return _pathExists("/usr/lib/x86_64-linux-gnu/libvlc.so.5")
-                    || _pathExists("/usr/lib/libvlc.so.5")
-                    || _pathExists("/usr/lib64/libvlc.so.5");
+                foreach (var file in LibVlcLibrary.LinuxLibraryFiles())
+                {
+                    if (_pathExists(file))
+                        return true;
+                }
+
+                foreach (var name in LibVlcLibrary.LinuxImportCandidates("libvlc"))
+                {
+                    if (_libraryLoads(name))
+                        return true;
+                }
+
+                return false;
             }
 
             return false;

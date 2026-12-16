@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Adoracion.Core.Settings;
+using Adoracion.Infrastructure.Serialization;
 using Adoracion.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 
@@ -135,7 +136,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
         Dictionary<string, string>? settings;
         try
         {
-            settings = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(userSettingsJsonPath));
+            settings = JsonSerializer.Deserialize(File.ReadAllText(userSettingsJsonPath), StoredJsonContext.Default.DictionaryStringString);
         }
         catch (JsonException)
         {

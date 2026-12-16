@@ -363,7 +363,7 @@ public sealed class LinuxSystemMediaService : ISystemMediaService
             {
                 if (context.IsDBusIntrospectRequest)
                 {
-                    context.ReplyIntrospectXml([RootXml, PlayerXml], Array.Empty<string>());
+                    context.ReplyIntrospectXml([RootXml, PlayerXml]);
                     return default;
                 }
 

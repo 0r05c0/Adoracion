@@ -33,7 +33,7 @@ public static class MediaFolderList
 
         try
         {
-            var parsed = JsonSerializer.Deserialize<string[]>(json);
+            var parsed = JsonSerializer.Deserialize(json, MediaFolderJsonContext.Default.StringArray);
             if (parsed is null)
                 return [];
 
@@ -54,6 +54,6 @@ public static class MediaFolderList
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(folders);
-        store.SetSetting(SettingKeys.MediaFolders, JsonSerializer.Serialize(folders));
+        store.SetSetting(SettingKeys.MediaFolders, JsonSerializer.Serialize(folders.ToArray(), MediaFolderJsonContext.Default.StringArray));
     }
 }

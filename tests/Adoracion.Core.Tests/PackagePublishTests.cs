@@ -48,6 +48,22 @@ public class PackagePublishTests
         Assert.True(File.Exists(Path.Combine(root, "packaging", "COPYING.LIB")));
     }
 
+    /// <summary>
+    /// A version tag compiles the Windows installer and attaches that exe to the GitHub release.
+    /// </summary>
+    [Fact]
+    public void Version_tag_publishes_the_windows_setup_exe()
+    {
+        var root = FindRepositoryRoot();
+        var workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "publish.yml"));
+
+        Assert.Contains("refs/tags/v", workflow, StringComparison.Ordinal);
+        Assert.Contains("innosetup", workflow, StringComparison.Ordinal);
+        Assert.Contains("Adoracion-Setup-win-x64.exe", workflow, StringComparison.Ordinal);
+        Assert.Contains("gh release create", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("osx", workflow, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

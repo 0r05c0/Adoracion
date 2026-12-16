@@ -3,6 +3,8 @@ name: publish
 on:
   push:
     branches: [master]
+    tags:
+      - "v*"
   release:
     types: [published]
 
@@ -57,12 +59,98 @@ jobs:
             artifacts/Adoracion-win-x64.zip
             artifacts/Adoracion-linux-x64.tar.gz
 
-      - name: Attach packages to the release
-        if: github.event_name == 'release'
+  installer:
+    name: Windows setup exe
+    needs: publish
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Adoracion-packages
+          path: downloaded
+
+      - name: Stage installer files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts/installer | Out-Null
+          Expand-Archive -Path downloaded/Adoracion-win-x64.zip -DestinationPath artifacts/installer -Force
+          foreach ($required in @(
+            "artifacts/installer/Adoracion.App.exe",
+            "artifacts/installer/libvlc/win-x64/libvlc.dll",
+            "artifacts/installer/libvlc/COPYING.LIB",
+            "artifacts/installer/LICENSE",
+            "artifacts/installer/THIRD-PARTY-NOTICES.md")) {
+            if (-not (Test-Path $required)) { throw "Missing $required" }
+          }
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Compile installer
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:RELEASE_TAG
+          if ($version.StartsWith("v")) { $version = $version.Substring(1) }
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe was not found." }
+          & $iscc "/DAppVersion=$version" "/O$pwd\artifacts" "packaging\installer_script.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "artifacts\Adoracion-Setup-win-x64.exe"
+          if (-not (Test-Path $exe)) { throw "The setup exe was not written." }
+          if ((Get-Item $exe).Length -lt 1MB) { throw "The setup exe is unexpectedly small." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Adoracion-Setup-win-x64
+          path: artifacts/Adoracion-Setup-win-x64.exe
+
+  release:
+    name: GitHub release assets
+    needs: [publish, installer]
+    if: always() && needs.publish.result == 'success' && needs.installer.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
-            artifacts/Adoracion-win-x64.zip \
-            artifacts/Adoracion-linux-x64.tar.gz \
-            --clobber
+          set -euo pipefail
+          files=(
+            release-assets/Adoracion-packages/Adoracion-win-x64.zip
+            release-assets/Adoracion-packages/Adoracion-linux-x64.tar.gz
+            release-assets/Adoracion-Setup-win-x64/Adoracion-Setup-win-x64.exe
+          )
+          for file in "${files[@]}"; do
+            test -f "$file"
+          done
+          version="${TAG#v}"
+          cat > release-notes.md <<EOF
+          Windows and Linux builds of Adoracion ${version}.
+
+          - Adoracion-Setup-win-x64.exe installs the Windows app for the current user. LibVLC is an optional component, left unchecked.
+          - Adoracion-win-x64.zip is the portable Windows build and includes LibVLC.
+          - Adoracion-linux-x64.tar.gz is the portable Linux build.
+
+          Licensed under GPL-3.0-or-later.
+          EOF
+          if [ "$EVENT_NAME" = "push" ]; then
+            gh release create "$TAG" "${files[@]}" \
+              --title "Adoracion ${version}" \
+              --notes-file release-notes.md
+          else
+            gh release upload "$TAG" "${files[@]}" --clobber
+          fi

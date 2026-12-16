@@ -9,6 +9,6 @@
         Width="1000"
         Height="640"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource AppBackground}">
+        Background="{DynamicResource SettingsPageBackground}">
     <controls:SettingsShell Theme="{DynamicResource SettingsShellTheme}"/>
 </Window>

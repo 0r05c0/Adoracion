@@ -133,7 +133,7 @@ The file is written to be read and copied by people who are not developers. It i
 | `ThemeAuthor` | `Adoracion Team` | `Adoracion Team` |
 | `ThemeMode` | `Dark` | `Light` |
 
-**Section 2 — Palette.** `Color` resources. These are the only literal colors in the file, apart from the gradient in section 3.
+**Section 2 — Palette.** `Color` resources. These are the only literal colors in the file, apart from the gradient and `SettingsPageBackground` in section 3.
 
 | Key | Dark | Light |
 | --- | --- | --- |
@@ -155,6 +155,7 @@ The file is written to be read and copied by people who are not developers. It i
 | Key | Type | From palette | WPF key it replaces |
 | --- | --- | --- | --- |
 | `AppBackground` | brush | `Palette_Background` | `BackgroundDark`, `BackgroundSecondary` |
+| `SettingsPageBackground` | brush | literal: Dark `#111521`, Light `#f6f6f8` | settings window and page (`BackgroundDark` in the settings window) |
 | `PanelBackground` | brush | `Palette_Surface` | `PanelBackground`, `BackgroundLight`, `BackgroundPrimary` |
 | `ItemBackground` | brush | `Palette_Surface` | `ItemBackground` |
 | `HoverBackground` | brush | `Palette_Hover` | `HoverBackground` |

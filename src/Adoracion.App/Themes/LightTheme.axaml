@@ -42,6 +42,7 @@
         <!-- #                          3. SEMANTIC COLOR MAPPING                          # -->
         <!-- ############################################################################### -->
         <!-- Only brushes that do not follow the palette live here. The rest come from DarkTheme. -->
+        <SolidColorBrush x:Key="SettingsPageBackground" Color="#f6f6f8"/>
         <LinearGradientBrush x:Key="DisplayInfoBackground" StartPoint="50%,0%" EndPoint="50%,100%">
             <GradientStop Offset="0" Color="#000000"/>
             <GradientStop Offset="1" Color="#026957"/>

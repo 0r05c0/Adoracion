@@ -47,6 +47,7 @@
         <!-- ############################################################################### -->
         <!-- Use these names in views. They follow the palette above. -->
         <SolidColorBrush x:Key="AppBackground" Color="{DynamicResource Palette_Background}"/>
+        <SolidColorBrush x:Key="SettingsPageBackground" Color="#111521"/>
         <SolidColorBrush x:Key="PanelBackground" Color="{DynamicResource Palette_Surface}"/>
         <SolidColorBrush x:Key="ItemBackground" Color="{DynamicResource Palette_Surface}"/>
         <SolidColorBrush x:Key="HoverBackground" Color="{DynamicResource Palette_Hover}"/>
@@ -747,33 +748,17 @@
         <Setter Property="Padding" Value="6,2"/>
         <Setter Property="FontSize" Value="{DynamicResource FontSize_Caption}"/>
     </Style>
-    <Style Selector="ListBoxItem.settings-nav">
-        <Setter Property="Padding" Value="12,10"/>
-        <Setter Property="Margin" Value="0,1"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
-        <Setter Property="Background" Value="Transparent"/>
-    </Style>
-    <Style Selector="ListBoxItem.settings-nav:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-    </Style>
-    <Style Selector="ListBoxItem.settings-nav:selected">
-        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
-        <Setter Property="Background" Value="Transparent"/>
-    </Style>
-    <Style Selector="ListBoxItem.settings-nav:selected:pointerover">
-        <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
-        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
-    </Style>
     <Style Selector="ListBoxItem.settings-nav PathIcon">
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
     </Style>
     <Style Selector="ListBoxItem.settings-nav:pointerover PathIcon">
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
     </Style>
-    <Style Selector="ListBoxItem.settings-nav:selected PathIcon, ListBoxItem.settings-nav:selected:pointerover PathIcon">
+    <Style Selector="ListBoxItem.settings-nav:selected PathIcon">
         <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.settings-nav:selected:pointerover PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
     </Style>
     <Style Selector="Border.column-header">
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
@@ -823,6 +808,52 @@
     <!-- Replace a template here to move buttons and panels. A ControlTheme lives in a resource dictionary, so this block is its own style layer. Story 27b adds the player templates. -->
     <Styles>
         <Styles.Resources>
+    <ControlTheme x:Key="SettingsNavItemTheme" TargetType="ListBoxItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Padding" Value="12,10"/>
+        <Setter Property="Margin" Value="0,1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  Background="{TemplateBinding Background}"
+                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Content="{TemplateBinding Content}"
+                                  Padding="{TemplateBinding Padding}"
+                                  FontWeight="{TemplateBinding FontWeight}"
+                                  Foreground="{TemplateBinding Foreground}"
+                                  VerticalContentAlignment="Center"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Primary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Primary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        </Style>
+        <Style Selector="^:selected">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="^:selected:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Primary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        </Style>
+        <Style Selector="^:selected:pressed">
+            <Setter Property="Background" Value="{DynamicResource Primary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+        </Style>
+    </ControlTheme>
     <ControlTheme x:Key="SplashCardTheme" TargetType="controls:SplashCard">
         <Setter Property="Template">
             <ControlTemplate>
@@ -1062,7 +1093,7 @@
                         </ListBox>
                     </DockPanel>
                     </Border>
-                    <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource AppBackground}">
+                    <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource SettingsPageBackground}">
                         <ScrollViewer Padding="48,32,40,32" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
                         <ContentControl Content="{Binding CurrentPage}" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                             <ContentControl.DataTemplates>
@@ -1105,5 +1136,8 @@
         </Setter>
     </ControlTheme>
         </Styles.Resources>
+        <Style Selector="ListBoxItem.settings-nav">
+            <Setter Property="Theme" Value="{StaticResource SettingsNavItemTheme}"/>
+        </Style>
     </Styles>
 </Styles>

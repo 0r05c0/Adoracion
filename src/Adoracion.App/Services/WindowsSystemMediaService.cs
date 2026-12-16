@@ -93,6 +93,8 @@ public sealed class WindowsSystemMediaService : ISystemMediaService
 
         _window = window;
         window.Closed += OnClosed;
+        WindowsMediaIdentity.EnsureShortcut();
+        WindowsMediaIdentity.Stamp(handle);
         try
         {
             Attach(handle);

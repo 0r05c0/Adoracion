@@ -42,10 +42,30 @@ public class PackagePublishTests
         Assert.Contains("The linux tarball must not contain libvlc/.", workflow, StringComparison.Ordinal);
         Assert.Contains("LibVLC engine", installer, StringComparison.Ordinal);
         Assert.Contains("Flags: unchecked", installer, StringComparison.Ordinal);
+        Assert.Contains("Types: full", installer, StringComparison.Ordinal);
+        Assert.Contains("Name: \"compact\"", installer, StringComparison.Ordinal);
+        Assert.Contains("{#PackagePath}", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("{#SourcePath}", installer, StringComparison.Ordinal);
         Assert.Contains("LicenseFile=", installer, StringComparison.Ordinal);
         Assert.Contains("THIRD-PARTY-NOTICES.md", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("linux", installer, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(Path.Combine(root, "packaging", "COPYING.LIB")));
+    }
+
+    /// <summary>
+    /// A version tag compiles the Windows installer and attaches that exe to the GitHub release.
+    /// </summary>
+    [Fact]
+    public void Version_tag_publishes_the_windows_setup_exe()
+    {
+        var root = FindRepositoryRoot();
+        var workflow = File.ReadAllText(Path.Combine(root, ".github", "workflows", "publish.yml"));
+
+        Assert.Contains("refs/tags/v", workflow, StringComparison.Ordinal);
+        Assert.Contains("innosetup", workflow, StringComparison.Ordinal);
+        Assert.Contains("Adoracion-Setup-win-x64.exe", workflow, StringComparison.Ordinal);
+        Assert.Contains("gh release create", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("osx", workflow, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string FindRepositoryRoot()

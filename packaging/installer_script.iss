@@ -8,8 +8,9 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#ifndef SourcePath
-  #define SourcePath "..\artifacts\installer"
+; SourcePath is predefined as the script directory, so the package folder uses another name.
+#ifndef PackagePath
+  #define PackagePath "../artifacts/installer"
 #endif
 
 [Setup]
@@ -39,14 +40,20 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+; compact is the default type, so the LibVLC engine starts unchecked.
+[Types]
+Name: "compact"; Description: "Standard installation"
+Name: "full"; Description: "Full installation"
+Name: "custom"; Description: "Custom installation"; Flags: iscustom
+
 [Components]
-Name: "libvlc"; Description: "LibVLC engine"; Flags: unchecked
+Name: "libvlc"; Description: "LibVLC engine"; Types: full
 
 [Files]
-Source: "{#SourcePath}\*"; DestDir: "{app}"; Excludes: "libvlc\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SourcePath}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourcePath}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourcePath}\libvlc\*"; DestDir: "{app}\libvlc"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: libvlc
+Source: "{#PackagePath}\*"; DestDir: "{app}"; Excludes: "libvlc\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PackagePath}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackagePath}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackagePath}\libvlc\*"; DestDir: "{app}\libvlc"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: libvlc
 
 ; AppUserModelID matches WindowsMediaIdentity.AppUserModelId. The media flyout uses it for the app name.
 [Icons]

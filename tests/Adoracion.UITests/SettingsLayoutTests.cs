@@ -31,6 +31,7 @@ using Adoracion.App.Views;
 using Adoracion.Core.Displays;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.UITests;
@@ -280,6 +281,15 @@ public class SettingsLayoutTests
         var engine = Content(window).GetVisualDescendants().OfType<ComboBox>().Single();
         engine.SelectedIndex = 1;
         Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine));
+        var forward = Content(window).GetVisualDescendants().OfType<Slider>().Single(slider => slider.Name == "CrossfadeForwardSlider");
+        Assert.Equal(Crossfade.ForwardMinimumMs, forward.Minimum);
+        Assert.Equal(Crossfade.ForwardMaximumMs, forward.Maximum);
+        Assert.Equal(Crossfade.OpeningSkipMs, forward.Value);
+        Assert.Contains(
+            Content(window).GetVisualDescendants().OfType<TextBlock>(),
+            block => block.Text == "Crossfade forward on next (ms)");
+        forward.Value = 4500;
+        Assert.Equal("4500", store.GetSetting(SettingKeys.CrossfadeForward, ""));
 
         settings.SelectedPage = settings.Pages.Single(page => page.Id == "screen");
         window.UpdateLayout();

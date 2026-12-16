@@ -67,6 +67,7 @@ public class LanguageRefreshTests
         Assert.Equal("Idioma", desk.General.Title);
         Assert.Equal("Idioma", desk.General.LanguageLabel);
         Assert.Equal("Registro", desk.General.LoggingLabel);
+        Assert.Equal("Avance del fundido al siguiente (ms)", desk.General.CrossfadeForwardLabel);
         Assert.Equal("Reproducción", desk.General.PlaybackTitle);
         Assert.Equal("Atajos de teclado", desk.General.ShortcutsTitle);
         Assert.Equal("Reproducir / Pausar", desk.General.Shortcuts[0].Action);
@@ -93,6 +94,7 @@ public class LanguageRefreshTests
         Assert.Equal("Sin novedades.", desk.Updates.StatusText);
         Assert.Contains(nameof(GeneralSettingsViewModel.Title), raised);
         Assert.Contains(nameof(GeneralSettingsViewModel.LoggingLabel), raised);
+        Assert.Contains(nameof(GeneralSettingsViewModel.CrossfadeForwardLabel), raised);
         Assert.Contains(nameof(GeneralSettingsViewModel.Shortcuts), raised);
         Assert.Contains("settings:" + nameof(SettingsViewModel.WindowTitle), raised);
         Assert.Contains("nav:" + nameof(SettingsPage.Title), raised);
@@ -244,6 +246,7 @@ public class LanguageRefreshTests
                     ["Section_Language_Title"] = "Language",
                     ["Label_Language"] = "Language",
                     ["Checkbox_Logging"] = "Logging",
+                    ["Label_CrossfadeForward"] = "Crossfade forward on next (ms)",
                     ["Section_Playback_Title"] = "Playback",
                     ["Section_Shortcuts_Title"] = "Keyboard Shortcuts (Hotkeys)",
                     ["Hotkey_PlayPause"] = "Play / Pause",
@@ -276,6 +279,7 @@ public class LanguageRefreshTests
                     ["Section_Language_Title"] = "Idioma",
                     ["Label_Language"] = "Idioma",
                     ["Checkbox_Logging"] = "Registro",
+                    ["Label_CrossfadeForward"] = "Avance del fundido al siguiente (ms)",
                     ["Section_Playback_Title"] = "Reproducción",
                     ["Section_Shortcuts_Title"] = "Atajos de teclado",
                     ["Hotkey_PlayPause"] = "Reproducir / Pausar",

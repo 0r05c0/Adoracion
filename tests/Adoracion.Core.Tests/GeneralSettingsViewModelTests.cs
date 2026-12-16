@@ -17,6 +17,7 @@ using System.Linq;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
+using Adoracion.Core.Playback;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
 using Adoracion.Infrastructure.Localization;
@@ -98,6 +99,40 @@ public class GeneralSettingsViewModelTests
         Assert.Equal(EngineChoice.NativeSetting, missing.SelectedEngine!.Value);
         missing.SaveCommand.Execute(null);
         Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting));
+    }
+
+    /// <summary>
+    /// The forward slider stores milliseconds. Cancel reloads the stored value, and an unreadable value returns to the default.
+    /// </summary>
+    [Fact]
+    public void Crossfade_forward_is_stored_in_milliseconds()
+    {
+        var store = new FakeSettingsStore();
+        var page = Page(store, null, available: true, EnginePlatform.Linux);
+
+        Assert.Equal("Crossfade forward on next (ms)", page.CrossfadeForwardLabel);
+        Assert.Equal(Crossfade.OpeningSkipMs, page.CrossfadeForwardMs);
+        Assert.Equal("3000 ms", page.CrossfadeForwardText);
+        Assert.Equal("missing", store.GetSetting(SettingKeys.CrossfadeForward, "missing"));
+
+        page.CrossfadeForwardMs = 4500;
+        Assert.Equal("4500", store.GetSetting(SettingKeys.CrossfadeForward, ""));
+        Assert.Equal("4500 ms", page.CrossfadeForwardText);
+
+        page.CrossfadeForwardMs = 50_000;
+        Assert.Equal(Crossfade.ForwardMaximumMs, page.CrossfadeForwardMs);
+        Assert.Equal("10000", store.GetSetting(SettingKeys.CrossfadeForward, ""));
+
+        store.SetSetting(SettingKeys.CrossfadeForward, "nope");
+        page.CancelCommand.Execute(null);
+        Assert.Equal(Crossfade.OpeningSkipMs, page.CrossfadeForwardMs);
+        Assert.Equal("nope", store.GetSetting(SettingKeys.CrossfadeForward, ""));
+
+        store.SetSetting(SettingKeys.CrossfadeForward, "2500");
+        page.CancelCommand.Execute(null);
+        Assert.Equal(2500, page.CrossfadeForwardMs);
+        page.SaveCommand.Execute(null);
+        Assert.Equal("2500", store.GetSetting(SettingKeys.CrossfadeForward, ""));
     }
 
     /// <summary>

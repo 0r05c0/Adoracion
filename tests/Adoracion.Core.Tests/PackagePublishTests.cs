@@ -44,6 +44,8 @@ public class PackagePublishTests
         Assert.Contains("Flags: unchecked", installer, StringComparison.Ordinal);
         Assert.Contains("Types: full", installer, StringComparison.Ordinal);
         Assert.Contains("Name: \"compact\"", installer, StringComparison.Ordinal);
+        Assert.Contains("{#PackagePath}", installer, StringComparison.Ordinal);
+        Assert.DoesNotContain("{#SourcePath}", installer, StringComparison.Ordinal);
         Assert.Contains("LicenseFile=", installer, StringComparison.Ordinal);
         Assert.Contains("THIRD-PARTY-NOTICES.md", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("linux", installer, StringComparison.OrdinalIgnoreCase);

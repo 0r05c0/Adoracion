@@ -22,6 +22,7 @@ using Adoracion.Core.Settings;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Themes;
 using Adoracion.Core.Media;
+using Adoracion.Core.Shell;
 using Adoracion.Infrastructure.Settings;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
@@ -48,6 +49,10 @@ namespace Adoracion.App
             services.AddSingleton<IFileReveal>(_ => StartupSelection.Reveal(windows) == StartupSelection.Windows
                 ? (IFileReveal)new WindowsFileReveal()
                 : new LinuxFileReveal());
+            services.AddSingleton<IThumbnailToolbarService>(_ =>
+                StartupSelection.ThumbnailToolbar(windows) == StartupSelection.Windows
+                    ? (IThumbnailToolbarService)new WindowsThumbnailToolbarService()
+                    : new NullThumbnailToolbarService());
             services.AddSingleton<IDriveSource>(_ => StartupSelection.Drives(windows) == StartupSelection.Windows
                 ? (IDriveSource)new WindowsDriveSource()
                 : new LinuxDriveSource());
@@ -191,6 +196,12 @@ namespace Adoracion.App
                         transport.StartSelection = playlist.StartTransportPlayAsync;
                         playback.PlaybackStateChanged += (_, _) =>
                             Dispatcher.UIThread.Post(playlist.Refresh);
+                        var taskbar = new MediaThumbnailToolbar(
+                            transport,
+                            playlist,
+                            provider.GetRequiredService<IThumbnailToolbarService>(),
+                            provider.GetRequiredService<Translations>());
+                        mainWindow.Closed += (_, _) => taskbar.Close();
                     }
 
                     var audience = provider.GetRequiredService<AudienceViewModel>();
@@ -238,6 +249,11 @@ namespace Adoracion.App
                     WindowArrangement? arrangement = null;
                     mainWindow.Opened += (_, _) =>
                     {
+                        if (provider.GetRequiredService<IThumbnailToolbarService>() is WindowsThumbnailToolbarService taskbar
+                            && mainWindow.TryGetPlatformHandle() is { Handle: var handle }
+                            && handle != IntPtr.Zero)
+                            taskbar.Bind(mainWindow);
+
                         var settings = provider.GetRequiredService<ISettingsStore>();
                         arrangement = new WindowArrangement(
                             mainWindow,

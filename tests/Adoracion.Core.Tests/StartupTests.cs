@@ -90,6 +90,16 @@ public class StartupTests
         Assert.Equal(StartupSelection.Linux, StartupSelection.Reveal(windows: false));
     }
 
+    /// <summary>
+    /// Windows registers the shell thumbnail toolbar. Linux and macOS register the null service.
+    /// </summary>
+    [Fact]
+    public void Thumbnail_toolbar_is_the_shell_on_windows_and_null_elsewhere()
+    {
+        Assert.Equal(StartupSelection.Windows, StartupSelection.ThumbnailToolbar(windows: true));
+        Assert.Equal(StartupSelection.Null, StartupSelection.ThumbnailToolbar(windows: false));
+    }
+
     private static IEngineAvailability Available(bool libVlc) => new Flag(libVlc);
 
     private sealed class Flag : IEngineAvailability

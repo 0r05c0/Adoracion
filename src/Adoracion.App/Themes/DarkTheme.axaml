@@ -1127,6 +1127,9 @@
                                 <DataTemplate DataType="vm:AboutSettingsViewModel">
                                     <views:AboutSettingsView/>
                                 </DataTemplate>
+                                <DataTemplate DataType="vm:UpdatesSettingsViewModel">
+                                    <views:UpdatesSettingsView/>
+                                </DataTemplate>
                             </ContentControl.DataTemplates>
                         </ContentControl>
                         </ScrollViewer>

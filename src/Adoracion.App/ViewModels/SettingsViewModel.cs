@@ -17,7 +17,7 @@ using Adoracion.Core.Localization;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// The settings sidebar and the page it shows. The updates page stays a placeholder.
+/// The settings sidebar and the page it shows.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
@@ -28,6 +28,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ScreenSettingsViewModel? _screen;
     private readonly AppearanceSettingsViewModel? _appearance;
     private readonly AboutSettingsViewModel? _about;
+    private readonly UpdatesSettingsViewModel? _updates;
 
     /// <summary>
     /// Creates the nine pages and selects the first.
@@ -39,6 +40,7 @@ public partial class SettingsViewModel : ObservableObject
     /// <param name="screen">The audience-screen page.</param>
     /// <param name="appearance">The theme page.</param>
     /// <param name="about">The about page.</param>
+    /// <param name="updates">The updates page.</param>
     public SettingsViewModel(
         Translations? translations = null,
         GeneralSettingsViewModel? general = null,
@@ -46,7 +48,8 @@ public partial class SettingsViewModel : ObservableObject
         TextWallpaperViewModel? text = null,
         ScreenSettingsViewModel? screen = null,
         AppearanceSettingsViewModel? appearance = null,
-        AboutSettingsViewModel? about = null)
+        AboutSettingsViewModel? about = null,
+        UpdatesSettingsViewModel? updates = null)
     {
         _translations = translations;
         _general = general;
@@ -55,6 +58,7 @@ public partial class SettingsViewModel : ObservableObject
         _screen = screen;
         _appearance = appearance;
         _about = about;
+        _updates = updates;
         Pages = new ObservableCollection<SettingsPage>
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
@@ -114,6 +118,8 @@ public partial class SettingsViewModel : ObservableObject
             return _appearance;
         if (page.Id == "about" && _about is not null)
             return _about;
+        if (page.Id == "updates" && _updates is not null)
+            return _updates;
 
         return new PlaceholderPageViewModel(page.Title, Text("Label_ComingSoon", "Coming soon"));
     }

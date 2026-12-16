@@ -131,8 +131,13 @@ jobs:
 
       - name: Publish win-x64
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          dotnet publish src/Adoracion.App/Adoracion.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=true -p:TrimMode=partial -o artifacts/win-x64
+          $version = $env:RELEASE_TAG
+          if ([string]::IsNullOrWhiteSpace($version)) { throw "RELEASE_TAG was empty." }
+          if ($version.StartsWith("v")) { $version = $version.Substring(1) }
+          dotnet publish src/Adoracion.App/Adoracion.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=true -p:TrimMode=partial -p:Version=$version -o artifacts/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md artifacts/win-x64/
           if (-not (Test-Path artifacts/win-x64/libvlc/win-x64/libvlc.dll)) {

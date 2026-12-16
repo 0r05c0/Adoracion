@@ -13,6 +13,7 @@
 using System;
 using System.Threading.Tasks;
 using Adoracion.App;
+using Adoracion.Core.Updates;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Interfaces;
@@ -109,6 +110,18 @@ public class StartupTests
         Assert.Equal(StartupSelection.Windows, StartupSelection.SystemMedia(windows: true, linux: false));
         Assert.Equal(StartupSelection.Linux, StartupSelection.SystemMedia(windows: false, linux: true));
         Assert.Equal(StartupSelection.Null, StartupSelection.SystemMedia(windows: false, linux: false));
+    }
+
+    /// <summary>
+    /// Flatpak is its own channel. A Windows or Linux id is used only when that variable is empty.
+    /// </summary>
+    [Fact]
+    public void Update_channel_is_flatpak_when_the_id_is_set()
+    {
+        Assert.Equal(UpdateChannel.Flatpak, StartupSelection.Updates(windows: true, flatpakId: "io.github.adoracion"));
+        Assert.Equal(UpdateChannel.Flatpak, StartupSelection.Updates(windows: false, flatpakId: "io.github.adoracion"));
+        Assert.Equal(UpdateChannel.Windows, StartupSelection.Updates(windows: true, flatpakId: null));
+        Assert.Equal(UpdateChannel.Linux, StartupSelection.Updates(windows: false, flatpakId: ""));
     }
 
     private static IEngineAvailability Available(bool libVlc) => new Flag(libVlc);

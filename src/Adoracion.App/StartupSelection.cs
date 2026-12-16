@@ -11,6 +11,7 @@
  */
 
 using Adoracion.Core.Media;
+using Adoracion.Core.Updates;
 
 namespace Adoracion.App;
 
@@ -75,4 +76,15 @@ public static class StartupSelection
     /// <returns>Windows, Linux, or the null service.</returns>
     public static string SystemMedia(bool windows, bool linux) =>
         windows ? Windows : linux ? Linux : Null;
+
+    /// <summary>
+    /// Returns the update channel. A Flatpak id wins, because that build does not install over itself.
+    /// </summary>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <param name="flatpakId">The <c>FLATPAK_ID</c> value. Empty means this is not a Flatpak.</param>
+    /// <returns>Windows, Linux, or Flatpak.</returns>
+    public static UpdateChannel Updates(bool windows, string? flatpakId) =>
+        string.IsNullOrEmpty(flatpakId)
+            ? windows ? UpdateChannel.Windows : UpdateChannel.Linux
+            : UpdateChannel.Flatpak;
 }

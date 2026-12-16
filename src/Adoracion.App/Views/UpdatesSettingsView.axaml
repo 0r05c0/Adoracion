@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             x:Class="Adoracion.App.Views.UpdatesSettingsView"
+             x:DataType="vm:UpdatesSettingsViewModel">
+    <StackPanel Spacing="12" MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Classes="title" Text="{Binding Title}"/>
+        <TextBlock Classes="subtitle" Text="{Binding Description}" TextWrapping="Wrap"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="pill" Content="{Binding CheckText}" Command="{Binding CheckCommand}" MinWidth="160"/>
+            <Button Classes="primary" Content="{Binding InstallText}" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}" MinWidth="160"/>
+        </StackPanel>
+        <TextBlock Classes="subtitle" Text="{Binding StatusText}" TextWrapping="Wrap" IsVisible="{Binding ShowStatus}"/>
+        <TextBlock Classes="subtitle" Text="{Binding FlatpakText}" TextWrapping="Wrap" IsVisible="{Binding ShowFlatpakNote}"/>
+        <HyperlinkButton Content="{Binding ReleaseLinkText}" NavigateUri="{Binding ReleaseAddress}" IsVisible="{Binding ShowReleaseLink}" Padding="0" HorizontalAlignment="Left"/>
+        <ProgressBar Value="{Binding Progress}" Maximum="100" IsVisible="{Binding ShowProgress}" Foreground="{DynamicResource Primary}" Background="{DynamicResource BorderColor}" Height="4" Width="280" HorizontalAlignment="Left"/>
+        <TextBlock Classes="muted" Text="{Binding ProgressText}" IsVisible="{Binding ShowProgress}"/>
+    </StackPanel>
+</UserControl>

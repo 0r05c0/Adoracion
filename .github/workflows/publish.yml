@@ -85,17 +85,6 @@ jobs:
           grep -q 'LicenseFile=' packaging/installer_script.iss
           grep -q 'THIRD-PARTY-NOTICES.md' packaging/installer_script.iss
 
-      # Actions artifact storage for this repository is full. Keep the upload for
-      # master builds, and do not fail the package check when the quota rejects it.
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/master'
-        continue-on-error: true
-        with:
-          name: Adoracion-packages
-          path: |
-            artifacts/Adoracion-win-x64.zip
-            artifacts/Adoracion-linux-x64.tar.gz
-
       - name: Attach packages to the release
         if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
         env:

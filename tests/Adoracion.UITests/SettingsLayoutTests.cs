@@ -365,6 +365,33 @@ public class SettingsLayoutTests
     }
 
     /// <summary>
+    /// The playback page lists the operator shortcuts under the engine card.
+    /// </summary>
+    [AvaloniaFact]
+    public void Playback_page_shows_the_shortcut_list()
+    {
+        var settings = new SettingsViewModel(general: new GeneralSettingsViewModel(new MemorySettings(), null, true, EnginePlatform.Linux));
+        settings.SelectedPage = settings.Pages.Single(page => page.Id == "playback");
+        var window = new SettingsWindow { DataContext = settings, Width = 1000, Height = 720 };
+        window.Show();
+        window.UpdateLayout();
+
+        var labels = Content(window).GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains("Keyboard Shortcuts (Hotkeys)", labels);
+        Assert.Contains("Key", labels);
+        Assert.Contains("Action", labels);
+        Assert.Contains("Space", labels);
+        Assert.Contains("Play / Pause", labels);
+        Assert.Contains("Ctrl + S", labels);
+        Assert.Contains("Save the current playlist", labels);
+        Assert.Contains("Right Arrow", labels);
+        Assert.Contains("Seek forward 5 seconds", labels);
+        Assert.Equal(9, Content(window).GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("keycap")));
+
+        window.Close();
+    }
+
+    /// <summary>
     /// Wallpaper is its own page. The image icon marks that section, and the text page keeps the overlay.
     /// </summary>
     [AvaloniaFact]

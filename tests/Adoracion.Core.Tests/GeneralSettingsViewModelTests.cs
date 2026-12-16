@@ -10,13 +10,16 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
+using Adoracion.Infrastructure.Localization;
 
 namespace Adoracion.Core.Tests;
 
@@ -97,6 +100,58 @@ public class GeneralSettingsViewModelTests
         Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting));
     }
 
+    /// <summary>
+    /// The playback page lists every operator shortcut in the order the operator sees them.
+    /// </summary>
+    [Fact]
+    public void Playback_page_lists_the_operator_shortcuts()
+    {
+        var page = Page(new FakeSettingsStore(), null, available: true, EnginePlatform.Linux);
+        Assert.Equal("Keyboard Shortcuts (Hotkeys)", page.ShortcutsTitle);
+        Assert.Equal("Key", page.ShortcutKeyHeader);
+        Assert.Equal("Action", page.ShortcutActionHeader);
+        Assert.Equal(
+            [
+                "Space|Play / Pause",
+                "Esc|Stop playback / Clear search focus",
+                "Ctrl + F|Focus the Library Search box",
+                "Ctrl + S|Save the current playlist",
+                "Ctrl + O|Open a saved playlist",
+                "Up Arrow|Increase Volume",
+                "Down Arrow|Decrease Volume",
+                "Left Arrow|Seek backward 5 seconds",
+                "Right Arrow|Seek forward 5 seconds"
+            ],
+            page.Shortcuts.Select(row => row.Key + "|" + row.Action).ToArray());
+    }
+
+    /// <summary>
+    /// The shipped catalog translates the shortcut list into Spanish, including the five-second seek.
+    /// </summary>
+    [Fact]
+    public void Shipped_catalog_translates_the_shortcut_list()
+    {
+        var catalog = LanguageCatalogLoader.Load(Path.Combine(RepositoryRoot(), "resources", "Languages.json"));
+        var english = Page(new FakeSettingsStore(), new Translations(new FakeSettingsStore(), catalog), available: true, EnginePlatform.Linux);
+        Assert.Equal("Keyboard Shortcuts (Hotkeys)", english.ShortcutsTitle);
+        Assert.Equal("Seek forward 5 seconds", english.Shortcuts[8].Action);
+
+        var store = new FakeSettingsStore();
+        store.SetSetting(SettingKeys.Language, "es");
+        var page = Page(store, new Translations(store, catalog), available: true, EnginePlatform.Linux);
+
+        Assert.Equal("Atajos de teclado", page.ShortcutsTitle);
+        Assert.Equal("Tecla", page.ShortcutKeyHeader);
+        Assert.Equal("Acción", page.ShortcutActionHeader);
+        Assert.Equal("Espacio", page.Shortcuts[0].Key);
+        Assert.Equal("Reproducir / Pausar", page.Shortcuts[0].Action);
+        Assert.Equal("Ctrl + F", page.Shortcuts[2].Key);
+        Assert.Equal("Enfocar el cuadro de búsqueda de la librería", page.Shortcuts[2].Action);
+        Assert.Equal("Flecha izquierda", page.Shortcuts[7].Key);
+        Assert.Equal("Retroceder 5 segundos", page.Shortcuts[7].Action);
+        Assert.Equal("Avanzar 5 segundos", page.Shortcuts[8].Action);
+    }
+
     private static GeneralSettingsViewModel Page(
         FakeSettingsStore store,
         Translations? translations,
@@ -110,4 +165,18 @@ public class GeneralSettingsViewModelTests
             ["en"] = new Dictionary<string, string> { ["__displayName"] = "English" },
             ["es"] = new Dictionary<string, string> { ["__displayName"] = "Español" }
         };
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Adoracion.slnx")))
+                return directory.FullName;
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException("Could not find the repository root from the test output directory.");
+    }
 }

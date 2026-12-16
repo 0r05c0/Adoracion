@@ -32,7 +32,18 @@ namespace Adoracion.Infrastructure.Services
         private int _pictureHeight;
         private readonly LevelFeed _levels = new();
         private PcmSpeaker? _speaker;
-        private int _speakerVolume = 100;
+        private volatile int _speakerVolume = 100;
+
+        /// <summary>
+        /// Gets the four-character format passed to LibVLC. The memory audio output delivers signed 16-bit native PCM at <see cref="AudioRate"/> hertz and <see cref="AudioChannels"/> channels.
+        /// </summary>
+        internal const string AudioFormat = "S16N";
+
+        /// <summary>Gets the sample rate the callback and the speakers share.</summary>
+        internal const uint AudioRate = 44100;
+
+        /// <summary>Gets the channel count the callback and the speakers share.</summary>
+        internal const uint AudioChannels = 2;
         private volatile bool _audioPaused;
         private MediaPlayer.LibVLCAudioPlayCb? _audioPlay;
         private MediaPlayer.LibVLCAudioPauseCb? _audioPause;
@@ -174,7 +185,7 @@ namespace Adoracion.Infrastructure.Services
             if (_mediaPlayer is null)
                 return;
 
-            if (!PcmSpeaker.TryOpen(44100, 2, out var speaker) || speaker is null)
+            if (!PcmSpeaker.TryOpen((int)AudioRate, (int)AudioChannels, out var speaker) || speaker is null)
                 return;
 
             _speaker = speaker;
@@ -183,8 +194,10 @@ namespace Adoracion.Infrastructure.Services
             _audioResume = OnAudioResume;
             _audioFlush = OnAudioFlush;
             _audioDrain = OnAudioDrain;
-            _mediaPlayer.SetAudioFormat("FL32", 44100, 2);
+            // Rate and channel count are honored. The memory output still delivers S16N, so the speakers use that layout.
+            _mediaPlayer.SetAudioFormat(AudioFormat, AudioRate, AudioChannels);
             _mediaPlayer.SetAudioCallbacks(_audioPlay, _audioPause, _audioResume, _audioFlush, _audioDrain);
+            _mediaPlayer.Volume = 100;
         }
 
         private void OnAudioPlay(IntPtr data, IntPtr samples, uint count, long pts)
@@ -195,16 +208,19 @@ namespace Adoracion.Infrastructure.Services
                     return;
 
                 var frames = (int)count;
-                if (frames <= 0)
+                var channels = (int)AudioChannels;
+                if (frames <= 0 || channels <= 0)
                     return;
 
-                var length = frames * 2;
-                var copy = new float[length];
-                Marshal.Copy(samples, copy, 0, length);
+                var sampleCount = frames * channels;
+                var pcm = new short[sampleCount];
+                Marshal.Copy(samples, pcm, 0, sampleCount);
+                var floats = AudioMeter.FromSigned16(pcm);
                 // A cached chunk can be longer than a second. Measuring a prefix still moves the bars, and the speakers get the whole buffer.
-                var measured = length > 4096 * 2 ? copy.AsSpan(0, 4096 * 2) : copy.AsSpan();
-                _levels.Publish(AudioMeter.Measure(measured, 2, 44100));
-                _speaker?.Write(AudioMeter.ScaleForSpeakers(copy, _speakerVolume));
+                var measured = floats.Length > 4096 * channels ? floats.AsSpan(0, 4096 * channels) : floats.AsSpan();
+                var scaled = AudioMeter.ScaleForSpeakers(floats, _speakerVolume);
+                _speaker?.Write(AudioMeter.ToSigned16(scaled));
+                _levels.Publish(AudioMeter.Measure(measured, channels, (int)AudioRate));
             }
             catch (Exception)
             {
@@ -334,8 +350,11 @@ namespace Adoracion.Infrastructure.Services
         public void SetVolume(int volume)
         {
             _speakerVolume = Math.Clamp(volume, 0, 100);
-            if (_mediaPlayer != null)
-                _mediaPlayer.Volume = _speakerVolume;
+            if (_mediaPlayer == null)
+                return;
+
+            // The memory output cubes this value before the callback. Full scale keeps the single linear gain in the speaker copy. Without a speaker, LibVLC's own output uses the slider.
+            _mediaPlayer.Volume = _speaker is null ? _speakerVolume : 100;
         }
 
         public long GetTime()

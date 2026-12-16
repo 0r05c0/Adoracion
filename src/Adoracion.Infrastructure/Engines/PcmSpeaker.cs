@@ -15,16 +15,20 @@ using System.Runtime.InteropServices;
 namespace Adoracion.Infrastructure.Engines;
 
 /// <summary>
-/// Plays float PCM that a LibVLC audio callback copied. The callback replaces LibVLC's own output, so the samples have to be written here or the speakers stay silent.
+/// Plays signed 16-bit PCM that a LibVLC audio callback copied. The callback replaces LibVLC's own output, so the samples have to be written here or the speakers stay silent.
 /// </summary>
 internal sealed class PcmSpeaker : IDisposable
 {
     private const int Slots = 4;
     private const uint WaveMapper = 0xFFFFFFFF;
-    private const ushort IeeeFloat = 3;
     private const uint HeaderDone = 1;
-    private const int PulseFloat32Le = 5;
     private const int PulsePlayback = 1;
+
+    /// <summary>Gets the wave format tag for 16-bit integer PCM.</summary>
+    internal const ushort PcmFormatTag = 1;
+
+    /// <summary>Gets the PulseAudio format for signed 16-bit little-endian PCM.</summary>
+    internal const int PulseSigned16Le = 3;
     private static readonly int WaveFlagsOffset = (int)Marshal.OffsetOf<WaveHeader>(nameof(WaveHeader.Flags));
 
     private readonly object _gate = new();
@@ -56,7 +60,7 @@ internal sealed class PcmSpeaker : IDisposable
         {
             var spec = new PaSampleSpec
             {
-                Format = PulseFloat32Le,
+                Format = PulseSigned16Le,
                 Rate = (uint)sampleRate,
                 Channels = (byte)Math.Min(channels, 8)
             };
@@ -72,11 +76,11 @@ internal sealed class PcmSpeaker : IDisposable
         {
             var format = new WaveFormatEx
             {
-                FormatTag = IeeeFloat,
+                FormatTag = PcmFormatTag,
                 Channels = (ushort)channels,
                 SamplesPerSecond = (uint)sampleRate,
-                BitsPerSample = 32,
-                BlockAlign = (ushort)(channels * 4),
+                BitsPerSample = 16,
+                BlockAlign = (ushort)(channels * 2),
                 Size = 0
             };
             format.AvgBytesPerSecond = format.SamplesPerSecond * format.BlockAlign;
@@ -91,16 +95,23 @@ internal sealed class PcmSpeaker : IDisposable
     }
 
     /// <summary>
+    /// Gets whether the wave header is the 48-byte layout whose done flag sits at byte 24.
+    /// The driver sets that flag when a block finishes. Reading another field leaves the queue full and later blocks are dropped.
+    /// </summary>
+    internal static bool WaveHeaderMatchesDriver() =>
+        Marshal.SizeOf<WaveHeader>() == 48 && WaveFlagsOffset == 24;
+
+    /// <summary>
     /// Writes <paramref name="interleaved"/> to the speakers. The buffer is already scaled for the volume.
     /// </summary>
-    /// <param name="interleaved">Float samples, one frame after another.</param>
-    public void Write(ReadOnlySpan<float> interleaved)
+    /// <param name="interleaved">Signed 16-bit samples, one frame after another.</param>
+    public void Write(ReadOnlySpan<short> interleaved)
     {
         if (interleaved.IsEmpty)
             return;
 
-        var bytes = new byte[interleaved.Length * sizeof(float)];
-        MemoryMarshal.Cast<float, byte>(interleaved).CopyTo(bytes);
+        var bytes = new byte[interleaved.Length * sizeof(short)];
+        MemoryMarshal.Cast<short, byte>(interleaved).CopyTo(bytes);
         lock (_gate)
         {
             if (_disposed)
@@ -226,7 +237,7 @@ internal sealed class PcmSpeaker : IDisposable
         public byte[] Bytes { get; }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
     private struct PaSampleSpec
     {
         public int Format;

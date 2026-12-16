@@ -99,6 +99,37 @@ internal static class AudioMeter
         return scaled;
     }
 
+    /// <summary>
+    /// Turns signed 16-bit PCM into float samples from -1 to 1. LibVLC's memory output delivers this integer layout.
+    /// </summary>
+    /// <param name="samples">Interleaved native-endian shorts from the audio callback.</param>
+    /// <returns>One float per short.</returns>
+    public static float[] FromSigned16(ReadOnlySpan<short> samples)
+    {
+        var floats = new float[samples.Length];
+        for (var index = 0; index < samples.Length; index++)
+            floats[index] = samples[index] / 32768f;
+
+        return floats;
+    }
+
+    /// <summary>
+    /// Turns float samples back into signed 16-bit PCM for the speakers.
+    /// </summary>
+    /// <param name="samples">Floats from -1 to 1, already scaled for the volume.</param>
+    /// <returns>Clamped native-endian shorts.</returns>
+    public static short[] ToSigned16(ReadOnlySpan<float> samples)
+    {
+        var pcm = new short[samples.Length];
+        for (var index = 0; index < samples.Length; index++)
+        {
+            var value = Math.Clamp(samples[index] * 32768f, short.MinValue, short.MaxValue);
+            pcm[index] = (short)MathF.Round(value);
+        }
+
+        return pcm;
+    }
+
     private static double LevelFromMagnitude(double magnitude)
     {
         if (magnitude < 1e-6)

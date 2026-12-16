@@ -76,6 +76,20 @@ public class LibVlcPlaybackTests
         playback.Stop();
     }
 
+    /// <summary>
+    /// The memory audio output is signed 16-bit PCM, and the speaker devices use that same layout.
+    /// </summary>
+    [Fact]
+    public void Memory_output_uses_signed_16_bit_pcm()
+    {
+        Assert.Equal("S16N", PlaybackService.AudioFormat);
+        Assert.Equal(44100u, PlaybackService.AudioRate);
+        Assert.Equal(2u, PlaybackService.AudioChannels);
+        Assert.Equal(1, PcmSpeaker.PcmFormatTag);
+        Assert.Equal(3, PcmSpeaker.PulseSigned16Le);
+        Assert.True(PcmSpeaker.WaveHeaderMatchesDriver());
+    }
+
     private static bool LibVlcPresent() =>
         new InstalledEngineAvailability(AppContext.BaseDirectory).IsLibVlcAvailable;
 

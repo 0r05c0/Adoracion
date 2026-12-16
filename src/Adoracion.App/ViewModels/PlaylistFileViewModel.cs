@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -34,6 +35,8 @@ public partial class PlaylistFileViewModel : ObservableObject
     private readonly Translations? _translations;
     private readonly HashSet<string> _knownNames = new(StringComparer.OrdinalIgnoreCase);
     private bool _suppress;
+    private bool _applyingFilter;
+    private bool _filterQueued;
 
     /// <summary>
     /// Creates the dialog.
@@ -337,7 +340,33 @@ public partial class PlaylistFileViewModel : ObservableObject
 
     private void RefreshFilter()
     {
-        var filter = FilterText.Trim();
+        // The editable combo selects a row while it applies typed text. Rebuilding the list in that
+        // callback throws and the window stops accepting keystrokes, so the rebuild waits until it returns.
+        var context = SynchronizationContext.Current;
+        if (context is not null)
+        {
+            if (_filterQueued)
+                return;
+
+            _filterQueued = true;
+            context.Post(_ =>
+            {
+                _filterQueued = false;
+                ApplyFilter();
+            }, null);
+            return;
+        }
+
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        if (_applyingFilter)
+            return;
+
+        var typed = FilterText;
+        var filter = typed.Trim();
         var next = string.IsNullOrEmpty(filter)
             ? Names.ToArray()
             : Names.Where(name => name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -345,9 +374,25 @@ public partial class PlaylistFileViewModel : ObservableObject
             return;
 
         var keep = SelectedName;
-        FilteredNames.Clear();
-        foreach (var name in next)
-            FilteredNames.Add(name);
+        _applyingFilter = true;
+        try
+        {
+            FilteredNames.Clear();
+            foreach (var name in next)
+                FilteredNames.Add(name);
+        }
+        finally
+        {
+            _applyingFilter = false;
+        }
+
+        // Clearing the rows makes the combo drop the text it was matching. Put that text back.
+        if (!string.Equals(FilterText, typed, StringComparison.Ordinal))
+        {
+            _suppress = true;
+            FilterText = typed;
+            _suppress = false;
+        }
 
         if (keep is not null && FilteredNames.Contains(keep) && SelectedName != keep)
             SetSelection(keep);
@@ -398,12 +443,10 @@ public partial class PlaylistFileViewModel : ObservableObject
 
     partial void OnFilterTextChanged(string value)
     {
-        if (_suppress)
+        if (_suppress || _applyingFilter)
             return;
 
         RefreshFilter();
-        if (SelectedName is not null && !string.Equals(SelectedName, value, StringComparison.Ordinal))
-            SelectedName = null;
     }
 
     partial void OnSelectedNameChanged(string? value)

@@ -10,10 +10,12 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Controls;
@@ -26,7 +28,9 @@ public class PlaylistFileDialog : TemplatedControl
     private ListBox? _preview;
     private TextBox? _name;
     private ComboBox? _selector;
+    private TextBox? _editor;
     private Button? _clear;
+    private bool _restoringSelector;
 
     /// <inheritdoc />
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -45,6 +49,7 @@ public class PlaylistFileDialog : TemplatedControl
         {
             _selector.PropertyChanged += OnSelectorPropertyChanged;
             _selector.KeyDown += OnAcceptKey;
+            AttachEditor();
         }
 
         if (_clear is not null)
@@ -62,9 +67,13 @@ public class PlaylistFileDialog : TemplatedControl
             _name.KeyDown -= OnAcceptKey;
         if (_selector is not null)
         {
+            if (_editor is not null)
+                _editor.TextChanged -= OnEditorTextChanged;
             _selector.PropertyChanged -= OnSelectorPropertyChanged;
             _selector.KeyDown -= OnAcceptKey;
         }
+
+        _editor = null;
 
         if (_clear is not null)
             _clear.Click -= OnClearName;
@@ -76,10 +85,57 @@ public class PlaylistFileDialog : TemplatedControl
             item.Classes.Set("preview", true);
     }
 
+    private void AttachEditor()
+    {
+        if (_selector is null)
+            return;
+
+        var editor = _selector.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        if (ReferenceEquals(editor, _editor))
+            return;
+
+        if (_editor is not null)
+            _editor.TextChanged -= OnEditorTextChanged;
+
+        _editor = editor;
+        if (_editor is not null)
+            _editor.TextChanged += OnEditorTextChanged;
+    }
+
+    private void OnEditorTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_restoringSelector || _selector is null || _editor is null)
+            return;
+
+        // A cleared selection writes an empty value over the characters still in the editor.
+        if (!string.IsNullOrEmpty(_editor.Text) && string.IsNullOrEmpty(_selector.Text))
+            RestoreSelectorText();
+    }
+
     private void OnSelectorPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
         if (change.Property == InputElement.IsFocusedProperty && _selector?.IsFocused == true)
             _selector.IsDropDownOpen = true;
+
+        if (change.Property == ComboBox.TextProperty)
+        {
+            AttachEditor();
+            RestoreSelectorText();
+        }
+    }
+
+    private void RestoreSelectorText()
+    {
+        AttachEditor();
+        if (_restoringSelector || _selector is null || _editor is null)
+            return;
+
+        if (!string.IsNullOrEmpty(_selector.Text) || string.IsNullOrEmpty(_editor.Text))
+            return;
+
+        _restoringSelector = true;
+        _selector.Text = _editor.Text;
+        _restoringSelector = false;
     }
 
     private void OnClearName(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => _name?.Focus();

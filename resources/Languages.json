@@ -117,7 +117,18 @@
     "Link_OfficialWebsite": "Official Website",
     "Link_ReleaseNotes": "Release Notes",
     "Link_Support": "Support",
-    "Link_License": "License"
+    "Link_License": "License",
+    "Section_Updates_Title": "Check for Updates",
+    "Section_Updates_Description": "Keep Adoracion up to date with the latest features.",
+    "Button_CheckUpdates": "Check for Updates",
+    "Button_InstallUpdate": "Install update",
+    "Status_CheckingUpdates": "Checking for updates...",
+    "Status_UpdateFound": "New version found.",
+    "Status_UpdateAvailable": "New version {0} is available.",
+    "Status_NoUpdate": "No new version available.",
+    "Status_Downloading": "Downloading",
+    "Status_InstallingUpdate": "Installing update and restarting...",
+    "Status_FlatpakInstall": "Flatpak installs this update."
   },
   "es": {
     "__displayName": "Español",
@@ -237,6 +248,17 @@
     "Link_OfficialWebsite": "Sitio Web Oficial",
     "Link_ReleaseNotes": "Notas de la Versión",
     "Link_Support": "Soporte",
-    "Link_License": "Licencia"
+    "Link_License": "Licencia",
+    "Section_Updates_Title": "Buscar actualizaciones",
+    "Section_Updates_Description": "Mantén Adoracion al día con las últimas funciones.",
+    "Button_CheckUpdates": "Buscar actualizaciones",
+    "Button_InstallUpdate": "Instalar actualización",
+    "Status_CheckingUpdates": "Buscando actualizaciones...",
+    "Status_UpdateFound": "Nueva versión encontrada.",
+    "Status_UpdateAvailable": "Hay una versión nueva: {0}.",
+    "Status_NoUpdate": "No hay una versión nueva.",
+    "Status_Downloading": "Descargando",
+    "Status_InstallingUpdate": "Instalando la actualización y reiniciando...",
+    "Status_FlatpakInstall": "Flatpak instala esta actualización."
   }
 }

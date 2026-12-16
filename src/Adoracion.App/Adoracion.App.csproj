@@ -8,6 +8,8 @@
     <RuntimeIdentifiers>win-x64;linux-x64;osx-x64</RuntimeIdentifiers>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>adoracion-icon.ico</ApplicationIcon>
+    <!-- A dev build is older than every GitHub tag. A tagged publish replaces this with the tag. -->
+    <Version>0.0.0.0</Version>
   </PropertyGroup>
 
   <!-- win-x64 publish, and a Windows `dotnet run` with no runtime identifier. Linux builds stay without the package. -->

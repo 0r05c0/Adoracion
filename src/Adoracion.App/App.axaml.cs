@@ -24,6 +24,8 @@ using Adoracion.Core.Themes;
 using Adoracion.Core.Media;
 using Adoracion.Core.Shell;
 using Adoracion.Infrastructure.Settings;
+using Adoracion.Core.Updates;
+using Adoracion.Infrastructure.Updates;
 using Adoracion.App.Views;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Services;
@@ -130,6 +132,13 @@ namespace Adoracion.App
                     var filePicker = (FilePickerService)provider.GetRequiredService<IFilePickerService>();
                     mainWindow.Initialize(filePicker);
                     mainWindow.UseScreenSelection(provider.GetRequiredService<ISettingsStore>());
+                    var releaseSource = new GitHubReleaseSource();
+                    var updateChannel = StartupSelection.Updates(
+                        OperatingSystem.IsWindows(),
+                        Environment.GetEnvironmentVariable("FLATPAK_ID"));
+                    IUpdateInstaller? updateInstaller = updateChannel == UpdateChannel.Windows
+                        ? new WindowsUpdateInstaller()
+                        : null;
                     mainWindow.UseSettings(() =>
                     {
                         var translations = provider.GetRequiredService<Translations>();
@@ -164,7 +173,13 @@ namespace Adoracion.App
                                 () => new ThemeCatalog(provider.GetRequiredService<ILoggingService>())
                                     .Discover(new[] { Path.Combine(AppDataLocation.GetDirectory(), "Themes") }),
                                 translations),
-                            new AboutSettingsViewModel(translations));
+                            new AboutSettingsViewModel(translations),
+                            new UpdatesSettingsViewModel(
+                                new UpdateCheck(releaseSource),
+                                updateChannel,
+                                translations,
+                                installer: updateInstaller,
+                                ui: provider.GetRequiredService<IUiScheduler>()));
                     });
 
                     splashModel.SetStatus("Splash_Hymns");

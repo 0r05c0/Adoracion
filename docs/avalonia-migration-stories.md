@@ -1378,7 +1378,7 @@ Appearance page (`Apariencia del Tema`), matching the settings reference image i
 
 - Windows: notify and offer to apply.
 - Plain Linux build: notify only. It does not apply updates.
-- Flatpak (`FLATPAK_ID` is set): the update check is off, because Flatpak updates the app.
+- Flatpak (`FLATPAK_ID` is set): the check still runs and shows a newer tag. It does not install, because Flatpak updates the app.
 
 **WPF sources:** `Services/UpdateCheckerService.cs`, `Services/IGitHubService.cs`
 
@@ -1389,12 +1389,12 @@ Appearance page (`Apariencia del Tema`), matching the settings reference image i
 - A higher tag is an update. An equal or lower tag is not.
 - A tag may start with `v`.
 - The apply adapter is not called by the compare method.
-- No check runs inside Flatpak. No apply runs on Linux.
+- Flatpak and Linux report a newer tag and do not apply it. Windows offers apply.
 
 **Required tests:**
 
 - Version table: older, equal, newer, `v` prefix, and a thrown client that becomes "no update".
-- Fake environment: Flatpak skips the check, plain Linux notifies without apply, Windows offers apply.
+- Fake environment: Flatpak and plain Linux notify without apply, Windows offers apply. The check calls the source on every channel.
 
 ## Story 34 — Visualizer
 

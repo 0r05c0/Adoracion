@@ -10,12 +10,15 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
+using Adoracion.Core.Updates;
 
 namespace Adoracion.Core.Tests;
 
@@ -59,8 +62,13 @@ public class SettingsViewModelTests
         withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "about");
         Assert.Same(about, withAbout.CurrentPage);
 
-        withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "updates");
-        Assert.Equal("Coming soon", Page(withAbout).Description);
+        var updates = new UpdatesSettingsViewModel(
+            new UpdateCheck(new SilentRelease()),
+            UpdateChannel.Linux,
+            local: new Version(0, 0, 0, 0));
+        var withUpdates = new SettingsViewModel(updates: updates);
+        withUpdates.SelectedPage = withUpdates.Pages.Single(page => page.Id == "updates");
+        Assert.Same(updates, withUpdates.CurrentPage);
 
         var text = new TextWallpaperViewModel(settings);
         var withText = new SettingsViewModel(text: text);
@@ -74,4 +82,9 @@ public class SettingsViewModelTests
 
     private static PlaceholderPageViewModel Page(SettingsViewModel viewModel) =>
         Assert.IsType<PlaceholderPageViewModel>(viewModel.CurrentPage);
+
+    private sealed class SilentRelease : IReleaseSource
+    {
+        public Task<AppRelease> GetLatestAsync() => Task.FromResult(new AppRelease("v0.0.0.0", null));
+    }
 }

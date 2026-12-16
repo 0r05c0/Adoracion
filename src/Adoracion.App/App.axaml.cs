@@ -88,7 +88,9 @@ namespace Adoracion.App
             services.AddSingleton<IUiScheduler, AvaloniaUiScheduler>();
             services.AddSingleton(provider => new AudienceViewModel(
                 provider.GetRequiredService<IPlaybackService>(),
-                provider.GetRequiredService<IUiScheduler>()));
+                provider.GetRequiredService<IUiScheduler>(),
+                // Twenty steps at 20 ms is about a 400 ms fade.
+                new TimerPlaybackClock(provider.GetRequiredService<IUiScheduler>(), 20)));
             services.AddSingleton<IPlaybackClock, TimerPlaybackClock>();
             // Each ramp step is 20 volume units. 100 ms per step is about half a second down and half a second up.
             services.AddSingleton(provider => new Crossfade(

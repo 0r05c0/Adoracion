@@ -127,6 +127,177 @@ public class AudienceViewModelTests
         }
     }
 
+    /// <summary>
+    /// Play fades the picture in over idle. Stop fades that picture back to idle.
+    /// </summary>
+    [Fact]
+    public void Play_fades_in_and_stop_fades_to_idle()
+    {
+        var image = TempImage();
+        var clock = new ManualPlaybackClock();
+        try
+        {
+            var audience = new AudienceViewModel(visuals: clock);
+            audience.Show(image);
+            Assert.Equal(0, audience.ImageOpacity);
+            Assert.False(audience.CoversIdle);
+            Assert.True(audience.IsImageVisible);
+
+            Finish(clock);
+            Assert.Equal(1, audience.ImageOpacity);
+            Assert.True(audience.CoversIdle);
+
+            audience.ClearPresentation();
+            Assert.Equal(AudiencePhase.ImageShowing, audience.Phase);
+            clock.Tick();
+            Assert.True(audience.ImageOpacity < 1);
+            Assert.False(audience.CoversIdle);
+
+            Finish(clock);
+            Assert.Equal(AudiencePhase.Idle, audience.Phase);
+            Assert.Equal(0, audience.ImageOpacity);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
+    /// <summary>
+    /// Next and previous dissolve one still into the next. The idle wallpaper stays covered.
+    /// </summary>
+    [Fact]
+    public void Next_still_fades_from_the_outgoing_picture()
+    {
+        var first = TempImage();
+        var second = TempImage();
+        var clock = new ManualPlaybackClock();
+        try
+        {
+            var audience = new AudienceViewModel(visuals: clock);
+            audience.Show(first);
+            Finish(clock);
+
+            audience.Show(second);
+            Assert.Equal(first, audience.ImagePath);
+            Assert.Equal(second, audience.IncomingImagePath);
+            Assert.Equal(1, audience.ImageOpacity);
+            Assert.Equal(0, audience.IncomingOpacity);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(first, audience.ImagePath);
+                Assert.Equal(1, audience.ImageOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+
+            Assert.Equal(second, audience.ImagePath);
+            Assert.False(audience.IsIncomingVisible);
+            Assert.True(audience.CoversIdle);
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+        }
+    }
+
+    /// <summary>
+    /// Next between videos fades the held frame off the new video. The idle wallpaper stays covered.
+    /// </summary>
+    [Fact]
+    public async Task Next_video_fades_the_held_frame_and_keeps_the_picture_covered()
+    {
+        var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        var audience = new AudienceViewModel(playback, visuals: clock);
+        audience.OutgoingHoldRequested += (_, _) => audience.ArmHold();
+
+        await playback.PlayAsync("sermon-a.mp4");
+        Finish(clock);
+        Assert.True(audience.CoversIdle);
+
+        audience.CaptureOutgoingVideo();
+        await playback.PlayAsync("sermon-b.mp4");
+        Assert.Equal(1, audience.VideoOpacity);
+        Assert.Equal(1, audience.HoldOpacity);
+        while (clock.IsRunning)
+        {
+            Assert.Equal(1, audience.VideoOpacity);
+            Assert.True(audience.CoversIdle);
+            clock.Tick();
+        }
+
+        Assert.Equal(0, audience.HoldOpacity);
+        Assert.True(audience.IsVideoVisible);
+        Assert.True(audience.CoversIdle);
+    }
+
+    /// <summary>
+    /// A video change without a copied frame stays on the picture. It does not open the idle wallpaper.
+    /// </summary>
+    [Fact]
+    public async Task Next_video_without_a_held_frame_does_not_reveal_idle()
+    {
+        var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        var audience = new AudienceViewModel(playback, visuals: clock);
+
+        await playback.PlayAsync("sermon-a.mp4");
+        Finish(clock);
+        await playback.PlayAsync("sermon-b.mp4");
+
+        Assert.Equal(1, audience.VideoOpacity);
+        Assert.True(audience.CoversIdle);
+        Assert.False(clock.IsRunning);
+        Assert.Equal(AudiencePhase.VideoPlaying, audience.Phase);
+    }
+
+    /// <summary>
+    /// A still and a video dissolve into each other. Idle stays covered for the whole change.
+    /// </summary>
+    [Fact]
+    public async Task Still_and_video_fade_into_each_other()
+    {
+        var image = TempImage();
+        var playback = new FakePlaybackService();
+        var clock = new ManualPlaybackClock();
+        try
+        {
+            var audience = new AudienceViewModel(playback, visuals: clock);
+            audience.Show(image);
+            Finish(clock);
+
+            await playback.PlayAsync("sermon.mp4");
+            Assert.Equal(1, audience.VideoOpacity);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, audience.VideoOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+
+            Assert.False(audience.IsImageVisible);
+            audience.Show(image);
+            Assert.Equal(1, audience.VideoOpacity);
+            Assert.Equal(0, audience.ImageOpacity);
+            while (clock.IsRunning)
+            {
+                Assert.Equal(1, audience.VideoOpacity);
+                Assert.True(audience.CoversIdle);
+                clock.Tick();
+            }
+
+            Assert.Equal(image, audience.ImagePath);
+            Assert.False(audience.IsVideoVisible);
+            Assert.True(audience.CoversIdle);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+    }
+
     private sealed class ListScheduler : Adoracion.Core.Scheduling.IUiScheduler
     {
         private readonly List<Action> _posted;
@@ -134,6 +305,15 @@ public class AudienceViewModelTests
         public ListScheduler(List<Action> posted) => _posted = posted;
 
         public void Post(Action action) => _posted.Add(action);
+    }
+
+    private static void Finish(ManualPlaybackClock clock)
+    {
+        var guard = 0;
+        while (clock.IsRunning && guard++ < 50)
+            clock.Tick();
+
+        Assert.False(clock.IsRunning);
     }
 
     private static string TempImage()

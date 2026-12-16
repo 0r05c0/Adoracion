@@ -126,6 +126,12 @@ public class VideoSurface : UserControl
     }
 
     /// <summary>
+    /// Gets the picture currently on the surface, so a fade can hold it while the next video starts.
+    /// </summary>
+    /// <returns>The current bitmap, or null when the surface is empty.</returns>
+    public Bitmap? Snapshot() => _image.Source as Bitmap;
+
+    /// <summary>
     /// Removes the picture so the surface matches a hidden audience video.
     /// </summary>
     public void Clear()

@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Threading;
 using System;
 using System.ComponentModel;
 using Adoracion.App.Controls;
@@ -20,6 +21,8 @@ namespace Adoracion.App.Views
         private readonly StillImageLoader _stills = new();
         private VideoSurface? _videoSurface;
         private ImageViewer? _imgViewer;
+        private ImageViewer? _incomingImage;
+        private Image? _holdFrame;
         private ImageViewer? _idleImage;
         private AudienceOverlayViewModel? _overlay;
         private OperatorHotkeys? _hotkeys;
@@ -32,8 +35,11 @@ namespace Adoracion.App.Views
             AddHandler(KeyDownEvent, OnAudienceKey, RoutingStrategies.Tunnel);
             _videoSurface = this.FindControl<VideoSurface>("VideoSurfaceControl");
             _imgViewer = this.FindControl<ImageViewer>("ImgViewer");
+            _incomingImage = this.FindControl<ImageViewer>("IncomingImage");
+            _holdFrame = this.FindControl<Image>("HoldFrame");
             _idleImage = this.FindControl<ImageViewer>("IdleImage");
             _imgViewer?.UseLoader(_stills);
+            _incomingImage?.UseLoader(_stills);
             _idleImage?.UseLoader(_stills);
         }
 
@@ -116,7 +122,7 @@ namespace Adoracion.App.Views
                 return;
 
             // The welcome sentence is for the idle screen. A playlist image or video covers it.
-            caption.IsVisible = _audience is null || (!_audience.IsImageVisible && !_audience.IsVideoVisible);
+            caption.IsVisible = _audience is null || !_audience.CoversIdle;
             if (_overlay is null)
                 return;
 
@@ -207,6 +213,7 @@ namespace Adoracion.App.Views
             {
                 _audience.PropertyChanged -= OnAudienceChanged;
                 _audience.ShowRequested -= OnShowRequested;
+                _audience.OutgoingHoldRequested -= OnOutgoingHold;
             }
 
             _audience = DataContext as AudienceViewModel;
@@ -214,7 +221,9 @@ namespace Adoracion.App.Views
             {
                 _audience.PropertyChanged += OnAudienceChanged;
                 _audience.ShowRequested += OnShowRequested;
+                _audience.OutgoingHoldRequested += OnOutgoingHold;
                 ApplyPlaylistImage();
+                ApplyIncomingImage();
                 ApplyIdleImage();
             }
 
@@ -233,14 +242,46 @@ namespace Adoracion.App.Views
         private void OnAudienceChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName is nameof(AudienceViewModel.ImagePath)
+                or nameof(AudienceViewModel.IsImageVisible))
+                ApplyPlaylistImage();
+
+            if (e.PropertyName is nameof(AudienceViewModel.IncomingImagePath)
+                or nameof(AudienceViewModel.IsIncomingVisible))
+                ApplyIncomingImage();
+
+            if (e.PropertyName is nameof(AudienceViewModel.IsHoldVisible))
+                ReleaseHold();
+
+            if (e.PropertyName is nameof(AudienceViewModel.CoversIdle)
                 or nameof(AudienceViewModel.Phase)
                 or nameof(AudienceViewModel.IsImageVisible)
                 or nameof(AudienceViewModel.IsVideoVisible))
             {
-                ApplyPlaylistImage();
                 ApplyIdleImage();
                 ApplyCaption();
             }
+        }
+
+        private void OnOutgoingHold(object? sender, EventArgs e)
+        {
+            // The bitmap belongs to the UI thread. A caller off that thread leaves the fade to run on the surface.
+            if (!Dispatcher.UIThread.CheckAccess())
+                return;
+
+            var shot = _videoSurface?.Snapshot();
+            if (shot is null || _holdFrame is null || sender is not AudienceViewModel audience)
+                return;
+
+            _holdFrame.Source = shot;
+            audience.ArmHold();
+        }
+
+        private void ReleaseHold()
+        {
+            if (_audience?.IsHoldVisible == true || _holdFrame is null)
+                return;
+
+            _holdFrame.Source = null;
         }
 
         private void ApplyPlaylistImage()
@@ -254,6 +295,17 @@ namespace Adoracion.App.Views
                 _imgViewer.Clear();
         }
 
+        private void ApplyIncomingImage()
+        {
+            if (_incomingImage is null)
+                return;
+
+            if (_audience?.IsIncomingVisible == true && _audience.IncomingImagePath is { } path)
+                _incomingImage.SetImage(path, StillDecodeWidth);
+            else
+                _incomingImage.Clear();
+        }
+
         private void ApplyIdleImage()
         {
             if (_idleImage is null)
@@ -261,8 +313,7 @@ namespace Adoracion.App.Views
 
             if (_overlay?.BackgroundPath is { Length: > 0 } path
                 && _audience is not null
-                && !_audience.IsImageVisible
-                && !_audience.IsVideoVisible)
+                && !_audience.CoversIdle)
             {
                 _idleImage.SetImage(path, StillDecodeWidth);
                 _idleImage.IsVisible = _idleImage.DecodedWidth > 0;

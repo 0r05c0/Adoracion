@@ -29,6 +29,7 @@ public sealed class Crossfade
     private readonly ISettingsStore _settings;
     private readonly IPlaybackClock _clock;
     private CancellationTokenSource _playCancel = new();
+    private Action? _beforePlay;
     private int[] _steps = [];
     private int _index;
     private int _target;
@@ -79,6 +80,7 @@ public sealed class Crossfade
         _target = targetVolume;
         _active = true;
         _running = false;
+        _beforePlay = null;
         _clock.Stop();
         await _playback.PlayAsync(path);
         if (!IsEnabled)
@@ -102,12 +104,14 @@ public sealed class Crossfade
     /// <param name="path">The next item.</param>
     /// <param name="volume">The operator volume. An in-progress fade keeps the volume it started from.</param>
     /// <param name="fadeOut">True when the current item is still playing, such as next, previous, or a library interrupt.</param>
+    /// <param name="beforePlay">Runs on the operator thread immediately before the engine opens the next file. The audience uses it to keep the outgoing video frame.</param>
     /// <returns>The transition task.</returns>
-    public async Task TransitionAsync(string path, int volume, bool fadeOut)
+    public async Task TransitionAsync(string path, int volume, bool fadeOut, Action? beforePlay = null)
     {
         var target = _active ? _target : Math.Clamp(volume, 0, 100);
         var from = Math.Clamp(_playback.Volume, 0, 100);
         var generation = Begin(target);
+        _beforePlay = beforePlay;
         if (!IsEnabled)
         {
             await PlayAsync(path, generation);
@@ -257,6 +261,7 @@ public sealed class Crossfade
     {
         _target = target;
         _active = true;
+        _beforePlay = null;
         var generation = ++_generation;
         _playCancel.Cancel();
         _playCancel = new CancellationTokenSource();
@@ -277,6 +282,10 @@ public sealed class Crossfade
     {
         if (generation != _generation)
             return;
+
+        var beforePlay = _beforePlay;
+        _beforePlay = null;
+        beforePlay?.Invoke();
 
         try
         {

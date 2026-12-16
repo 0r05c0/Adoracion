@@ -245,6 +245,34 @@ public class CrossfadeTests
     }
 
     /// <summary>
+    /// The outgoing picture is copied after the volume fade and before the engine opens the next file.
+    /// </summary>
+    [Fact]
+    public async Task Transition_copies_the_outgoing_picture_before_the_next_file_opens()
+    {
+        using var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+        var volumeAtCopy = -1;
+        var alreadyPlaying = true;
+
+        var transition = fade.TransitionAsync("next.mp4", 80, fadeOut: true, () =>
+        {
+            volumeAtCopy = playback.Volume;
+            alreadyPlaying = playback.Calls.Any(call => call.StartsWith("play:", StringComparison.Ordinal));
+        });
+        Finish(clock, transition);
+        await transition;
+
+        Assert.Equal(0, volumeAtCopy);
+        Assert.False(alreadyPlaying);
+        Assert.Contains("play:next.mp4", playback.Calls);
+    }
+
+    /// <summary>
     /// Stop during the fade-out restores the operator volume and does not start the next item.
     /// </summary>
     [Fact]

@@ -9,7 +9,10 @@
 
         <TextBlock Classes="section" Text="{Binding TextLabel}"/>
         <TextBlock Classes="muted" Text="{Binding TextDescription}" TextWrapping="Wrap" Margin="0,4,0,8"/>
-        <TextBox Classes="field" Text="{Binding Text, Mode=TwoWay}" AcceptsReturn="True" MinHeight="72" Margin="0,0,0,20" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="*,Auto" Width="416" HorizontalAlignment="Left" Margin="0,0,0,20">
+            <TextBox Classes="field" Text="{Binding Text, Mode=TwoWay}" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </Grid>
 
         <TextBlock Classes="field" Text="{Binding PositionLabel}" Margin="0,0,0,8"/>
         <Border Classes="monitor" HorizontalAlignment="Left" Margin="0,0,0,20">
@@ -103,10 +106,5 @@
         </Grid>
 
         <ToggleSwitch Content="{Binding BorderLabel}" IsChecked="{Binding Border, Mode=TwoWay}" Margin="0,16,0,20"/>
-
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"/>
-            <Button Classes="pill" Content="{Binding CancelText}" Command="{Binding CancelCommand}"/>
-        </StackPanel>
     </StackPanel>
 </UserControl>

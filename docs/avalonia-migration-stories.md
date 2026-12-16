@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 44 drives the operator bars and the playing-row bars from the playback port. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars and the playing-row bars from the playback port. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -31,6 +31,7 @@ Core defines operations, not engines.
 | `IFileReveal` | Explorer on Windows, `xdg-open` on Linux | `explorer.exe` outside the adapter |
 | `IDriveSource` | Windows and Linux volume rules | `WM_DEVICECHANGE` in shared code |
 | `IDisplayLayout` | Avalonia `TopLevel.Screens` | WinForms `Screen`, `HWND` |
+| `IThumbnailToolbarService` (story 45) | Windows taskbar thumbnail toolbar. No-op on Linux and macOS | `ITaskbarList3`, `HWND`, `WM_COMMAND`, and `HICON` outside the Windows adapter |
 
 Every engine delivers frames as a Core `VideoFrame` (width, height, stride, BGRA bytes). One Avalonia `VideoSurface` control paints them, on the operator window and on the audience window. No view references an engine library. `VideoView` and its floating-window overlay workaround are removed in story 15. Dependency injection registers the interface only. The composition root in `App.axaml.cs` may see the concrete adapter. View models and Core may not.
 
@@ -1795,6 +1796,74 @@ Bar brushes and sizes are `DynamicResource` keys in `DarkTheme.axaml`. Views do 
 - Fake levels move the card bars and the three row bars. Silence and stop reset them. A row that is not playing keeps its index.
 - A GStreamer launch description still contains `autoaudiosink` and a level branch. The test reads the string and does not build a pipeline.
 
+## Story 45 — Windows thumbnail buttons
+
+**Branch:** `story/45-thumbnail-toolbar`  
+**Depends on:** 12, 37, 39
+
+**User story:** As an operator, I want previous, play/pause, stop, and next on the Windows taskbar thumbnail, using the same actions as the transport bar.
+
+**Description:** The WPF app has no thumbnail toolbar. This story adds one. The caller talks to a port. Only the Windows adapter talks to the shell. Linux, Flatpak, and macOS register a no-op, so view models and the toolbar sync never branch on the operating system.
+
+`IThumbnailToolbarService` lives in `Adoracion.Core`:
+
+- `SetButtons` takes the button list.
+- `ClearButtons` hides the toolbar.
+- `ButtonClicked` reports the button id when the operator clicks one.
+
+`ThumbnailButton` carries the id, the tooltip text, the icon kind, and whether the button is enabled. The ids are `Previous`, `PlayPause`, `Stop`, and `Next`. The icon kinds are `Previous`, `Play`, `Pause`, `Stop`, and `Next`. The port has no window handle, no `HICON`, and no Avalonia type.
+
+`NullThumbnailToolbarService` lives in `Adoracion.Core`. `SetButtons` and `ClearButtons` return. `ButtonClicked` does not fire.
+
+`WindowsThumbnailToolbarService` lives in `Adoracion.App`, beside `WindowsFileReveal`. `Adoracion.Infrastructure` does not reference Avalonia, and this adapter needs the window. `App.axaml.cs` registers it the same way it registers `IFileReveal`: the Windows service on Windows, the null service on every other OS. `StartupSelection` names that choice. The view models do not call `OperatingSystem.IsWindows()`.
+
+The composition root calls `Bind` on the concrete Windows service with the operator window, from that window's `Opened` handler, when `TryGetPlatformHandle()` has a handle. The audience window and the splash are not bound. `Bind` is not on the port. It keeps the wndproc delegate alive on the service and installs `Win32Properties.AddWndProcHookCallback`. Calling that hook before the Win32 platform implementation exists drops the callback, so `Opened` is the point that has both the handle and the implementation. On close, the service removes the hook and releases the shell object.
+
+Shell rules, all inside the Windows adapter:
+
+- Create `ITaskbarList3` with `CoCreateInstance` (`CLSID_TaskbarList` `56FDF344-FD6D-11d0-958A-006097C9A090`, IID `EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF`) and call `HrInit` once. A failed `HrInit` leaves the toolbar absent and does not throw.
+- Add the buttons once the shell has created the taskbar button. `RegisterWindowMessage("TaskbarButtonCreated")` is that signal. `Opened` can run after the message has already been delivered, so `Bind` tries the add when buttons are already queued, and a failed add is retried when the message arrives. A successful add is never repeated.
+- `ThumbBarAddButtons` runs once per window, with at most 7 buttons. This story always sends the same four, in transport order: Previous, Play/Pause, Stop, Next. Later `SetButtons` calls go through `ThumbBarUpdateButtons` with those same ids. A list whose length differs from the added list is ignored.
+- `ClearButtons` updates those buttons to hidden (`THBF_HIDDEN`). The shell has no remove. A clear before the first add stays empty.
+- A click is `WM_COMMAND` (`0x0111`) with `HIWORD(wParam) == THBN_CLICKED` (`0x1800`) and `LOWORD(wParam)` equal to the button id. The hook handles that case and leaves every other message alone. Button ids sit in a private range so they do not collide with menu commands.
+- Buttons stay up after a click. Do not set `THBF_DISMISSONCLICK`.
+- The COM calls use `LibraryImport` and `ComWrappers`. The `THUMBBUTTON` layout is pack 8 and blittable: mask, id, bitmap, icon pointer, 260 `WCHAR`s, flags, with the pointer and the struct padded to 8 bytes (552 bytes on 64-bit). No `ComImport`, no `ByValTStr`, and no new package. The vtable order stays inside the adapter. `HrInit`, `ThumbBarAddButtons`, and `ThumbBarUpdateButtons` are the only methods this story calls.
+- Each icon is an `HICON` the adapter creates and destroys. Theme geometries are not the taskbar icons. A skin does not recolor this toolbar, and `docs/themes.md` gains no binding.
+
+`MediaThumbnailToolbar` is created in `OpenAudience` with the operator window's `PlayerViewModel`, its `PlaylistViewModel`, and the port. It is not a second resolve of those view models. It calls `SetButtons` when play state, the playlist count, or the held image changes, and `ClearButtons` when the operator window closes. A click runs the matching transport command: `PlayPreviousCommand`, `TogglePlayPauseCommand`, `StopCommand`, `PlayNextCommand`. Story 37 and story 39 stay inside those commands.
+
+The four buttons:
+
+- Previous, Play/Pause, Stop, Next, in that order.
+- Play/Pause shows the Play icon and `Tooltip_TaskbarPlay` while playback is stopped, including while an image is held. It shows the Pause icon and `Tooltip_TaskbarPause` while `IsPlaying` is true.
+- The other tooltips are `Tooltip_TaskbarPrevious`, `Tooltip_TaskbarStop`, and `Tooltip_TaskbarNext`, in English and Spanish.
+- An empty playlist disables all four and shows Play.
+- A playlist with rows enables Previous, Play/Pause, and Next. Stop is enabled while playing or while an image is held.
+
+**WPF sources:** none.
+
+**Avalonia destination:** `IThumbnailToolbarService` and `NullThumbnailToolbarService` in `Adoracion.Core`. `WindowsThumbnailToolbarService`, `MediaThumbnailToolbar`, and the registration in `App.axaml.cs`. Tooltip keys in `resources/Languages.json`.
+
+**Acceptance criteria:**
+
+- The port is `SetButtons`, `ClearButtons`, and `ButtonClicked`. View models do not reference Avalonia, a window handle, or `OperatingSystem.IsWindows()`.
+- Windows registers the shell adapter. Linux and macOS register the null service. The null service accepts `SetButtons` and `ClearButtons` and never raises a click.
+- The operator window is the only bound window. `Bind` runs from that window's `Opened` handler.
+- The toolbar is Previous, Play/Pause, Stop, Next. Playing shows Pause. Stopped, and a held image, show Play.
+- An empty playlist disables all four. Stop is enabled while playing or while an image is held.
+- A click runs that transport command once. The preview stays open.
+- The first successful shell add is the only add. Later updates, and a clear, use the update method. A clear hides the buttons.
+- A failed `HrInit` does not throw. Tests do not call `CoCreateInstance` and do not open a window.
+
+**Required tests:**
+
+- Fakes only. No Avalonia window, no taskbar, and no `ole32`.
+- The null service ignores set and clear.
+- Playing records a Pause icon. Stopped, and a held image, record a Play icon. An empty playlist records four disabled buttons. Stop is enabled for playback and for a held image.
+- A raised click runs Previous, Play/Pause, Stop, or Next once. Closing the operator window clears the toolbar.
+- The command decoder maps `THBN_CLICKED` and one of the four ids to that button. Another `WM_COMMAND`, and any other message, map to no button.
+- The button struct size is 552.
+
 ## Future: macOS
 
 Not a current pull request. The ports from the Windows and Linux work stay as they are.
@@ -1804,5 +1873,6 @@ Not a current pull request. The ports from the Windows and Linux work stay as th
 - `IDriveSource` adapter for `/Volumes`.
 - A native engine adapter (AVFoundation) that produces `VideoFrame`, and optional LibVLC macOS binaries inside the LibVLC adapter.
 - There is no Flatpak equivalent.
+- Story 45's no-op stays the thumbnail toolbar. There is no Dock button bar in that story.
 
 Do not start this work while stories 1–36 are open.

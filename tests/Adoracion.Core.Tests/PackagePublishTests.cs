@@ -68,6 +68,18 @@ public class PackagePublishTests
         Assert.DoesNotContain("osx", workflow, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// The desktop project is a Windows application, so opening it does not allocate a console.
+    /// </summary>
+    [Fact]
+    public void App_is_a_windows_desktop_executable()
+    {
+        var root = FindRepositoryRoot();
+        var project = File.ReadAllText(Path.Combine(root, "src", "Adoracion.App", "Adoracion.App.csproj"));
+
+        Assert.Contains("<OutputType>WinExe</OutputType>", project, StringComparison.Ordinal);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

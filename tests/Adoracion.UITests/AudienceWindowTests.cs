@@ -28,6 +28,18 @@ namespace Adoracion.UITests;
 public class AudienceWindowTests
 {
     /// <summary>
+    /// The audience window paints the picture. It does not host visualizer bars.
+    /// </summary>
+    [AvaloniaFact]
+    public void Audience_window_does_not_show_visualizer_bars()
+    {
+        var window = new MediaWindow { DataContext = new AudienceViewModel() };
+        window.Show();
+        Assert.Null(window.FindControl<Control>("VisualizerHost"));
+        window.Shutdown();
+    }
+
+    /// <summary>
     /// The image control is visible only while an image is showing. The surface is visible only for video.
     /// </summary>
     [AvaloniaFact]

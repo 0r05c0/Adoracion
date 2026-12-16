@@ -280,19 +280,10 @@
         <Setter Property="VerticalAlignment" Value="Bottom"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
     </Style>
-    <Style Selector="Border.visualizer-bar">
-        <Setter Property="Width" Value="8"/>
-        <Setter Property="Background" Value="{DynamicResource Primary}"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
-        <Setter Property="VerticalAlignment" Value="Bottom"/>
-    </Style>
-    <Style Selector="Border.level-bar">
+    <Style Selector="controls|LevelBar.level-bar">
         <Setter Property="Width" Value="{DynamicResource Size_VisualizerBarWidth}"/>
         <Setter Property="Height" Value="{DynamicResource Size_VisualizerBarHeight}"/>
-        <Setter Property="Background" Value="{DynamicResource VisualizerBar}"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_VisualizerBar}"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
-        <Setter Property="RenderTransformOrigin" Value="50%,100%"/>
     </Style>
     <Style Selector="Border.mini-level-bar">
         <Setter Property="Width" Value="{DynamicResource Size_MiniVisualizerBarWidth}"/>
@@ -300,7 +291,43 @@
         <Setter Property="Background" Value="{DynamicResource MiniVisualizerBar}"/>
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_VisualizerBar}"/>
         <Setter Property="VerticalAlignment" Value="Bottom"/>
-        <Setter Property="RenderTransformOrigin" Value="50%,100%"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.mini-level-bar.a">
+        <Style.Animations>
+            <Animation Duration="0:0:0.6" IterationCount="Infinite" PlaybackDirection="Alternate">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Height" Value="4"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Height" Value="12"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Border.mini-level-bar.b">
+        <Style.Animations>
+            <Animation Duration="0:0:0.4" IterationCount="Infinite" PlaybackDirection="Alternate">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Height" Value="2"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Height" Value="10"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+    <Style Selector="Border.mini-level-bar.c">
+        <Style.Animations>
+            <Animation Duration="0:0:0.5" IterationCount="Infinite" PlaybackDirection="Alternate">
+                <KeyFrame Cue="0%">
+                    <Setter Property="Height" Value="5"/>
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="Height" Value="11"/>
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
     </Style>
     <Style Selector="Button.primary">
         <Setter Property="MinHeight" Value="36"/>
@@ -893,12 +920,10 @@
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:Double" x:CompileBindings="False">
-                                            <Border Classes="level-bar">
-                                                <Border.RenderTransform>
-                                                    <ScaleTransform ScaleY="{Binding}"/>
-                                                </Border.RenderTransform>
-                                            </Border>
+                                        <DataTemplate x:DataType="vm:LevelMark" x:CompileBindings="False">
+                                            <controls:LevelBar Classes="level-bar" Scale="{Binding Scale}">
+                                                <Border Background="{DynamicResource VisualizerBar}" CornerRadius="{DynamicResource Radius_VisualizerBar}"/>
+                                            </controls:LevelBar>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

@@ -10,7 +10,6 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
-using System.Collections.Generic;
 using System.ComponentModel;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
@@ -70,46 +69,21 @@ public sealed class PlaylistItem : INotifyPropertyChanged
     public bool IsCurrent => Entry.File.IsNowPlaying;
 
     /// <summary>
-    /// Gets whether the index column shows the three bars instead of <see cref="Index"/>.
+    /// Gets whether the index column shows the animated mark instead of <see cref="Index"/>.
     /// </summary>
     public bool ShowsBars { get; private set; }
 
-    private IReadOnlyList<double> _rowBars = VisualizerBars.Scale(null, VisualizerBars.RowCount);
-
     /// <summary>
-    /// Gets the three bar scales for this row. They stay short until this row is the one playing.
+    /// Shows the animated mark in place of the index, or puts the index back.
     /// </summary>
-    public IReadOnlyList<double> RowBars => _rowBars;
-
-    /// <summary>
-    /// Shows <paramref name="bars"/> in place of the index, or puts the index back.
-    /// </summary>
-    /// <param name="show">True when this row is the one playing.</param>
-    /// <param name="bars">The three scales. Ignored when <paramref name="show"/> is false.</param>
-    public void SetBars(bool show, IReadOnlyList<double> bars)
+    /// <param name="playing">True when this row is the one playing.</param>
+    public void SetPlaying(bool playing)
     {
-        var next = show ? bars : VisualizerBars.Scale(null, VisualizerBars.RowCount);
-        if (ShowsBars == show && SameBars(next))
+        if (ShowsBars == playing)
             return;
 
-        ShowsBars = show;
-        _rowBars = next;
+        ShowsBars = playing;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShowsBars)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowBars)));
-    }
-
-    private bool SameBars(IReadOnlyList<double> bars)
-    {
-        if (bars.Count != _rowBars.Count)
-            return false;
-
-        for (var index = 0; index < bars.Count; index++)
-        {
-            if (bars[index] != _rowBars[index])
-                return false;
-        }
-
-        return true;
     }
 
     /// <summary>

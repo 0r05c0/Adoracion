@@ -37,6 +37,7 @@ namespace Adoracion.App.ViewModels
         private readonly PlaylistSession _playlist;
         private readonly Crossfade? _crossfade;
         private readonly AudienceViewModel? _audience;
+        private readonly LevelMark[] _cardBars = VisualizerBars.Marks(VisualizerBars.CardCount);
         private readonly EventHandler _playbackStateChangedHandler;
         private bool _isUpdatingFromClock;
         private bool _endOfTrackRaised;
@@ -78,9 +79,9 @@ namespace Adoracion.App.ViewModels
         }
 
         /// <summary>
-        /// Gets the card bars, as a fraction of the theme height. Silence and stop stay at the short rest height.
+        /// Gets the card bars. Each <see cref="LevelMark.Scale"/> is a fraction of the theme height. Silence and stop stay at the short rest height.
         /// </summary>
-        public IReadOnlyList<double> CardBars { get; private set; } = VisualizerBars.Scale(null, VisualizerBars.CardCount);
+        public IReadOnlyList<LevelMark> CardBars => _cardBars;
 
         /// <summary>
         /// Gets the time still to play, in the transport format.
@@ -411,8 +412,9 @@ namespace Adoracion.App.ViewModels
 
         private void PullBars()
         {
-            CardBars = VisualizerBars.Scale(_playbackService.VisualizerLevels, VisualizerBars.CardCount);
-            OnPropertyChanged(nameof(CardBars));
+            var scales = VisualizerBars.Scale(_playbackService.VisualizerLevels, _cardBars.Length);
+            for (var index = 0; index < _cardBars.Length; index++)
+                _cardBars[index].Scale = scales[index];
         }
     }
 }

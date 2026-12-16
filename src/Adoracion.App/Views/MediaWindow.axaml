@@ -11,7 +11,6 @@
     <local:ImageViewer x:Name="IdleImage" IsVisible="False"/>
     <controls:VideoSurface x:Name="VideoSurfaceControl" IsVisible="{Binding IsVideoVisible}"/>
     <local:ImageViewer x:Name="ImgViewer" IsVisible="{Binding IsImageVisible}"/>
-    <local:VisualizerView x:Name="VisualizerHost" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24"/>
     <Button x:Name="OverlayClose" x:CompileBindings="False" Content="Close" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="24"
             Command="{Binding CloseCommand}" IsVisible="{Binding ControlsVisible}" />
     <StackPanel x:Name="AudienceOverlay" x:CompileBindings="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24">

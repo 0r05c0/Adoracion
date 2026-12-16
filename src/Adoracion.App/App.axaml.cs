@@ -209,9 +209,6 @@ namespace Adoracion.App
                     {
                         DataContext = audience
                     };
-                    mediaWindow.AttachVisualizer(new VisualizerViewModel(
-                        playback,
-                        provider.GetRequiredService<IUiScheduler>()));
                     mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
                         playback,
                         AudienceAppearance.Read(provider.GetRequiredService<ISettingsStore>()),

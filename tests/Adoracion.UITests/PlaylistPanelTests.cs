@@ -116,6 +116,39 @@ public class PlaylistPanelTests
     }
 
     /// <summary>
+    /// The playing row hides its index and shows the three animated bars. A quiet row keeps the index.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Playing_row_shows_the_animated_mark()
+    {
+        var session = new PlaylistSession();
+        var viewModel = new PlaylistViewModel(session, new IdlePlayback(), new IdleDialog());
+        viewModel.Add(File("Holy"));
+        var view = new PlaylistView { DataContext = viewModel, Width = 480, Height = 320 };
+        var window = new Window { Content = view, Width = 480, Height = 320 };
+        window.Show();
+
+        var list = view.FindControl<ListBox>("PlaylistItems")!;
+        var quiet = list.ContainerFromIndex(0)!;
+        Assert.True(quiet.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == "1").IsVisible);
+        Assert.False(Mark(quiet).IsVisible);
+
+        await viewModel.PlayFromLibraryAsync(File("Holy"));
+        window.UpdateLayout();
+
+        var playing = list.ContainerFromIndex(0)!;
+        Assert.False(playing.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == "1").IsVisible);
+        var mark = Mark(playing);
+        Assert.True(mark.IsVisible);
+        var bars = mark.GetVisualDescendants().OfType<Border>().ToList();
+        Assert.Equal(3, bars.Count);
+        Assert.Contains(bars, border => border.Classes.Contains("a"));
+        Assert.Contains(bars, border => border.Classes.Contains("b"));
+        Assert.Contains(bars, border => border.Classes.Contains("c"));
+        window.Close();
+    }
+
+    /// <summary>
     /// Dragging a row onto another row reorders the playlist. A click does not.
     /// </summary>
     [AvaloniaFact]
@@ -364,6 +397,10 @@ public class PlaylistPanelTests
         var row = Assert.IsAssignableFrom<ListBoxItem>(list.ContainerFromIndex(index));
         return row.TranslatePoint(new Point(24, row.Bounds.Height / 2), window)!.Value;
     }
+
+    private static StackPanel Mark(Control row) =>
+        row.GetVisualDescendants().OfType<StackPanel>().Single(panel =>
+            panel.GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("mini-level-bar")));
 
     private static MediaFile File(string name) => new()
     {

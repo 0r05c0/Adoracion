@@ -13,7 +13,7 @@
 namespace Adoracion.Core.Tests;
 
 /// <summary>
-/// Checks the Windows application icon sizes, colors, and centering.
+/// Checks the Windows application icon sizes, colors, centering, and corner radius.
 /// </summary>
 public class AppIconTests
 {
@@ -27,6 +27,9 @@ public class AppIconTests
     private const byte BackgroundGreen = 51;
     private const byte BackgroundBlue = 171;
 
+    // Corner radius as a fraction of the icon width.
+    private const double CornerRadiusFraction = 0.2237;
+
     private static readonly string[] WindowFiles =
     {
         "MainWindow.axaml",
@@ -38,7 +41,7 @@ public class AppIconTests
     };
 
     /// <summary>
-    /// The icon carries every Windows 11 size, keeps the v1 purple and white, and centers the mark.
+    /// The icon carries every Windows 11 size, keeps the v1 purple and white, centers the mark, and rounds the plate.
     /// </summary>
     [Fact]
     public void Icon_matches_windows_11_sizes_and_centers_the_logo()
@@ -63,11 +66,17 @@ public class AppIconTests
 
         foreach (var image in images)
         {
-            var corner = image.Pixel(0, 0);
-            Assert.Equal(BackgroundRed, corner.Red);
-            Assert.Equal(BackgroundGreen, corner.Green);
-            Assert.Equal(BackgroundBlue, corner.Blue);
-            Assert.Equal(255, corner.Alpha);
+            Assert.True(image.Pixel(0, 0).Alpha <= 16, $"The {image.Size}px top-left corner is filled in.");
+            Assert.True(image.Pixel(image.Size - 1, 0).Alpha <= 16, $"The {image.Size}px top-right corner is filled in.");
+            Assert.True(image.Pixel(0, image.Size - 1).Alpha <= 16, $"The {image.Size}px bottom-left corner is filled in.");
+            Assert.True(image.Pixel(image.Size - 1, image.Size - 1).Alpha <= 16, $"The {image.Size}px bottom-right corner is filled in.");
+
+            var plate = image.Pixel(image.Size / 2, 1);
+            Assert.Equal(BackgroundRed, plate.Red);
+            Assert.Equal(BackgroundGreen, plate.Green);
+            Assert.Equal(BackgroundBlue, plate.Blue);
+            Assert.Equal(255, plate.Alpha);
+            AssertRoundedCorner(image);
 
             var (left, right, top, bottom, hasWhite) = InkPadding(image);
             Assert.Equal(left, right);
@@ -90,6 +99,9 @@ public class AppIconTests
             for (var x = 0; x < image.Size; x++)
             {
                 var pixel = image.Pixel(x, y);
+                if (pixel.Alpha < 32)
+                    continue;
+
                 if (pixel.Red > 240 && pixel.Green > 240 && pixel.Blue > 240)
                     hasWhite = true;
 
@@ -107,6 +119,23 @@ public class AppIconTests
         }
 
         return (minX, image.Size - 1 - maxX, minY, image.Size - 1 - maxY, hasWhite);
+    }
+
+    private static void AssertRoundedCorner(IconImage image)
+    {
+        var radius = image.Size * CornerRadiusFraction;
+        var expected = radius * (1 - 1 / Math.Sqrt(2));
+        var firstOpaque = -1;
+        for (var step = 0; step < image.Size; step++)
+        {
+            if (image.Pixel(step, step).Alpha > 128)
+            {
+                firstOpaque = step;
+                break;
+            }
+        }
+
+        Assert.InRange((double)firstOpaque, expected - 1, expected + 1);
     }
 
     private static IconImage[] ReadIcon(byte[] file)

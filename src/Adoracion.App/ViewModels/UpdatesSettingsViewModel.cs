@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Adoracion.Core.Localization;
+using Adoracion.Core.Scheduling;
 using Adoracion.Core.Updates;
 
 namespace Adoracion.App.ViewModels;
@@ -28,6 +29,7 @@ public partial class UpdatesSettingsViewModel : ObservableObject
     private readonly UpdateCheck _check;
     private readonly UpdateChannel _channel;
     private readonly IUpdateInstaller? _installer;
+    private readonly IUiScheduler _ui;
     private readonly Version _local;
     private readonly string _checking;
     private readonly string _none;
@@ -44,16 +46,19 @@ public partial class UpdatesSettingsViewModel : ObservableObject
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
     /// <param name="local">The running version. Null uses the application assembly.</param>
     /// <param name="installer">The Windows installer. Null hides the install button.</param>
+    /// <param name="ui">Posts download progress onto the operator thread. Tests omit it and the report runs inline.</param>
     public UpdatesSettingsViewModel(
         UpdateCheck check,
         UpdateChannel channel,
         Translations? translations = null,
         Version? local = null,
-        IUpdateInstaller? installer = null)
+        IUpdateInstaller? installer = null,
+        IUiScheduler? ui = null)
     {
         _check = check;
         _channel = channel;
         _installer = installer;
+        _ui = ui ?? new ImmediateScheduler();
         _local = local ?? AssemblyVersion();
         Title = Text(translations, "Section_Updates_Title", "Check for Updates");
         Description = Text(translations, "Section_Updates_Description", "Keep Adoracion up to date with the latest features.");
@@ -186,13 +191,14 @@ public partial class UpdatesSettingsViewModel : ObservableObject
         ProgressText = _downloading;
         try
         {
-            var progress = new Progress<int>(value =>
+            // Progress<T> posts when a sync context exists, so the percentage would still be 0 when the installer returns.
+            var progress = new DirectProgress(value => _ui.Post(() =>
             {
                 Progress = value;
                 ProgressText = $"{_downloading} {value}%";
                 if (value >= 100)
                     StatusText = _installing;
-            });
+            }));
             await _installer.InstallAsync(_package, progress).ConfigureAwait(true);
         }
         finally
@@ -210,4 +216,13 @@ public partial class UpdatesSettingsViewModel : ObservableObject
 
     private static Version AssemblyVersion() =>
         typeof(UpdatesSettingsViewModel).Assembly.GetName().Version ?? new Version(0, 0);
+
+    private sealed class DirectProgress : IProgress<int>
+    {
+        private readonly Action<int> _report;
+
+        public DirectProgress(Action<int> report) => _report = report;
+
+        public void Report(int value) => _report(value);
+    }
 }

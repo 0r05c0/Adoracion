@@ -178,7 +178,8 @@ namespace Adoracion.App
                                 new UpdateCheck(releaseSource),
                                 updateChannel,
                                 translations,
-                                installer: updateInstaller));
+                                installer: updateInstaller,
+                                ui: provider.GetRequiredService<IUiScheduler>()));
                     });
 
                     splashModel.SetStatus("Splash_Hymns");

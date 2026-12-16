@@ -102,7 +102,12 @@ namespace Adoracion.App.Views
         private void ApplyCaption()
         {
             var caption = this.FindControl<AudienceCaption>("OverlayText");
-            if (caption is null || _overlay is null)
+            if (caption is null)
+                return;
+
+            // The welcome sentence is for the idle screen. A playlist image or video covers it.
+            caption.IsVisible = _audience is null || (!_audience.IsImageVisible && !_audience.IsVideoVisible);
+            if (_overlay is null)
                 return;
 
             var (width, height) = CaptionFrame();
@@ -208,6 +213,8 @@ namespace Adoracion.App.Views
                 ApplyPlaylistImage();
                 ApplyIdleImage();
             }
+
+            ApplyCaption();
         }
 
         /// <inheritdoc />
@@ -228,6 +235,7 @@ namespace Adoracion.App.Views
             {
                 ApplyPlaylistImage();
                 ApplyIdleImage();
+                ApplyCaption();
             }
         }
 

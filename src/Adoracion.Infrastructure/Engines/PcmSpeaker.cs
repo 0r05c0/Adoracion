@@ -16,13 +16,17 @@ namespace Adoracion.Infrastructure.Engines;
 
 /// <summary>
 /// Plays signed 16-bit PCM that a LibVLC audio callback copied. The callback replaces LibVLC's own output, so the samples have to be written here or the speakers stay silent.
+/// The callback waits once <see cref="TargetLatencyMs"/> is queued. LibVLC drops a block that gets too far ahead or arrives late, and a short queue keeps the clock inside that window.
 /// </summary>
 internal sealed class PcmSpeaker : IDisposable
 {
-    private const int Slots = 4;
+    private const int Slots = 32;
     private const uint WaveMapper = 0xFFFFFFFF;
     private const uint HeaderDone = 1;
     private const int PulsePlayback = 1;
+
+    /// <summary>Gets how much audio stays queued. The callback blocks past this so playback stays continuous.</summary>
+    internal const int TargetLatencyMs = 200;
 
     /// <summary>Gets the wave format tag for 16-bit integer PCM.</summary>
     internal const ushort PcmFormatTag = 1;
@@ -32,15 +36,52 @@ internal sealed class PcmSpeaker : IDisposable
     private static readonly int WaveFlagsOffset = (int)Marshal.OffsetOf<WaveHeader>(nameof(WaveHeader.Flags));
 
     private readonly object _gate = new();
+    private readonly int _sampleRate;
+    private readonly int _channels;
     private IntPtr _pulse;
     private IntPtr _wave;
     private readonly Slot[] _slots = new Slot[Slots];
     private bool _disposed;
+    private bool _paused;
 
-    private PcmSpeaker(IntPtr pulse, IntPtr wave)
+    private PcmSpeaker(IntPtr pulse, IntPtr wave, int sampleRate, int channels)
     {
         _pulse = pulse;
         _wave = wave;
+        _sampleRate = sampleRate;
+        _channels = channels;
+    }
+
+    /// <summary>
+    /// Gets the byte count of <paramref name="milliseconds"/> of 16-bit PCM.
+    /// </summary>
+    /// <param name="sampleRate">The stream rate.</param>
+    /// <param name="channels">The channel count.</param>
+    /// <param name="milliseconds">The duration.</param>
+    /// <returns>The size in bytes.</returns>
+    internal static int LatencyBytes(int sampleRate, int channels, int milliseconds)
+    {
+        if (sampleRate < 1 || channels < 1 || milliseconds < 1)
+            return 0;
+
+        return sampleRate * channels * sizeof(short) * milliseconds / 1000;
+    }
+
+    /// <summary>
+    /// Gets whether <paramref name="incomingBytes"/> can join the queue without passing <paramref name="limit"/>.
+    /// The first two blocks are always accepted, so the device still has the next block when the current one finishes.
+    /// </summary>
+    /// <param name="queuedBytes">Bytes already in the device.</param>
+    /// <param name="queuedBlocks">Blocks already in the device.</param>
+    /// <param name="incomingBytes">The next block.</param>
+    /// <param name="limit">The target queue size.</param>
+    /// <returns>True when the block should be written now.</returns>
+    internal static bool FitsLatency(int queuedBytes, int queuedBlocks, int incomingBytes, int limit)
+    {
+        if (incomingBytes <= 0 || queuedBlocks < 2)
+            return true;
+
+        return queuedBytes + incomingBytes <= limit;
     }
 
     /// <summary>
@@ -64,11 +105,20 @@ internal sealed class PcmSpeaker : IDisposable
                 Rate = (uint)sampleRate,
                 Channels = (byte)Math.Min(channels, 8)
             };
-            var handle = pa_simple_new(IntPtr.Zero, "Adoracion", PulsePlayback, IntPtr.Zero, "Playback", ref spec, IntPtr.Zero, IntPtr.Zero, out _);
+            var buffered = LatencyBytes(sampleRate, channels, TargetLatencyMs);
+            var attributes = new PaBufferAttr
+            {
+                MaxLength = (uint)buffered * 4,
+                TargetLength = (uint)buffered,
+                PreBuf = (uint)buffered,
+                MinReq = (uint)Math.Max(buffered / 4, channels * sizeof(short)),
+                FragSize = (uint)buffered
+            };
+            var handle = pa_simple_new(IntPtr.Zero, "Adoracion", PulsePlayback, IntPtr.Zero, "Playback", ref spec, IntPtr.Zero, ref attributes, out _);
             if (handle == IntPtr.Zero)
                 return false;
 
-            speaker = new PcmSpeaker(handle, IntPtr.Zero);
+            speaker = new PcmSpeaker(handle, IntPtr.Zero, sampleRate, channels);
             return true;
         }
 
@@ -87,7 +137,7 @@ internal sealed class PcmSpeaker : IDisposable
             if (waveOutOpen(out var handle, WaveMapper, ref format, IntPtr.Zero, IntPtr.Zero, 0) != 0 || handle == IntPtr.Zero)
                 return false;
 
-            speaker = new PcmSpeaker(IntPtr.Zero, handle);
+            speaker = new PcmSpeaker(IntPtr.Zero, handle, sampleRate, channels);
             return true;
         }
 
@@ -112,7 +162,8 @@ internal sealed class PcmSpeaker : IDisposable
 
         var bytes = new byte[interleaved.Length * sizeof(short)];
         MemoryMarshal.Cast<short, byte>(interleaved).CopyTo(bytes);
-        lock (_gate)
+        Monitor.Enter(_gate);
+        try
         {
             if (_disposed)
                 return;
@@ -135,11 +186,88 @@ internal sealed class PcmSpeaker : IDisposable
             if (_wave == IntPtr.Zero)
                 return;
 
-            var slot = FreeSlot();
+            var slot = AcquireSlot(bytes.Length);
             if (slot < 0)
                 return;
 
             WriteWave(slot, bytes);
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
+        }
+    }
+
+    /// <summary>
+    /// Holds the queued audio. Pulse discards its buffer. waveOut pauses in place.
+    /// </summary>
+    public void Pause()
+    {
+        Monitor.Enter(_gate);
+        try
+        {
+            if (_disposed || _paused)
+                return;
+
+            _paused = true;
+            if (_pulse != IntPtr.Zero)
+                pa_simple_flush(_pulse, out _);
+
+            if (_wave != IntPtr.Zero)
+                waveOutPause(_wave);
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
+        }
+    }
+
+    /// <summary>
+    /// Continues audio held by <see cref="Pause"/>.
+    /// </summary>
+    public void Resume()
+    {
+        Monitor.Enter(_gate);
+        try
+        {
+            if (_disposed || !_paused)
+                return;
+
+            _paused = false;
+            if (_wave != IntPtr.Zero)
+                waveOutRestart(_wave);
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
+        }
+    }
+
+    /// <summary>
+    /// Drops audio still queued. The next write starts at the new position.
+    /// </summary>
+    public void Flush()
+    {
+        Monitor.Enter(_gate);
+        try
+        {
+            if (_disposed)
+                return;
+
+            if (_pulse != IntPtr.Zero)
+                pa_simple_flush(_pulse, out _);
+
+            if (_wave == IntPtr.Zero)
+                return;
+
+            waveOutReset(_wave);
+            ReapDone();
+            if (_paused)
+                waveOutPause(_wave);
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
         }
     }
 
@@ -162,29 +290,91 @@ internal sealed class PcmSpeaker : IDisposable
 
             if (_wave != IntPtr.Zero)
             {
-                for (var index = 0; index < _slots.Length; index++)
-                    ReleaseSlot(index);
-
+                waveOutReset(_wave);
+                ReapDone();
                 waveOutClose(_wave);
                 _wave = IntPtr.Zero;
             }
         }
     }
 
-    private int FreeSlot()
+    private int AcquireSlot(int incomingBytes)
+    {
+        var limit = LatencyBytes(_sampleRate, _channels, TargetLatencyMs);
+        for (var spin = 0; spin < 500; spin++)
+        {
+            if (_disposed || _wave == IntPtr.Zero)
+                return -1;
+
+            ReapDone();
+            if (_paused || FitsLatency(QueuedBytes(), QueuedBlocks(), incomingBytes, limit))
+            {
+                var free = FindFreeSlot();
+                if (free >= 0)
+                    return free;
+            }
+
+            // The driver marks a header done on its own thread. Sleep outside the lock so close can run.
+            Monitor.Exit(_gate);
+            try
+            {
+                Thread.Sleep(4);
+            }
+            finally
+            {
+                Monitor.Enter(_gate);
+            }
+        }
+
+        return -1;
+    }
+
+    private int QueuedBytes()
+    {
+        var total = 0;
+        for (var index = 0; index < _slots.Length; index++)
+        {
+            if (_slots[index].Header != IntPtr.Zero)
+                total += _slots[index].Bytes.Length;
+        }
+
+        return total;
+    }
+
+    private int QueuedBlocks()
+    {
+        var count = 0;
+        for (var index = 0; index < _slots.Length; index++)
+        {
+            if (_slots[index].Header != IntPtr.Zero)
+                count++;
+        }
+
+        return count;
+    }
+
+    private void ReapDone()
+    {
+        for (var index = 0; index < _slots.Length; index++)
+        {
+            if (_slots[index].Header == IntPtr.Zero)
+                continue;
+
+            var flags = Marshal.ReadInt32(_slots[index].Header, WaveFlagsOffset);
+            if ((flags & HeaderDone) == 0)
+                continue;
+
+            waveOutUnprepareHeader(_wave, _slots[index].Header, (uint)Marshal.SizeOf<WaveHeader>());
+            ReleaseSlot(index);
+        }
+    }
+
+    private int FindFreeSlot()
     {
         for (var index = 0; index < _slots.Length; index++)
         {
             if (_slots[index].Header == IntPtr.Zero)
                 return index;
-
-            var flags = Marshal.ReadInt32(_slots[index].Header, WaveFlagsOffset);
-            if ((flags & HeaderDone) != 0)
-            {
-                waveOutUnprepareHeader(_wave, _slots[index].Header, (uint)Marshal.SizeOf<WaveHeader>());
-                ReleaseSlot(index);
-                return index;
-            }
         }
 
         return -1;
@@ -245,6 +435,16 @@ internal sealed class PcmSpeaker : IDisposable
         public byte Channels;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct PaBufferAttr
+    {
+        public uint MaxLength;
+        public uint TargetLength;
+        public uint PreBuf;
+        public uint MinReq;
+        public uint FragSize;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct WaveFormatEx
     {
@@ -279,11 +479,14 @@ internal sealed class PcmSpeaker : IDisposable
         string streamName,
         ref PaSampleSpec spec,
         IntPtr channelMap,
-        IntPtr attributes,
+        ref PaBufferAttr attributes,
         out int error);
 
     [DllImport("libpulse-simple.so.0")]
     private static extern int pa_simple_write(IntPtr simple, IntPtr data, nuint bytes, out int error);
+
+    [DllImport("libpulse-simple.so.0")]
+    private static extern int pa_simple_flush(IntPtr simple, out int error);
 
     [DllImport("libpulse-simple.so.0")]
     private static extern void pa_simple_free(IntPtr simple);
@@ -299,6 +502,15 @@ internal sealed class PcmSpeaker : IDisposable
 
     [DllImport("winmm.dll")]
     private static extern uint waveOutUnprepareHeader(IntPtr handle, IntPtr header, uint size);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutPause(IntPtr handle);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutRestart(IntPtr handle);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveOutReset(IntPtr handle);
 
     [DllImport("winmm.dll")]
     private static extern uint waveOutClose(IntPtr handle);

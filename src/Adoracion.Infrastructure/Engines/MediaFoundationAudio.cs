@@ -29,6 +29,9 @@ internal sealed class MediaFoundationAudio : IDisposable
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PauseTimeout = TimeSpan.FromSeconds(1);
 
+    // A quarter-second in 100-nanosecond units. Early enough that a sample is not dropped as late, and short enough that the meter does not drain the item.
+    private const ulong MeterLead = 250UL * 10_000;
+
     private readonly object _gate = new();
     private readonly IMFMediaSource _source;
     private readonly IMFMediaSession _session;
@@ -387,11 +390,15 @@ internal sealed class MediaFoundationAudio : IDisposable
             return topology;
         }
 
-        // The renderer stays. The grabber ignores the clock so it does not drop samples as late, and its callback copies only a short prefix.
+        // Output 0 is the renderer. The pipeline waits for it. Output 1 only listens, and may be dropped when it falls behind.
         using var tee = MediaFactory.MFCreateTopologyNode(TopologyType.TeeNode);
+        tee.Set(TopologyNodeAttributeKeys.Primaryoutput, 0u);
+        tee.SetBlob(TopologyNodeAttributeKeys.Discardable, BitConverter.GetBytes(1u));
         using var meterType = LevelGrabber.CreateMediaType();
         using var activate = MediaFactory.MFCreateSampleGrabberSinkActivate(meterType, meter);
-        activate.Set(SampleGrabberSinkAttributeKeys.IgnoreClock, 1u);
+        // IgnoreClock marks the sink rateless. A rateless branch beside the renderer receives only the preroll, about one second, and then the bars freeze until the next item.
+        // The lead presents each sample a quarter-second early, so the clock does not drop it as late, and the sink stays on the clock for the whole item.
+        activate.Set(SampleGrabberSinkAttributeKeys.SampleTimeOffset, MeterLead);
         using var meterNode = MediaFactory.MFCreateTopologyNode(TopologyType.OutputNode);
         meterNode.SetObject(activate);
         meterNode.Set(TopologyNodeAttributeKeys.NoshutdownOnRemove, false);

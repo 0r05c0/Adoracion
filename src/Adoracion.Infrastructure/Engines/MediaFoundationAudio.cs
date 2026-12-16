@@ -29,8 +29,8 @@ internal sealed class MediaFoundationAudio : IDisposable
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PauseTimeout = TimeSpan.FromSeconds(1);
 
-    // One day in 100-nanosecond units. Longer than an item, so each meter sample is due when it arrives.
-    private const ulong MeterLead = 24UL * 60 * 60 * 10_000_000;
+    // A quarter-second in 100-nanosecond units. Early enough that a sample is not dropped as late, and short enough that the meter does not drain the item.
+    private const ulong MeterLead = 250UL * 10_000;
 
     private readonly object _gate = new();
     private readonly IMFMediaSource _source;
@@ -397,7 +397,7 @@ internal sealed class MediaFoundationAudio : IDisposable
         using var meterType = LevelGrabber.CreateMediaType();
         using var activate = MediaFactory.MFCreateSampleGrabberSinkActivate(meterType, meter);
         // IgnoreClock marks the sink rateless. A rateless branch beside the renderer receives only the preroll, about one second, and then the bars freeze until the next item.
-        // The lead presents each sample as soon as it arrives, so the clock does not drop it as late, and the sink stays on the clock for the whole item.
+        // The lead presents each sample a quarter-second early, so the clock does not drop it as late, and the sink stays on the clock for the whole item.
         activate.Set(SampleGrabberSinkAttributeKeys.SampleTimeOffset, MeterLead);
         using var meterNode = MediaFactory.MFCreateTopologyNode(TopologyType.OutputNode);
         meterNode.SetObject(activate);

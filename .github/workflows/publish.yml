@@ -12,8 +12,38 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: Create GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            exit 0
+          fi
+          version="${TAG#v}"
+          cat > release-notes.md <<EOF
+          Windows and Linux builds of Adoracion ${version}.
+
+          - Adoracion-Setup-win-x64.exe installs the Windows app for the current user. LibVLC is an optional component, left unchecked.
+          - Adoracion-win-x64.zip is the portable Windows build and includes LibVLC.
+          - Adoracion-linux-x64.tar.gz is the portable Linux build.
+
+          Licensed under GPL-3.0-or-later.
+          EOF
+          gh release create "$TAG" \
+            --title "Adoracion ${version}" \
+            --notes-file release-notes.md
+
   publish:
     name: win-x64 and linux-x64 packages
+    needs: prepare
+    if: always() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,42 +82,79 @@ jobs:
           grep -q 'LicenseFile=' packaging/installer_script.iss
           grep -q 'THIRD-PARTY-NOTICES.md' packaging/installer_script.iss
 
+      # Actions artifact storage for this repository is full. Keep the upload for
+      # master builds, and do not fail the package check when the quota rejects it.
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
         with:
           name: Adoracion-packages
           path: |
             artifacts/Adoracion-win-x64.zip
             artifacts/Adoracion-linux-x64.tar.gz
 
+      - name: Attach packages to the release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" \
+            artifacts/Adoracion-win-x64.zip \
+            artifacts/Adoracion-linux-x64.tar.gz \
+            --clobber
+
   installer:
     name: Windows setup exe
-    needs: publish
-    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+    needs: prepare
+    if: |
+      always() &&
+      (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')) &&
+      (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: Adoracion-packages
-          path: downloaded
-
-      - name: Stage installer files
+      - name: Use the preinstalled .NET 10 SDK
+        id: dotnet
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path artifacts/installer | Out-Null
-          Expand-Archive -Path downloaded/Adoracion-win-x64.zip -DestinationPath artifacts/installer -Force
-          foreach ($required in @(
-            "artifacts/installer/Adoracion.App.exe",
-            "artifacts/installer/libvlc/win-x64/libvlc.dll",
-            "artifacts/installer/libvlc/COPYING.LIB",
-            "artifacts/installer/LICENSE",
-            "artifacts/installer/THIRD-PARTY-NOTICES.md")) {
-            if (-not (Test-Path $required)) { throw "Missing $required" }
+          $sdks = & dotnet --list-sdks 2>$null
+          if ($sdks -match '(?m)^10\.0\.') {
+            "present=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            dotnet --version
+          } else {
+            "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
 
+      - name: Install .NET 10 SDK
+        if: steps.dotnet.outputs.present != 'true'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile "$env:RUNNER_TEMP\dotnet-install.ps1"
+          & "$env:RUNNER_TEMP\dotnet-install.ps1" -Channel 10.0 -InstallDir "$env:USERPROFILE\.dotnet"
+          "$env:USERPROFILE\.dotnet" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Publish win-x64
+        shell: pwsh
+        run: |
+          dotnet publish src/Adoracion.App/Adoracion.App.csproj -c Release -r win-x64 --self-contained true -p:PublishTrimmed=true -p:TrimMode=partial -o artifacts/win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md artifacts/win-x64/
+          if (-not (Test-Path artifacts/win-x64/libvlc/win-x64/libvlc.dll)) {
+            throw "The win-x64 publish did not include libvlc/win-x64/libvlc.dll."
+          }
+          New-Item -ItemType Directory -Force -Path artifacts/win-x64/libvlc | Out-Null
+          Copy-Item packaging/COPYING.LIB artifacts/win-x64/libvlc/COPYING.LIB
+          if (Test-Path artifacts/installer) { Remove-Item artifacts/installer -Recurse -Force }
+          Copy-Item artifacts/win-x64 artifacts/installer -Recurse
+
       - name: Install Inno Setup
-        run: choco install innosetup -y --no-progress
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { exit $LASTEXITCODE }
 
       - name: Compile installer
         shell: pwsh
@@ -107,50 +174,11 @@ jobs:
           if (-not (Test-Path $exe)) { throw "The setup exe was not written." }
           if ((Get-Item $exe).Length -lt 1MB) { throw "The setup exe is unexpectedly small." }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Adoracion-Setup-win-x64
-          path: artifacts/Adoracion-Setup-win-x64.exe
-
-  release:
-    name: GitHub release assets
-    needs: [publish, installer]
-    if: always() && needs.publish.result == 'success' && needs.installer.result == 'success'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-
-      - name: Publish release assets
+      - name: Attach the setup exe
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
-          set -euo pipefail
-          files=(
-            release-assets/Adoracion-packages/Adoracion-win-x64.zip
-            release-assets/Adoracion-packages/Adoracion-linux-x64.tar.gz
-            release-assets/Adoracion-Setup-win-x64/Adoracion-Setup-win-x64.exe
-          )
-          for file in "${files[@]}"; do
-            test -f "$file"
-          done
-          version="${TAG#v}"
-          cat > release-notes.md <<EOF
-          Windows and Linux builds of Adoracion ${version}.
-
-          - Adoracion-Setup-win-x64.exe installs the Windows app for the current user. LibVLC is an optional component, left unchecked.
-          - Adoracion-win-x64.zip is the portable Windows build and includes LibVLC.
-          - Adoracion-linux-x64.tar.gz is the portable Linux build.
-
-          Licensed under GPL-3.0-or-later.
-          EOF
-          if [ "$EVENT_NAME" = "push" ]; then
-            gh release create "$TAG" "${files[@]}" \
-              --title "Adoracion ${version}" \
-              --notes-file release-notes.md
-          else
-            gh release upload "$TAG" "${files[@]}" --clobber
-          fi
+          gh release upload $env:TAG artifacts/Adoracion-Setup-win-x64.exe --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

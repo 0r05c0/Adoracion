@@ -62,7 +62,7 @@ namespace Adoracion.App.Services
         }
 
         /// <summary>
-        /// Opens the image picker used by the text and wallpaper page.
+        /// Opens the image picker used by the wallpaper page.
         /// </summary>
         /// <returns>The selected image, or null when the operator cancels.</returns>
         public async Task<string?> PickImageAsync()

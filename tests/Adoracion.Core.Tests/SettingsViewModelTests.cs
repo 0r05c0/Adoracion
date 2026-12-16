@@ -25,7 +25,7 @@ namespace Adoracion.Core.Tests;
 public class SettingsViewModelTests
 {
     /// <summary>
-    /// The eight pages stay in table order. The first page is selected, and the content follows the selection.
+    /// The nine pages stay in table order. The first page is selected, and the content follows the selection.
     /// </summary>
     [Fact]
     public void Pages_start_on_folders_and_follow_the_selection()
@@ -40,7 +40,7 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(new Translations(settings, catalog), general);
 
         Assert.Equal(
-            new[] { "folders", "language", "playback", "screen", "appearance", "text", "updates", "about" },
+            new[] { "folders", "language", "playback", "screen", "appearance", "text", "wallpaper", "updates", "about" },
             viewModel.Pages.Select(page => page.Id).ToArray());
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Media Folders", Page(viewModel).Title);
@@ -61,6 +61,15 @@ public class SettingsViewModelTests
 
         withAbout.SelectedPage = withAbout.Pages.Single(page => page.Id == "updates");
         Assert.Equal("Coming soon", Page(withAbout).Description);
+
+        var text = new TextWallpaperViewModel(settings);
+        var withText = new SettingsViewModel(text: text);
+        var wallpaper = withText.Pages.Single(page => page.Id == "wallpaper");
+        Assert.Equal("ImageIcon", wallpaper.IconKey);
+        Assert.Equal("Wallpaper", wallpaper.Title);
+        Assert.Equal("PaletteIcon", withText.Pages.Single(page => page.Id == "text").IconKey);
+        withText.SelectedPage = wallpaper;
+        Assert.Same(text, Assert.IsType<WallpaperSettingsPage>(withText.CurrentPage).Settings);
     }
 
     private static PlaceholderPageViewModel Page(SettingsViewModel viewModel) =>

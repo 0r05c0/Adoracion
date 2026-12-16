@@ -247,6 +247,19 @@ namespace Adoracion.App
                         DataContext = audience
                     };
                     var appearanceStore = provider.GetRequiredService<ISettingsStore>();
+                    if (transport is not null && playlist is not null)
+                    {
+                        var hotkeys = new OperatorHotkeys(
+                            transport,
+                            playlist,
+                            () => mainWindow.LibrarySearchHasFocus,
+                            mainWindow.FocusLibrarySearch,
+                            mainWindow.ClearLibrarySearchFocus,
+                            mainWindow.Activate);
+                        mainWindow.UseHotkeys(hotkeys);
+                        mediaWindow.UseHotkeys(hotkeys);
+                    }
+
                     mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
                         playback,
                         AudienceAppearance.Read(appearanceStore),

@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Adoracion.App.Controls;
+using Adoracion.App.Input;
 using Adoracion.App.Services;
 using System;
 using System.ComponentModel;
@@ -13,7 +14,6 @@ using System.Linq;
 using System.Windows.Input;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Displays;
-using Adoracion.Core.Input;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.Views
@@ -30,6 +30,7 @@ namespace Adoracion.App.Views
         // keeping the parameterless constructor available for the XAML designer.
         private FilePickerService? _filePickerService;
         private PlaylistViewModel? _playlist;
+        private OperatorHotkeys? _hotkeys;
         private SettingsWindow? _settings;
         private Func<SettingsViewModel>? _createSettings;
         private ISettingsStore? _screenSettings;
@@ -40,6 +41,7 @@ namespace Adoracion.App.Views
         public MainWindow()
         {
             InitializeComponent();
+            AddHandler(KeyDownEvent, OnOperatorKey, RoutingStrategies.Tunnel);
             PositionChanged += (_, _) => UpdateFrame();
             var title = this.FindControl<TitleBar>("TitleBar");
             if (title is not null)
@@ -112,6 +114,32 @@ namespace Adoracion.App.Views
             transport.NextCommand = playlist.PlayNextCommand;
         }
 
+        /// <summary>
+        /// Runs the same shortcuts as the audience window.
+        /// </summary>
+        /// <param name="hotkeys">Play, seek, volume, save, open, and library search.</param>
+        public void UseHotkeys(OperatorHotkeys hotkeys) =>
+            _hotkeys = hotkeys ?? throw new ArgumentNullException(nameof(hotkeys));
+
+        /// <summary>
+        /// Gets whether the library search box has the keyboard.
+        /// </summary>
+        public bool LibrarySearchHasFocus => Library?.SearchHasFocus == true;
+
+        /// <summary>
+        /// Brings this window forward and moves the keyboard to the library search box.
+        /// </summary>
+        public void FocusLibrarySearch()
+        {
+            Activate();
+            Library?.FocusSearch();
+        }
+
+        /// <summary>
+        /// Moves the keyboard off the library search box.
+        /// </summary>
+        public void ClearLibrarySearchFocus() => Library?.ClearSearchFocus();
+
         private void InitializeComponent()
         {
             AvaloniaXamlLoader.Load(this);
@@ -129,27 +157,7 @@ namespace Adoracion.App.Views
         /// <param name="create">Builds the settings view model.</param>
         public void UseSettings(Func<SettingsViewModel> create) => _createSettings = create;
 
-        /// <inheritdoc />
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (_playlist is null)
-                return;
-
-            var key = e.Key switch
-            {
-                Key.S => OperatorKey.S,
-                Key.O => OperatorKey.O,
-                _ => OperatorKey.Unknown
-            };
-            if (key == OperatorKey.Unknown)
-                return;
-
-            var modifiers = e.KeyModifiers.HasFlag(KeyModifiers.Control)
-                ? OperatorModifiers.Control
-                : OperatorModifiers.None;
-            _ = _playlist.ApplyHotkeyAsync(key, modifiers);
-        }
+        private void OnOperatorKey(object? sender, KeyEventArgs e) => WindowHotkey.Handle(e, _hotkeys);
 
         /// <summary>
         /// Called from the composition root to inject the file picker.

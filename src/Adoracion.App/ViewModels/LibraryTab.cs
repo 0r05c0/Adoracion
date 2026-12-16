@@ -11,6 +11,7 @@
  */
 
 using System.Collections.Generic;
+using System.ComponentModel;
 using Adoracion.Core.Drives;
 using Adoracion.Core.Media;
 
@@ -19,8 +20,10 @@ namespace Adoracion.App.ViewModels;
 /// <summary>
 /// One library tab: the hymns folder, favorites, a flash drive, or an added folder.
 /// </summary>
-public sealed class LibraryTab
+public sealed class LibraryTab : INotifyPropertyChanged
 {
+    private string _displayTitle;
+
     /// <summary>
     /// Creates a tab.
     /// </summary>
@@ -31,7 +34,7 @@ public sealed class LibraryTab
     public LibraryTab(string title, string? folder, IEnumerable<MediaFile> files, bool canClose)
     {
         Title = title;
-        DisplayTitle = title;
+        _displayTitle = title;
         Folder = folder;
         CanClose = canClose;
         Files = new List<MediaFile>(files);
@@ -40,7 +43,23 @@ public sealed class LibraryTab
     /// <summary>
     /// Gets or sets the label shown on the tab. It can be a translation of <see cref="Title"/>.
     /// </summary>
-    public string DisplayTitle { get; set; }
+    public string DisplayTitle
+    {
+        get => _displayTitle;
+        set
+        {
+            if (_displayTitle == value)
+                return;
+
+            _displayTitle = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayTitle)));
+        }
+    }
+
+    /// <summary>
+    /// Occurs when <see cref="DisplayTitle"/> changes.
+    /// </summary>
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
     /// Gets the label.

@@ -124,11 +124,11 @@ public partial class LibraryViewModel : ObservableObject
         var hymns = MarkFavorites(_scanner.Scan(roots));
         Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, hymns, canClose: false)
         {
-            DisplayTitle = translations?.GetString("Tab_Hymns", "Hymns") ?? "Hymns"
+            DisplayTitle = Text("Tab_Hymns", HymnsTitle)
         });
         _favoritesTab = new LibraryTab(FavoritesTitle, folder: null, Array.Empty<MediaFile>(), canClose: false)
         {
-            DisplayTitle = translations?.GetString("Tab_Favorites", "Favorites") ?? "Favorites"
+            DisplayTitle = Text("Tab_Favorites", FavoritesTitle)
         };
         Tabs.Add(_favoritesTab);
         ApplyDrive(ReadVolume(), selectOnArrival: false);
@@ -141,20 +141,18 @@ public partial class LibraryViewModel : ObservableObject
         _acceptDriveArrival = true;
         RebuildFavorites();
         SelectedTab = Tabs[0];
-        SearchPlaceholder = translations?.GetString("Placeholder_SearchLibrary", "Search library...") ?? "Search library...";
-        EmptyLibraryText = translations?.GetString("Label_LibraryEmpty", "No media files found in this folder.") ?? "No media files found in this folder.";
-        EmptyFavoritesText = translations?.GetString("Label_FavoritesEmpty", "Your favorites list is empty.") ?? "Your favorites list is empty.";
-        OpenInExplorerLabel = translations?.GetString("Menu_OpenInExplorer", "Open in Explorer") ?? "Open in Explorer";
+        // The catalog keeps this listen for the life of the library.
+        _ = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the search box placeholder.</summary>
-    public string SearchPlaceholder { get; }
+    public string SearchPlaceholder => Text("Placeholder_SearchLibrary", "Search library...");
 
     /// <summary>Gets the empty text for a folder tab.</summary>
-    public string EmptyLibraryText { get; }
+    public string EmptyLibraryText => Text("Label_LibraryEmpty", "No media files found in this folder.");
 
     /// <summary>Gets the empty text for the favorites tab.</summary>
-    public string EmptyFavoritesText { get; }
+    public string EmptyFavoritesText => Text("Label_FavoritesEmpty", "Your favorites list is empty.");
 
     /// <summary>Gets whether the visible list has no rows.</summary>
     public bool IsEmpty => Visible.Count == 0;
@@ -167,11 +165,10 @@ public partial class LibraryViewModel : ObservableObject
     public bool IsFavoritesSelected => ReferenceEquals(SelectedTab, _favoritesTab);
 
     /// <summary>Gets the add-to-playlist tooltip.</summary>
-    public string AddToPlaylistTip =>
-        _translations?.GetString("Tooltip_AddToPlaylist", "Add to Playlist") ?? "Add to Playlist";
+    public string AddToPlaylistTip => Text("Tooltip_AddToPlaylist", "Add to Playlist");
 
     /// <summary>Gets the right-click label for opening the hymns folder or a library file.</summary>
-    public string OpenInExplorerLabel { get; }
+    public string OpenInExplorerLabel => Text("Menu_OpenInExplorer", "Open in Explorer");
 
     /// <summary>
     /// Receives a library row for the playlist. The operator window sets this.
@@ -657,7 +654,7 @@ public partial class LibraryViewModel : ObservableObject
         var files = MarkFavorites(_scanner.Scan(new[] { volume.Root }));
         _usbTab = new LibraryTab(UsbTitle, volume.Root, files, canClose: false)
         {
-            DisplayTitle = _translations?.GetString("Tab_USB", "USB") ?? "USB",
+            DisplayTitle = Text("Tab_USB", UsbTitle),
             DriveChoices = _drives?.Drives ?? [],
             SelectedDriveId = volume.Id
         };
@@ -684,4 +681,26 @@ public partial class LibraryViewModel : ObservableObject
         _usbTab = null;
         RebuildFavorites();
     }
+
+    private void RefreshLabels()
+    {
+        foreach (var tab in Tabs)
+        {
+            if (tab.IsHymns)
+                tab.DisplayTitle = Text("Tab_Hymns", HymnsTitle);
+            else if (ReferenceEquals(tab, _favoritesTab))
+                tab.DisplayTitle = Text("Tab_Favorites", FavoritesTitle);
+            else if (tab.IsUsb)
+                tab.DisplayTitle = Text("Tab_USB", UsbTitle);
+        }
+
+        OnPropertyChanged(nameof(SearchPlaceholder));
+        OnPropertyChanged(nameof(EmptyLibraryText));
+        OnPropertyChanged(nameof(EmptyFavoritesText));
+        OnPropertyChanged(nameof(VisibleEmptyText));
+        OnPropertyChanged(nameof(OpenInExplorerLabel));
+        OnPropertyChanged(nameof(AddToPlaylistTip));
+    }
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 }

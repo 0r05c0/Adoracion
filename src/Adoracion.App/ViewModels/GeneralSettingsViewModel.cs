@@ -90,7 +90,7 @@ public sealed class LanguageOption
 /// <summary>
 /// Language, logging, crossfade, and the media engine. A change is stored immediately, as in v1.
 /// </summary>
-public partial class GeneralSettingsViewModel : ObservableObject
+public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 {
     /// <summary>Gets the Windows reason shown when LibVLC is missing.</summary>
     public const string WindowsLibVlcReason = "Rerun the installer and add the \"LibVLC engine\" component.";
@@ -107,6 +107,7 @@ public partial class GeneralSettingsViewModel : ObservableObject
     private readonly ISettingsStore _settings;
     private readonly Translations? _translations;
     private readonly bool _libVlcAvailable;
+    private readonly LanguageWatch _languageWatch;
     private bool _loading = true;
 
     /// <summary>
@@ -138,49 +139,40 @@ public partial class GeneralSettingsViewModel : ObservableObject
         Languages = translations is null
             ? new[] { new LanguageOption(Translations.DefaultLanguage, "EN") }
             : translations.Languages.Select(code => new LanguageOption(code, translations.NameOf(code))).ToArray();
-        Title = Text("Section_Language_Title", "Language");
-        Description = Text("Section_Language_Description", "Choose your preferred language.");
-        PlaybackTitle = Text("Section_Playback_Title", "Playback");
-        PlaybackDescription = Text("Section_Playback_Description", "Logging, crossfade, and the media engine.");
-        LanguageLabel = Text("Label_Language", "Language");
-        LoggingLabel = Text("Checkbox_Logging", "Enable logging");
-        CrossfadeLabel = Text("Checkbox_Crossfade", "Crossfade");
-        EngineLabel = Text("Label_MediaEngine", "Media engine");
-        SaveText = Text("Button_Save", "Save");
-        CancelText = Text("Button_Cancel", "Cancel");
         EngineDocumentUri = new Uri("https://github.com/0r05c0/Experimental-adoracion/blob/master/docs/media-engines.md");
         Load();
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the page title.</summary>
-    public string Title { get; }
+    public string Title => Text("Section_Language_Title", "Language");
 
     /// <summary>Gets the page description.</summary>
-    public string Description { get; }
+    public string Description => Text("Section_Language_Description", "Choose your preferred language.");
 
     /// <summary>Gets the playback page title.</summary>
-    public string PlaybackTitle { get; }
+    public string PlaybackTitle => Text("Section_Playback_Title", "Playback");
 
     /// <summary>Gets the playback page description.</summary>
-    public string PlaybackDescription { get; }
+    public string PlaybackDescription => Text("Section_Playback_Description", "Logging, crossfade, and the media engine.");
 
     /// <summary>Gets the language field label.</summary>
-    public string LanguageLabel { get; }
+    public string LanguageLabel => Text("Label_Language", "Language");
 
     /// <summary>Gets the logging switch label.</summary>
-    public string LoggingLabel { get; }
+    public string LoggingLabel => Text("Checkbox_Logging", "Enable logging");
 
     /// <summary>Gets the crossfade switch label.</summary>
-    public string CrossfadeLabel { get; }
+    public string CrossfadeLabel => Text("Checkbox_Crossfade", "Crossfade");
 
     /// <summary>Gets the engine field label.</summary>
-    public string EngineLabel { get; }
+    public string EngineLabel => Text("Label_MediaEngine", "Media engine");
 
     /// <summary>Gets the save button text.</summary>
-    public string SaveText { get; }
+    public string SaveText => Text("Button_Save", "Save");
 
     /// <summary>Gets the cancel button text.</summary>
-    public string CancelText { get; }
+    public string CancelText => Text("Button_Cancel", "Cancel");
 
     /// <summary>Gets the address of the media-engine document.</summary>
     public Uri EngineDocumentUri { get; }
@@ -344,6 +336,25 @@ public partial class GeneralSettingsViewModel : ObservableObject
             return;
 
         _settings.SetSetting(SettingKeys.MediaEngine, selected);
+    }
+
+    /// <summary>
+    /// Stops listening for language changes.
+    /// </summary>
+    public void Dispose() => _languageWatch.Dispose();
+
+    private void RefreshLabels()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(PlaybackTitle));
+        OnPropertyChanged(nameof(PlaybackDescription));
+        OnPropertyChanged(nameof(LanguageLabel));
+        OnPropertyChanged(nameof(LoggingLabel));
+        OnPropertyChanged(nameof(CrossfadeLabel));
+        OnPropertyChanged(nameof(EngineLabel));
+        OnPropertyChanged(nameof(SaveText));
+        OnPropertyChanged(nameof(CancelText));
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;

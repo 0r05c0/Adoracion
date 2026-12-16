@@ -13,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -29,8 +30,10 @@ namespace Adoracion.App.ViewModels;
 /// <summary>
 /// One folder row. The hymns folder cannot be deleted.
 /// </summary>
-public sealed class MediaFolderRow
+public sealed class MediaFolderRow : INotifyPropertyChanged
 {
+    private string _detail;
+
     /// <summary>
     /// Creates a row.
     /// </summary>
@@ -41,7 +44,7 @@ public sealed class MediaFolderRow
     {
         Path = path;
         CanDelete = canDelete;
-        Detail = detail;
+        _detail = detail;
     }
 
     /// <summary>Gets the full folder path.</summary>
@@ -51,13 +54,31 @@ public sealed class MediaFolderRow
     public bool CanDelete { get; }
 
     /// <summary>Gets the tracked-file line, such as "Tracked folder - 3 files".</summary>
-    public string Detail { get; }
+    public string Detail => _detail;
+
+    /// <summary>
+    /// Occurs when <see cref="Detail"/> changes.
+    /// </summary>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    /// Replaces the tracked-file line after the language changes.
+    /// </summary>
+    /// <param name="detail">The line in the active language.</param>
+    internal void SetDetail(string detail)
+    {
+        if (_detail == detail)
+            return;
+
+        _detail = detail;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Detail)));
+    }
 }
 
 /// <summary>
 /// The hymns folder plus up to three extra media folders.
 /// </summary>
-public partial class FoldersSettingsViewModel : ObservableObject
+public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
 {
     /// <summary>Gets the most extra folders an operator can add. The hymns row is not counted.</summary>
     public const int MaxUserFolders = 3;
@@ -75,10 +96,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
     private readonly Action<string>? _folderAdded;
     private readonly Action<string>? _folderRemoved;
     private readonly MediaPathComparer _paths;
-    private readonly string _maxMessage;
-    private readonly string _invalidMessage;
-    private readonly string _detailPrefix;
-    private readonly string _detailSuffix;
+    private readonly LanguageWatch _languageWatch;
 
     /// <summary>
     /// Creates the page and loads the saved extra folders.
@@ -109,14 +127,6 @@ public partial class FoldersSettingsViewModel : ObservableObject
         _folderAdded = folderAdded;
         _folderRemoved = folderRemoved;
         _paths = MediaPathComparer.ForCurrentSystem();
-        Title = Text("Section_MediaFolders_Title", "Media Folders");
-        Description = Text("Section_MediaFolders_Description", "Manage where Adoracion looks for your content.");
-        AddText = Text("Button_AddFolder", "Add Folder");
-        RemoveText = Text("Button_RemoveFolder", "Remove");
-        _maxMessage = Text("Tooltip_MaxFoldersReached", MaxFoldersMessage);
-        _invalidMessage = Text("Error_InvalidMediaFolder", InvalidFolderMessage);
-        _detailPrefix = Text("Label_TrackedFolder_Prefix", "Tracked folder - ");
-        _detailSuffix = Text("Label_Files_Suffix", " files");
         Folders = new ObservableCollection<MediaFolderRow> { Row(hymnsFolder, canDelete: false) };
         foreach (var path in MediaFolderList.Read(_settings))
         {
@@ -125,22 +135,24 @@ public partial class FoldersSettingsViewModel : ObservableObject
 
             Folders.Add(Row(path, canDelete: true));
         }
+
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the page title.</summary>
-    public string Title { get; }
+    public string Title => Text("Section_MediaFolders_Title", "Media Folders");
 
     /// <summary>Gets the page description.</summary>
-    public string Description { get; }
+    public string Description => Text("Section_MediaFolders_Description", "Manage where Adoracion looks for your content.");
 
     /// <summary>Gets the add-button text.</summary>
-    public string AddText { get; }
+    public string AddText => Text("Button_AddFolder", "Add Folder");
 
     /// <summary>Gets the remove-button text.</summary>
-    public string RemoveText { get; }
+    public string RemoveText => Text("Button_RemoveFolder", "Remove");
 
     /// <summary>Gets the notice shown when the extra-folder cap is reached.</summary>
-    public string MaxFoldersTip => CanAdd ? string.Empty : _maxMessage;
+    public string MaxFoldersTip => CanAdd ? string.Empty : MaxMessage;
 
     /// <summary>Gets whether another extra folder can be added.</summary>
     public bool CanAdd => UserCount < MaxUserFolders;
@@ -171,7 +183,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
     {
         if (!CanAdd)
         {
-            await _dialogs.AlertAsync(_maxMessage, Title);
+            await _dialogs.AlertAsync(MaxMessage, Title);
             OnPropertyChanged(nameof(MaxFoldersTip));
             return;
         }
@@ -184,7 +196,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
 
         if (!TryNormalizeFolder(folder, out var fullPath))
         {
-            PathError = _invalidMessage;
+            PathError = InvalidMessage;
             return;
         }
 
@@ -217,7 +229,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
     }
 
     private MediaFolderRow Row(string path, bool canDelete) =>
-        new(path, canDelete, _detailPrefix + CountMedia(path) + _detailSuffix);
+        new(path, canDelete, DetailFor(path));
 
     private static int CountMedia(string path)
     {
@@ -239,7 +251,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
     }
 
     partial void OnDraftPathChanged(string value) =>
-        PathError = string.IsNullOrWhiteSpace(value) || IsFolder(value) ? string.Empty : _invalidMessage;
+        PathError = string.IsNullOrWhiteSpace(value) || IsFolder(value) ? string.Empty : InvalidMessage;
 
     partial void OnPathErrorChanged(string value) => OnPropertyChanged(nameof(HasPathError));
 
@@ -277,6 +289,33 @@ public partial class FoldersSettingsViewModel : ObservableObject
 
     private void Persist() =>
         MediaFolderList.Write(_settings, Folders.Where(row => row.CanDelete).Select(row => row.Path).ToArray());
+
+    /// <summary>
+    /// Stops listening for language changes.
+    /// </summary>
+    public void Dispose() => _languageWatch.Dispose();
+
+    private void RefreshLabels()
+    {
+        foreach (var row in Folders)
+            row.SetDetail(DetailFor(row.Path));
+
+        if (PathError.Length > 0)
+            PathError = InvalidMessage;
+
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(AddText));
+        OnPropertyChanged(nameof(RemoveText));
+        OnPropertyChanged(nameof(MaxFoldersTip));
+    }
+
+    private string MaxMessage => Text("Tooltip_MaxFoldersReached", MaxFoldersMessage);
+
+    private string InvalidMessage => Text("Error_InvalidMediaFolder", InvalidFolderMessage);
+
+    private string DetailFor(string path) =>
+        Text("Label_TrackedFolder_Prefix", "Tracked folder - ") + CountMedia(path) + Text("Label_Files_Suffix", " files");
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 }

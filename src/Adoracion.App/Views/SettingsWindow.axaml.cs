@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -26,6 +27,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
     }
 
     /// <summary>

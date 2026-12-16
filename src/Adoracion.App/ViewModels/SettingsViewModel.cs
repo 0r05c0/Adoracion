@@ -10,6 +10,7 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Adoracion.Core.Localization;
@@ -19,7 +20,7 @@ namespace Adoracion.App.ViewModels;
 /// <summary>
 /// The settings sidebar and the page it shows.
 /// </summary>
-public partial class SettingsViewModel : ObservableObject
+public partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private readonly Translations? _translations;
     private readonly GeneralSettingsViewModel? _general;
@@ -29,6 +30,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly AppearanceSettingsViewModel? _appearance;
     private readonly AboutSettingsViewModel? _about;
     private readonly UpdatesSettingsViewModel? _updates;
+    private readonly LanguageWatch _languageWatch;
 
     /// <summary>
     /// Creates the nine pages and selects the first.
@@ -71,19 +73,18 @@ public partial class SettingsViewModel : ObservableObject
             Page("updates", "Nav_Updates", "Updates", "UpdateIcon"),
             Page("about", "Nav_About", "About", "InfoIcon")
         };
-        SettingsCaption = Text("Label_Settings_Title", "SETTINGS");
-        WindowTitle = Text("Title_Settings", "Settings");
         SelectedPage = Pages[0];
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the sidebar pages in display order.</summary>
     public ObservableCollection<SettingsPage> Pages { get; }
 
     /// <summary>Gets the small caption above the page list.</summary>
-    public string SettingsCaption { get; }
+    public string SettingsCaption => Text("Label_Settings_Title", "SETTINGS");
 
     /// <summary>Gets the window title.</summary>
-    public string WindowTitle { get; }
+    public string WindowTitle => Text("Title_Settings", "Settings");
 
     /// <summary>Gets or sets the selected sidebar page.</summary>
     [ObservableProperty]
@@ -124,8 +125,34 @@ public partial class SettingsViewModel : ObservableObject
         return new PlaceholderPageViewModel(page.Title, Text("Label_ComingSoon", "Coming soon"));
     }
 
+    /// <summary>
+    /// Stops this window and its pages from listening for language changes.
+    /// </summary>
+    public void Dispose()
+    {
+        _languageWatch.Dispose();
+        _general?.Dispose();
+        _folders?.Dispose();
+        _text?.Dispose();
+        _screen?.Dispose();
+        _appearance?.Dispose();
+        _about?.Dispose();
+        _updates?.Dispose();
+    }
+
+    private void RefreshLabels()
+    {
+        foreach (var page in Pages)
+            page.Retitle(Text);
+
+        OnPropertyChanged(nameof(SettingsCaption));
+        OnPropertyChanged(nameof(WindowTitle));
+        if (CurrentPage is PlaceholderPageViewModel && SelectedPage is not null)
+            CurrentPage = new PlaceholderPageViewModel(SelectedPage.Title, Text("Label_ComingSoon", "Coming soon"));
+    }
+
     private SettingsPage Page(string id, string titleKey, string fallback, string iconKey) =>
-        new(id, titleKey, iconKey, Text(titleKey, fallback));
+        new(id, titleKey, iconKey, Text(titleKey, fallback), fallback);
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 }

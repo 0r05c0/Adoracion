@@ -24,18 +24,18 @@ namespace Adoracion.App.ViewModels;
 /// <summary>
 /// The updates page. Check compares versions. Install runs only when the operator asks, and only on Windows.
 /// </summary>
-public partial class UpdatesSettingsViewModel : ObservableObject
+public partial class UpdatesSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly UpdateCheck _check;
     private readonly UpdateChannel _channel;
     private readonly IUpdateInstaller? _installer;
     private readonly IUiScheduler _ui;
     private readonly Version _local;
-    private readonly string _checking;
-    private readonly string _none;
-    private readonly string _found;
-    private readonly string _downloading;
-    private readonly string _installing;
+    private readonly Translations? _translations;
+    private readonly LanguageWatch _languageWatch;
+    private ShownStatus _shown = ShownStatus.Empty;
+    private string _foundTag = string.Empty;
+    private int? _downloadPercent;
     private Uri? _package;
 
     /// <summary>
@@ -60,33 +60,25 @@ public partial class UpdatesSettingsViewModel : ObservableObject
         _installer = installer;
         _ui = ui ?? new ImmediateScheduler();
         _local = local ?? AssemblyVersion();
-        Title = Text(translations, "Section_Updates_Title", "Check for Updates");
-        Description = Text(translations, "Section_Updates_Description", "Keep Adoracion up to date with the latest features.");
-        CheckText = Text(translations, "Button_CheckUpdates", "Check for Updates");
-        InstallText = Text(translations, "Button_InstallUpdate", "Install update");
-        FlatpakText = Text(translations, "Status_FlatpakInstall", "Flatpak installs this update.");
-        _checking = Text(translations, "Status_CheckingUpdates", "Checking for updates...");
-        _none = Text(translations, "Status_NoUpdate", "No new version available.");
-        _found = Text(translations, "Status_UpdateAvailable", "New version {0} is available.");
-        _downloading = Text(translations, "Status_Downloading", "Downloading");
-        _installing = Text(translations, "Status_InstallingUpdate", "Installing update and restarting...");
+        _translations = translations;
         StatusText = string.Empty;
+        _languageWatch = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>Gets the page title.</summary>
-    public string Title { get; }
+    public string Title => Text("Section_Updates_Title", "Check for Updates");
 
     /// <summary>Gets the line under the title.</summary>
-    public string Description { get; }
+    public string Description => Text("Section_Updates_Description", "Keep Adoracion up to date with the latest features.");
 
     /// <summary>Gets the check button text.</summary>
-    public string CheckText { get; }
+    public string CheckText => Text("Button_CheckUpdates", "Check for Updates");
 
     /// <summary>Gets the install button text.</summary>
-    public string InstallText { get; }
+    public string InstallText => Text("Button_InstallUpdate", "Install update");
 
     /// <summary>Gets the line that says Flatpak installs the update.</summary>
-    public string FlatpakText { get; }
+    public string FlatpakText => Text("Status_FlatpakInstall", "Flatpak installs this update.");
 
     /// <summary>Gets or sets the status under the buttons.</summary>
     [ObservableProperty]
@@ -148,17 +140,17 @@ public partial class UpdatesSettingsViewModel : ObservableObject
         ShowFlatpakNote = false;
         ShowProgress = false;
         _package = null;
-        StatusText = _checking;
+        ApplyStatus(ShownStatus.Checking);
         try
         {
             var report = await _check.CheckAsync(_local, _channel).ConfigureAwait(true);
             if (!report.IsUpdate || string.IsNullOrEmpty(report.Tag))
             {
-                StatusText = _none;
+                ApplyStatus(ShownStatus.None);
                 return;
             }
 
-            StatusText = string.Format(_found, report.Tag);
+            ApplyStatus(ShownStatus.Found, report.Tag);
             _package = report.Package;
             ShowInstall = report.CanApply && _installer is not null;
             if (_channel == UpdateChannel.Flatpak)
@@ -188,16 +180,16 @@ public partial class UpdatesSettingsViewModel : ObservableObject
         IsBusy = true;
         ShowProgress = true;
         Progress = 0;
-        ProgressText = _downloading;
+        ShowDownload(null);
         try
         {
             // Progress<T> posts when a sync context exists, so the percentage would still be 0 when the installer returns.
             var progress = new DirectProgress(value => _ui.Post(() =>
             {
                 Progress = value;
-                ProgressText = $"{_downloading} {value}%";
+                ShowDownload(value);
                 if (value >= 100)
-                    StatusText = _installing;
+                    ApplyStatus(ShownStatus.Installing);
             }));
             await _installer.InstallAsync(_package, progress).ConfigureAwait(true);
         }
@@ -211,8 +203,57 @@ public partial class UpdatesSettingsViewModel : ObservableObject
 
     private bool CanInstall() => ShowInstall && !IsBusy;
 
-    private static string Text(Translations? translations, string key, string fallback) =>
-        translations?.GetString(key, fallback) ?? fallback;
+    /// <summary>
+    /// Stops listening for language changes.
+    /// </summary>
+    public void Dispose() => _languageWatch.Dispose();
+
+    private void RefreshLabels()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(CheckText));
+        OnPropertyChanged(nameof(InstallText));
+        OnPropertyChanged(nameof(FlatpakText));
+        if (_shown != ShownStatus.Empty)
+            ApplyStatus(_shown);
+        if (ShowProgress)
+            ShowDownload(_downloadPercent);
+    }
+
+    private void ApplyStatus(ShownStatus shown, string? tag = null)
+    {
+        _shown = shown;
+        if (tag is not null)
+            _foundTag = tag;
+
+        StatusText = shown switch
+        {
+            ShownStatus.Checking => Text("Status_CheckingUpdates", "Checking for updates..."),
+            ShownStatus.None => Text("Status_NoUpdate", "No new version available."),
+            ShownStatus.Found => string.Format(Text("Status_UpdateAvailable", "New version {0} is available."), _foundTag),
+            ShownStatus.Installing => Text("Status_InstallingUpdate", "Installing update and restarting..."),
+            _ => string.Empty
+        };
+    }
+
+    private void ShowDownload(int? percent)
+    {
+        _downloadPercent = percent;
+        var word = Text("Status_Downloading", "Downloading");
+        ProgressText = percent is null ? word : $"{word} {percent.Value}%";
+    }
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+
+    private enum ShownStatus
+    {
+        Empty,
+        Checking,
+        None,
+        Found,
+        Installing
+    }
 
     private static Version AssemblyVersion() =>
         typeof(UpdatesSettingsViewModel).Assembly.GetName().Version ?? new Version(0, 0);

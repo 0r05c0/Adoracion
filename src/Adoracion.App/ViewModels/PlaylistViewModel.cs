@@ -98,6 +98,8 @@ public partial class PlaylistViewModel : ObservableObject
             Files = new PlaylistFileViewModel(store, dialogs, translations);
         _playback.PlaybackStateChanged += (_, _) => PostPlayingRow();
         Reload();
+        // The catalog keeps this listen for the life of the panel.
+        _ = new LanguageWatch(_translations, RefreshLabels);
     }
 
     /// <summary>
@@ -632,6 +634,26 @@ public partial class PlaylistViewModel : ObservableObject
         }
 
         Reload();
+    }
+
+    private void RefreshLabels()
+    {
+        OnPropertyChanged(nameof(TitleText));
+        OnPropertyChanged(nameof(CrossfadeText));
+        OnPropertyChanged(nameof(ShuffleText));
+        OnPropertyChanged(nameof(ClearText));
+        OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(OpenTip));
+        OnPropertyChanged(nameof(SaveTip));
+        OnPropertyChanged(nameof(CrossfadeTip));
+        OnPropertyChanged(nameof(ShuffleTip));
+        OnPropertyChanged(nameof(ClearTip));
+        OnPropertyChanged(nameof(RemoveTip));
+        OnPropertyChanged(nameof(ColumnIndex));
+        OnPropertyChanged(nameof(ColumnName));
+        OnPropertyChanged(nameof(ColumnType));
+        OnPropertyChanged(nameof(ColumnDuration));
+        OnPropertyChanged(nameof(ColumnActions));
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;

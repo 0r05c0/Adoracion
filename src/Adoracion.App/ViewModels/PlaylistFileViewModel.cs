@@ -394,8 +394,12 @@ public partial class PlaylistFileViewModel : ObservableObject
             _suppress = false;
         }
 
+        // Clearing the rows drops the selection. Putting the name back skips the change that fills the preview.
         if (keep is not null && FilteredNames.Contains(keep) && SelectedName != keep)
+        {
             SetSelection(keep);
+            LoadSelection();
+        }
     }
 
     private void LoadSelection()

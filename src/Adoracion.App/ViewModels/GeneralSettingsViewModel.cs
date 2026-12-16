@@ -12,9 +12,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Adoracion.Core.Input;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 using Adoracion.Core.Settings;
@@ -88,7 +90,30 @@ public sealed class LanguageOption
 }
 
 /// <summary>
-/// Language, logging, crossfade, and the media engine. A change is stored immediately, as in v1.
+/// One row in the playback shortcut list.
+/// </summary>
+public sealed class ShortcutHint
+{
+    /// <summary>
+    /// Creates a row.
+    /// </summary>
+    /// <param name="key">The keys the operator presses.</param>
+    /// <param name="action">What those keys do.</param>
+    public ShortcutHint(string key, string action)
+    {
+        Key = key;
+        Action = action;
+    }
+
+    /// <summary>Gets the keys the operator presses.</summary>
+    public string Key { get; }
+
+    /// <summary>Gets what those keys do.</summary>
+    public string Action { get; }
+}
+
+/// <summary>
+/// Language, logging, crossfade, the media engine, and the operator shortcuts. A change is stored immediately, as in v1.
 /// </summary>
 public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 {
@@ -173,6 +198,19 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets the cancel button text.</summary>
     public string CancelText => Text("Button_Cancel", "Cancel");
+
+    /// <summary>Gets the heading above the shortcut list.</summary>
+    public string ShortcutsTitle => Text("Section_Shortcuts_Title", "Keyboard Shortcuts (Hotkeys)");
+
+    /// <summary>Gets the shortcut column heading.</summary>
+    public string ShortcutKeyHeader => Text("Column_ShortcutKey", "Key");
+
+    /// <summary>Gets the action column heading.</summary>
+    public string ShortcutActionHeader => Text("Column_ShortcutAction", "Action");
+
+    /// <summary>Gets the operator shortcuts, in the order they run.</summary>
+    public IReadOnlyList<ShortcutHint> Shortcuts =>
+        HotkeyMap.Shortcuts.Select(shortcut => new ShortcutHint(KeyText(shortcut), ActionText(shortcut.Match))).ToArray();
 
     /// <summary>Gets the address of the media-engine document.</summary>
     public Uri EngineDocumentUri { get; }
@@ -355,6 +393,50 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EngineLabel));
         OnPropertyChanged(nameof(SaveText));
         OnPropertyChanged(nameof(CancelText));
+        OnPropertyChanged(nameof(ShortcutsTitle));
+        OnPropertyChanged(nameof(ShortcutKeyHeader));
+        OnPropertyChanged(nameof(ShortcutActionHeader));
+        OnPropertyChanged(nameof(Shortcuts));
+    }
+
+    private string KeyText(OperatorShortcut shortcut)
+    {
+        var key = shortcut.Key switch
+        {
+            OperatorKey.Space => Text("Hotkey_Space", "Space"),
+            OperatorKey.Escape => Text("Hotkey_Escape", "Esc"),
+            OperatorKey.Up => Text("Hotkey_Up", "Up Arrow"),
+            OperatorKey.Down => Text("Hotkey_Down", "Down Arrow"),
+            OperatorKey.Left => Text("Hotkey_Left", "Left Arrow"),
+            OperatorKey.Right => Text("Hotkey_Right", "Right Arrow"),
+            OperatorKey.F => "F",
+            OperatorKey.S => "S",
+            OperatorKey.O => "O",
+            _ => shortcut.Key.ToString()
+        };
+
+        if (shortcut.Modifiers == OperatorModifiers.Control)
+            return Text("Hotkey_Control", "Ctrl") + " + " + key;
+
+        return key;
+    }
+
+    private string ActionText(HotkeyMatch match)
+    {
+        var seconds = match.SeekMilliseconds / 1000;
+        return match.Action switch
+        {
+            OperatorAction.PlayPause => Text("Hotkey_PlayPause", "Play / Pause"),
+            OperatorAction.StopOrClearSearch => Text("Hotkey_StopOrClearSearch", "Stop playback / Clear search focus"),
+            OperatorAction.FocusLibrarySearch => Text("Hotkey_FocusLibrarySearch", "Focus the Library Search box"),
+            OperatorAction.SavePlaylist => Text("Hotkey_SavePlaylist", "Save the current playlist"),
+            OperatorAction.OpenPlaylist => Text("Hotkey_OpenPlaylist", "Open a saved playlist"),
+            OperatorAction.VolumeUp => Text("Hotkey_VolumeUp", "Increase Volume"),
+            OperatorAction.VolumeDown => Text("Hotkey_VolumeDown", "Decrease Volume"),
+            OperatorAction.SeekBack => string.Format(CultureInfo.InvariantCulture, Text("Hotkey_SeekBack", "Seek backward {0} seconds"), seconds),
+            OperatorAction.SeekForward => string.Format(CultureInfo.InvariantCulture, Text("Hotkey_SeekForward", "Seek forward {0} seconds"), seconds),
+            _ => match.Action.ToString()
+        };
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;

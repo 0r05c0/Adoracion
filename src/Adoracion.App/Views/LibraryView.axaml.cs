@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Adoracion.App.ViewModels;
@@ -149,6 +150,52 @@ public partial class LibraryView : UserControl
 
     private Binding MenuBinding(string member) =>
         new("DataContext." + member) { Source = this };
+
+    /// <summary>
+    /// Gets whether the library search box has the keyboard.
+    /// </summary>
+    public bool SearchHasFocus => SearchBox()?.IsFocused == true;
+
+    /// <summary>
+    /// Moves the keyboard to the library search box.
+    /// </summary>
+    public void FocusSearch() => SearchBox()?.Focus();
+
+    /// <summary>
+    /// Moves the keyboard off the library search box.
+    /// </summary>
+    public void ClearSearchFocus()
+    {
+        if (!SearchHasFocus)
+            return;
+
+        // A focus change during the key event is undone when that event ends.
+        Dispatcher.UIThread.Post(MoveFocusOffSearch, DispatcherPriority.Background);
+    }
+
+    // The hymn list is hidden while the library is empty, so Escape uses whichever of the two is on screen.
+    private void MoveFocusOffSearch()
+    {
+        if (!SearchHasFocus)
+            return;
+
+        if (TakeFocus(this.FindControl<ListBox>("LibraryRows")))
+            return;
+
+        TakeFocus(this.FindControl<StackPanel>("LibraryEmpty"));
+    }
+
+    private static bool TakeFocus(InputElement? target)
+    {
+        if (target is not { IsEffectivelyEnabled: true, IsEffectivelyVisible: true })
+            return false;
+
+        // A list keeps Focusable false and sends the keyboard to its rows. An empty list has no row to take it.
+        target.Focusable = true;
+        return target.Focus();
+    }
+
+    private TextBox? SearchBox() => this.FindControl<TextBox>("LibrarySearch");
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 }

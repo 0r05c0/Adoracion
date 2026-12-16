@@ -62,4 +62,15 @@ public class HotkeyMapTests
         Assert.Null(HotkeyMap.Find(OperatorKey.Unknown, OperatorModifiers.None));
         Assert.Null(HotkeyMap.Find(OperatorKey.Unknown, OperatorModifiers.Control));
     }
+
+    /// <summary>
+    /// The settings list and the key map are the same shortcuts.
+    /// </summary>
+    [Fact]
+    public void The_shortcut_list_matches_the_map()
+    {
+        Assert.Equal(9, HotkeyMap.Shortcuts.Count);
+        foreach (var shortcut in HotkeyMap.Shortcuts)
+            Assert.Equal(shortcut.Match, HotkeyMap.Find(shortcut.Key, shortcut.Modifiers)!.Value);
+    }
 }

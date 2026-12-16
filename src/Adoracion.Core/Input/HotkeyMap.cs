@@ -101,6 +101,14 @@ public enum OperatorAction
 public readonly record struct HotkeyMatch(OperatorAction Action, int SeekMilliseconds = 0);
 
 /// <summary>
+/// One operator shortcut and the action it runs.
+/// </summary>
+/// <param name="Key">The key the operator presses.</param>
+/// <param name="Modifiers">The modifiers held with that key.</param>
+/// <param name="Match">The action, including a seek distance when the action moves the playhead.</param>
+public readonly record struct OperatorShortcut(OperatorKey Key, OperatorModifiers Modifiers, HotkeyMatch Match);
+
+/// <summary>
 /// Maps a key and its modifiers to an operator action. It does not use a UI toolkit.
 /// </summary>
 public static class HotkeyMap
@@ -111,6 +119,22 @@ public static class HotkeyMap
     public const int SeekStepMilliseconds = 5000;
 
     /// <summary>
+    /// Gets the shortcuts in the order shown on the playback settings page.
+    /// </summary>
+    public static IReadOnlyList<OperatorShortcut> Shortcuts { get; } =
+    [
+        new(OperatorKey.Space, OperatorModifiers.None, new HotkeyMatch(OperatorAction.PlayPause)),
+        new(OperatorKey.Escape, OperatorModifiers.None, new HotkeyMatch(OperatorAction.StopOrClearSearch)),
+        new(OperatorKey.F, OperatorModifiers.Control, new HotkeyMatch(OperatorAction.FocusLibrarySearch)),
+        new(OperatorKey.S, OperatorModifiers.Control, new HotkeyMatch(OperatorAction.SavePlaylist)),
+        new(OperatorKey.O, OperatorModifiers.Control, new HotkeyMatch(OperatorAction.OpenPlaylist)),
+        new(OperatorKey.Up, OperatorModifiers.None, new HotkeyMatch(OperatorAction.VolumeUp)),
+        new(OperatorKey.Down, OperatorModifiers.None, new HotkeyMatch(OperatorAction.VolumeDown)),
+        new(OperatorKey.Left, OperatorModifiers.None, new HotkeyMatch(OperatorAction.SeekBack, SeekStepMilliseconds)),
+        new(OperatorKey.Right, OperatorModifiers.None, new HotkeyMatch(OperatorAction.SeekForward, SeekStepMilliseconds))
+    ];
+
+    /// <summary>
     /// Returns the action for <paramref name="key"/> and <paramref name="modifiers"/>, or null when the combination is not a shortcut.
     /// </summary>
     /// <param name="key">The key the operator pressed.</param>
@@ -118,18 +142,12 @@ public static class HotkeyMap
     /// <returns>The matching action, or null.</returns>
     public static HotkeyMatch? Find(OperatorKey key, OperatorModifiers modifiers)
     {
-        return (key, modifiers) switch
+        foreach (var shortcut in Shortcuts)
         {
-            (OperatorKey.Space, OperatorModifiers.None) => new HotkeyMatch(OperatorAction.PlayPause),
-            (OperatorKey.Escape, OperatorModifiers.None) => new HotkeyMatch(OperatorAction.StopOrClearSearch),
-            (OperatorKey.F, OperatorModifiers.Control) => new HotkeyMatch(OperatorAction.FocusLibrarySearch),
-            (OperatorKey.S, OperatorModifiers.Control) => new HotkeyMatch(OperatorAction.SavePlaylist),
-            (OperatorKey.O, OperatorModifiers.Control) => new HotkeyMatch(OperatorAction.OpenPlaylist),
-            (OperatorKey.Up, OperatorModifiers.None) => new HotkeyMatch(OperatorAction.VolumeUp),
-            (OperatorKey.Down, OperatorModifiers.None) => new HotkeyMatch(OperatorAction.VolumeDown),
-            (OperatorKey.Left, OperatorModifiers.None) => new HotkeyMatch(OperatorAction.SeekBack, SeekStepMilliseconds),
-            (OperatorKey.Right, OperatorModifiers.None) => new HotkeyMatch(OperatorAction.SeekForward, SeekStepMilliseconds),
-            _ => null
-        };
+            if (shortcut.Key == key && shortcut.Modifiers == modifiers)
+                return shortcut.Match;
+        }
+
+        return null;
     }
 }

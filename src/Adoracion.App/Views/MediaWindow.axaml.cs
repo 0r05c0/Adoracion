@@ -2,14 +2,15 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using System;
 using System.ComponentModel;
 using Adoracion.App.Controls;
+using Adoracion.App.Input;
 using Adoracion.App.Media;
 using Adoracion.App.ViewModels;
-using Adoracion.Core.Input;
 using Adoracion.Core.Media;
 
 namespace Adoracion.App.Views
@@ -21,12 +22,14 @@ namespace Adoracion.App.Views
         private ImageViewer? _imgViewer;
         private ImageViewer? _idleImage;
         private AudienceOverlayViewModel? _overlay;
+        private OperatorHotkeys? _hotkeys;
         private AudienceViewModel? _audience;
         private bool _closing;
 
         public MediaWindow()
         {
             InitializeComponent();
+            AddHandler(KeyDownEvent, OnAudienceKey, RoutingStrategies.Tunnel);
             _videoSurface = this.FindControl<VideoSurface>("VideoSurfaceControl");
             _imgViewer = this.FindControl<ImageViewer>("ImgViewer");
             _idleImage = this.FindControl<ImageViewer>("IdleImage");
@@ -45,7 +48,7 @@ namespace Adoracion.App.Views
         public VideoSurface? VideoSurface => _videoSurface;
 
         /// <summary>
-        /// Attaches the scripture overlay. Mouse movement shows its controls, and space reaches the transport.
+        /// Attaches the scripture overlay. Mouse movement shows its controls. Window keys use <see cref="UseHotkeys"/>.
         /// </summary>
         /// <param name="overlay">The overlay view model.</param>
         public void AttachOverlay(AudienceOverlayViewModel overlay)
@@ -68,6 +71,13 @@ namespace Adoracion.App.Views
                     control.DataContext = overlay;
             }
         }
+
+        /// <summary>
+        /// Runs the same shortcuts as the operator window.
+        /// </summary>
+        /// <param name="hotkeys">Play, seek, volume, save, open, and library search.</param>
+        public void UseHotkeys(OperatorHotkeys hotkeys) =>
+            _hotkeys = hotkeys ?? throw new ArgumentNullException(nameof(hotkeys));
 
         /// <summary>
         /// Closes the window for good. The close button and Alt+F4 only hide it, so the next media start can bring it back.
@@ -182,13 +192,7 @@ namespace Adoracion.App.Views
             _overlay?.MouseMove();
         }
 
-        /// <inheritdoc />
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (e.Key == Key.Space)
-                _overlay?.Press(OperatorKey.Space, OperatorModifiers.None);
-        }
+        private void OnAudienceKey(object? sender, KeyEventArgs e) => WindowHotkey.Handle(e, _hotkeys);
 
         private void InitializeComponent()
         {

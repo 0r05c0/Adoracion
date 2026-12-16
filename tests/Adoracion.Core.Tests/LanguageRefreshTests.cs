@@ -68,6 +68,8 @@ public class LanguageRefreshTests
         Assert.Equal("Idioma", desk.General.LanguageLabel);
         Assert.Equal("Registro", desk.General.LoggingLabel);
         Assert.Equal("Reproducción", desk.General.PlaybackTitle);
+        Assert.Equal("Atajos de teclado", desk.General.ShortcutsTitle);
+        Assert.Equal("Reproducir / Pausar", desk.General.Shortcuts[0].Action);
         Assert.Equal("Idioma", desk.LanguagePage.Title);
         Assert.Equal("AJUSTES", desk.Settings.SettingsCaption);
         Assert.Equal("Ajustes", desk.Settings.WindowTitle);
@@ -91,6 +93,7 @@ public class LanguageRefreshTests
         Assert.Equal("Sin novedades.", desk.Updates.StatusText);
         Assert.Contains(nameof(GeneralSettingsViewModel.Title), raised);
         Assert.Contains(nameof(GeneralSettingsViewModel.LoggingLabel), raised);
+        Assert.Contains(nameof(GeneralSettingsViewModel.Shortcuts), raised);
         Assert.Contains("settings:" + nameof(SettingsViewModel.WindowTitle), raised);
         Assert.Contains("nav:" + nameof(SettingsPage.Title), raised);
         Assert.Contains("tab:" + nameof(LibraryTab.DisplayTitle), raised);
@@ -242,6 +245,8 @@ public class LanguageRefreshTests
                     ["Label_Language"] = "Language",
                     ["Checkbox_Logging"] = "Logging",
                     ["Section_Playback_Title"] = "Playback",
+                    ["Section_Shortcuts_Title"] = "Keyboard Shortcuts (Hotkeys)",
+                    ["Hotkey_PlayPause"] = "Play / Pause",
                     ["Nav_Language"] = "Language",
                     ["Label_Settings_Title"] = "SETTINGS",
                     ["Title_Settings"] = "Settings",
@@ -272,6 +277,8 @@ public class LanguageRefreshTests
                     ["Label_Language"] = "Idioma",
                     ["Checkbox_Logging"] = "Registro",
                     ["Section_Playback_Title"] = "Reproducción",
+                    ["Section_Shortcuts_Title"] = "Atajos de teclado",
+                    ["Hotkey_PlayPause"] = "Reproducir / Pausar",
                     ["Nav_Language"] = "Idioma",
                     ["Label_Settings_Title"] = "AJUSTES",
                     ["Title_Settings"] = "Ajustes",

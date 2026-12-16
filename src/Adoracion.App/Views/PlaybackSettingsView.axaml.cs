@@ -16,7 +16,7 @@ using Avalonia.Markup.Xaml;
 namespace Adoracion.App.Views;
 
 /// <summary>
-/// Logging, crossfade, and the media engine.
+/// Logging, crossfade, the media engine, and the operator shortcuts.
 /// </summary>
 public partial class PlaybackSettingsView : UserControl
 {

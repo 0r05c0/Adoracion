@@ -28,5 +28,29 @@
                 <HyperlinkButton Content="{Binding EngineDocumentPath}" NavigateUri="{Binding EngineDocumentUri}" HorizontalAlignment="Left"/>
             </StackPanel>
         </Border>
+
+        <TextBlock Classes="section" Text="{Binding ShortcutsTitle}" Margin="0,24,0,12"/>
+        <Border Classes="card" Padding="16,8">
+            <StackPanel Spacing="0">
+                <Border Classes="column-header">
+                    <Grid ColumnDefinitions="180,*">
+                        <TextBlock Classes="column-header" Text="{Binding ShortcutKeyHeader}"/>
+                        <TextBlock Grid.Column="1" Classes="column-header" Text="{Binding ShortcutActionHeader}"/>
+                    </Grid>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Shortcuts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ShortcutHint">
+                            <Grid ColumnDefinitions="180,*" Margin="0,8,0,0">
+                                <Border Classes="keycap" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Key}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Classes="subtitle" Text="{Binding Action}" VerticalAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>

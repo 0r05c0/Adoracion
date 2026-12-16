@@ -34,6 +34,9 @@ public static class StartupSelection
     /// <summary>Gets the Linux drive and file-reveal adapters.</summary>
     public const string Linux = "Linux";
 
+    /// <summary>Gets the thumbnail toolbar that does nothing.</summary>
+    public const string Null = "Null";
+
     /// <summary>
     /// Returns the engine for <paramref name="active"/>. Native is Media Foundation on Windows and GStreamer elsewhere.
     /// </summary>
@@ -56,4 +59,11 @@ public static class StartupSelection
     /// <param name="windows">True when the process is running on Windows.</param>
     /// <returns>Windows or Linux.</returns>
     public static string Reveal(bool windows) => windows ? Windows : Linux;
+
+    /// <summary>
+    /// Returns the thumbnail toolbar for this operating system. Linux and macOS use the null service.
+    /// </summary>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <returns>Windows, or the null service.</returns>
+    public static string ThumbnailToolbar(bool windows) => windows ? Windows : Null;
 }

@@ -84,6 +84,8 @@ public class FoldersSettingsViewModelTests
             Path.Combine(library.Root, "three"),
             Path.Combine(library.Root, "four")
         };
+        foreach (var folder in folders)
+            Directory.CreateDirectory(folder);
 
         await page.AddCommand.ExecuteAsync(folders[0]);
         await page.AddCommand.ExecuteAsync(folders[1]);
@@ -120,6 +122,74 @@ public class FoldersSettingsViewModelTests
 
         Assert.Contains(picked, MediaFolderList.Read(library.Store));
         Assert.Equal("Tracked folder - 0 files", page.Folders.Single(row => row.CanDelete).Detail);
+    }
+
+    /// <summary>
+    /// A missing path, a file, and an illegal path stay out of the store and mark the text box. A real folder clears the mark and is reported.
+    /// </summary>
+    [Fact]
+    public async Task The_add_box_rejects_a_path_that_is_not_a_folder()
+    {
+        using var library = TempFolders.Create();
+        var added = new List<string>();
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Dialogs,
+            library.Hymns,
+            folderAdded: added.Add);
+
+        page.DraftPath = Path.Combine(library.Root, "missing");
+        Assert.True(page.HasPathError);
+        Assert.Equal(FoldersSettingsViewModel.InvalidFolderMessage, page.PathError);
+
+        await page.AddCommand.ExecuteAsync(null);
+
+        Assert.Empty(MediaFolderList.Read(library.Store));
+        Assert.Empty(added);
+        Assert.True(page.HasPathError);
+
+        var file = Path.Combine(library.Root, "notes.txt");
+        File.WriteAllBytes(file, []);
+        await page.AddCommand.ExecuteAsync(file);
+
+        Assert.Equal(FoldersSettingsViewModel.InvalidFolderMessage, page.PathError);
+        Assert.Empty(added);
+
+        await page.AddCommand.ExecuteAsync(library.Root + "\0bad");
+        Assert.Empty(added);
+
+        page.DraftPath = library.Extra;
+        Assert.False(page.HasPathError);
+        Assert.Equal(string.Empty, page.PathError);
+
+        await page.AddCommand.ExecuteAsync(null);
+
+        Assert.Equal(library.Extra, Assert.Single(added));
+        Assert.Equal(string.Empty, page.DraftPath);
+        Assert.False(page.HasPathError);
+        Assert.Contains(library.Extra, MediaFolderList.Read(library.Store));
+    }
+
+    /// <summary>
+    /// Removing an extra folder reports that path so the library can close its tab.
+    /// </summary>
+    [Fact]
+    public async Task Removing_a_folder_reports_its_path()
+    {
+        using var library = TempFolders.Create();
+        string? removed = null;
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Dialogs,
+            library.Hymns,
+            folderRemoved: path => removed = path);
+        await page.AddCommand.ExecuteAsync(library.Extra);
+
+        var stored = page.Folders.Single(row => row.CanDelete).Path;
+        page.RemoveCommand.Execute(page.Folders.Single(row => row.CanDelete));
+
+        Assert.Equal(stored, removed);
+        Assert.Empty(MediaFolderList.Read(library.Store));
     }
 
     /// <summary>

@@ -28,14 +28,17 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-            <TextBox Classes="field" Text="{Binding DraftPath, Mode=TwoWay}" PlaceholderText="{Binding AddText}" Margin="0,0,12,0"/>
-            <Button Grid.Column="1" Classes="primary" Command="{Binding AddCommand}" ToolTip.Tip="{Binding MaxFoldersTip}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="{DynamicResource AddIcon}" Width="14" Height="14"/>
-                    <TextBlock Text="{Binding AddText}" VerticalAlignment="Center"/>
-                </StackPanel>
-            </Button>
-        </Grid>
+        <StackPanel Margin="0,8,0,0" Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox Classes="field" Classes.invalid="{Binding HasPathError}" Text="{Binding DraftPath, Mode=TwoWay}" PlaceholderText="{Binding AddText}" Margin="0,0,12,0"/>
+                <Button Grid.Column="1" Classes="primary" Command="{Binding AddCommand}" IsEnabled="{Binding !HasPathError}" ToolTip.Tip="{Binding MaxFoldersTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{DynamicResource AddIcon}" Width="14" Height="14"/>
+                        <TextBlock Text="{Binding AddText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+            <TextBlock Classes="muted" Foreground="{DynamicResource Danger}" Text="{Binding PathError}" IsVisible="{Binding HasPathError}"/>
+        </StackPanel>
     </StackPanel>
 </UserControl>

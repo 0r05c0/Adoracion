@@ -105,6 +105,7 @@ namespace Adoracion.App
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                LibraryViewModel? operatorLibrary = null;
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 ApplySavedTheme(provider);
@@ -159,7 +160,9 @@ namespace Adoracion.App
                                 provider.GetRequiredService<IDialogService>(),
                                 hymns,
                                 translations,
-                                () => filePicker.PickFolderAsync()),
+                                () => filePicker.PickFolderAsync(),
+                                folderAdded: path => operatorLibrary?.ShowMediaFolder(path),
+                                folderRemoved: path => operatorLibrary?.HideMediaFolder(path)),
                             new TextWallpaperViewModel(settings, translations, () => filePicker.PickImageAsync()),
                             new ScreenSettingsViewModel(
                                 settings,
@@ -191,6 +194,7 @@ namespace Adoracion.App
                     if (mainWindow.Library is not null)
                     {
                         var library = provider.GetRequiredService<LibraryViewModel>();
+                        operatorLibrary = library;
                         mainWindow.Library.DataContext = library;
                         // Drive arrival has no shared window message, so a short poll shows and hides the USB tab.
                         var driveWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

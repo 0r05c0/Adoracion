@@ -65,12 +65,18 @@ public partial class FoldersSettingsViewModel : ObservableObject
     /// <summary>Gets the English notice shown when a fourth extra folder is refused.</summary>
     public const string MaxFoldersMessage = "You can add a maximum of 3 media folders.";
 
+    /// <summary>Gets the English notice shown when the typed path is not a folder.</summary>
+    public const string InvalidFolderMessage = "That path is not a folder.";
+
     private readonly ISettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly Translations? _translations;
     private readonly Func<Task<string?>>? _pickFolder;
+    private readonly Action<string>? _folderAdded;
+    private readonly Action<string>? _folderRemoved;
     private readonly MediaPathComparer _paths;
     private readonly string _maxMessage;
+    private readonly string _invalidMessage;
     private readonly string _detailPrefix;
     private readonly string _detailSuffix;
 
@@ -82,12 +88,16 @@ public partial class FoldersSettingsViewModel : ObservableObject
     /// <param name="hymnsFolder">The hymns folder from story 7. This row cannot be deleted.</param>
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
     /// <param name="pickFolder">Opens the folder picker when the draft box is empty. Tests omit it.</param>
+    /// <param name="folderAdded">Runs with the stored path after an extra folder is saved. The library opens that tab.</param>
+    /// <param name="folderRemoved">Runs with the path after an extra folder is removed. The library closes that tab.</param>
     public FoldersSettingsViewModel(
         ISettingsStore settings,
         IDialogService dialogs,
         string hymnsFolder,
         Translations? translations = null,
-        Func<Task<string?>>? pickFolder = null)
+        Func<Task<string?>>? pickFolder = null,
+        Action<string>? folderAdded = null,
+        Action<string>? folderRemoved = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
@@ -96,12 +106,15 @@ public partial class FoldersSettingsViewModel : ObservableObject
 
         _translations = translations;
         _pickFolder = pickFolder;
+        _folderAdded = folderAdded;
+        _folderRemoved = folderRemoved;
         _paths = MediaPathComparer.ForCurrentSystem();
         Title = Text("Section_MediaFolders_Title", "Media Folders");
         Description = Text("Section_MediaFolders_Description", "Manage where Adoracion looks for your content.");
         AddText = Text("Button_AddFolder", "Add Folder");
         RemoveText = Text("Button_RemoveFolder", "Remove");
         _maxMessage = Text("Tooltip_MaxFoldersReached", MaxFoldersMessage);
+        _invalidMessage = Text("Error_InvalidMediaFolder", InvalidFolderMessage);
         _detailPrefix = Text("Label_TrackedFolder_Prefix", "Tracked folder - ");
         _detailSuffix = Text("Label_Files_Suffix", " files");
         Folders = new ObservableCollection<MediaFolderRow> { Row(hymnsFolder, canDelete: false) };
@@ -142,8 +155,15 @@ public partial class FoldersSettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _draftPath = string.Empty;
 
+    /// <summary>Gets the notice under the add box when the typed path is not a folder.</summary>
+    [ObservableProperty]
+    private string _pathError = string.Empty;
+
+    /// <summary>Gets whether the add box should show the invalid-path border.</summary>
+    public bool HasPathError => PathError.Length > 0;
+
     /// <summary>
-    /// Adds an extra folder. A fourth extra folder is refused with a dialog.
+    /// Adds an extra folder. A fourth extra folder is refused with a dialog. A path that is not a folder is refused in the text box.
     /// </summary>
     /// <param name="path">The folder to add. The draft box is used when this is empty.</param>
     [RelayCommand]
@@ -162,15 +182,22 @@ public partial class FoldersSettingsViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(folder))
             return;
 
-        folder = folder.Trim();
-        if (Contains(folder))
+        if (!TryNormalizeFolder(folder, out var fullPath))
+        {
+            PathError = _invalidMessage;
+            return;
+        }
+
+        if (Contains(fullPath))
             return;
 
-        Folders.Add(Row(folder, canDelete: true));
+        Folders.Add(Row(fullPath, canDelete: true));
         DraftPath = string.Empty;
+        PathError = string.Empty;
         Persist();
         OnPropertyChanged(nameof(CanAdd));
         OnPropertyChanged(nameof(MaxFoldersTip));
+        _folderAdded?.Invoke(fullPath);
     }
 
     /// <summary>
@@ -186,6 +213,7 @@ public partial class FoldersSettingsViewModel : ObservableObject
         Persist();
         OnPropertyChanged(nameof(CanAdd));
         OnPropertyChanged(nameof(MaxFoldersTip));
+        _folderRemoved?.Invoke(row.Path);
     }
 
     private MediaFolderRow Row(string path, bool canDelete) =>
@@ -207,6 +235,39 @@ public partial class FoldersSettingsViewModel : ObservableObject
         catch (UnauthorizedAccessException)
         {
             return 0;
+        }
+    }
+
+    partial void OnDraftPathChanged(string value) =>
+        PathError = string.IsNullOrWhiteSpace(value) || IsFolder(value) ? string.Empty : _invalidMessage;
+
+    partial void OnPathErrorChanged(string value) => OnPropertyChanged(nameof(HasPathError));
+
+    private bool IsFolder(string path) => TryNormalizeFolder(path, out _);
+
+    private static bool TryNormalizeFolder(string path, out string fullPath)
+    {
+        fullPath = string.Empty;
+        var trimmed = path.Trim();
+        if (trimmed.Length == 0 || trimmed.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+            return false;
+
+        try
+        {
+            fullPath = Path.GetFullPath(trimmed);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException)
+        {
+            return false;
+        }
+
+        try
+        {
+            return Directory.Exists(fullPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

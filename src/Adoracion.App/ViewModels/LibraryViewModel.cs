@@ -29,7 +29,7 @@ using Adoracion.Core.Media;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. It does not reference Avalonia.
+/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. Each saved media folder is its own tab. It does not reference Avalonia.
 /// </summary>
 public partial class LibraryViewModel : ObservableObject
 {
@@ -57,6 +57,7 @@ public partial class LibraryViewModel : ObservableObject
     private readonly string _musicRoot;
     private readonly string? _legacyFolder;
     private readonly IReadOnlyList<string> _configuredFolders;
+    private readonly List<string> _extraFolders = new();
     private readonly LibraryTab _favoritesTab;
     private readonly Translations? _translations;
     private readonly DriveList? _drives;
@@ -76,7 +77,7 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="legacyFolder">The legacy Hymns folder, or null.</param>
     /// <param name="configuredFolders">Folders the add-tab button can open.</param>
     /// <param name="translations">Tab and search text. Tests omit it.</param>
-    /// <param name="mediaFolders">Extra folders from settings. They are scanned with the hymns folder.</param>
+    /// <param name="mediaFolders">Extra folders from settings. They are scanned with the hymns folder, and each one that exists opens a tab.</param>
     /// <param name="drives">External volumes. Tests pass a snapshot. Null leaves the USB tab hidden.</param>
     public LibraryViewModel(
         IPlaybackService playback,
@@ -112,6 +113,10 @@ public partial class LibraryViewModel : ObservableObject
                 if (string.IsNullOrWhiteSpace(folder) || _paths.Equals(folder, hymnsPath))
                     continue;
 
+                if (_extraFolders.Any(existing => _paths.Equals(existing, folder)))
+                    continue;
+
+                _extraFolders.Add(folder);
                 roots.Add(folder);
             }
         }
@@ -127,6 +132,12 @@ public partial class LibraryViewModel : ObservableObject
         };
         Tabs.Add(_favoritesTab);
         ApplyDrive(ReadVolume(), selectOnArrival: false);
+        foreach (var folder in _extraFolders)
+        {
+            if (DirectoryExists(folder))
+                OpenFolderTab(folder, refreshFavorites: false);
+        }
+
         _acceptDriveArrival = true;
         RebuildFavorites();
         SelectedTab = Tabs[0];
@@ -226,9 +237,52 @@ public partial class LibraryViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(folder))
             return;
 
-        var files = MarkFavorites(_scanner.Scan(new[] { folder }));
-        Tabs.Add(new LibraryTab(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), folder, files, canClose: true));
-        RebuildFavorites();
+        OpenFolderTab(folder, refreshFavorites: true);
+    }
+
+    /// <summary>
+    /// Opens a tab for an extra media folder and selects it. The hymns list includes that folder.
+    /// </summary>
+    /// <param name="folder">The folder the operator just added.</param>
+    public void ShowMediaFolder(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || !DirectoryExists(folder))
+            return;
+
+        var hymns = Tabs.First(tab => tab.IsHymns);
+        if (hymns.Folder is not null && _paths.Equals(hymns.Folder, folder))
+        {
+            SelectedTab = hymns;
+            return;
+        }
+
+        if (!_extraFolders.Any(existing => _paths.Equals(existing, folder)))
+        {
+            _extraFolders.Add(folder);
+            RescanHymns();
+        }
+
+        var tab = OpenFolderTab(folder, refreshFavorites: true);
+        if (tab is not null)
+            SelectedTab = tab;
+    }
+
+    /// <summary>
+    /// Closes the tab for an extra media folder and leaves that folder out of the hymns list.
+    /// </summary>
+    /// <param name="folder">The folder the operator just removed.</param>
+    public void HideMediaFolder(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return;
+
+        if (_extraFolders.RemoveAll(existing => _paths.Equals(existing, folder)) > 0)
+            RescanHymns();
+
+        var tab = Tabs.FirstOrDefault(candidate =>
+            candidate.CanClose && candidate.Folder is not null && _paths.Equals(candidate.Folder, folder));
+        if (tab is not null)
+            CloseTab(tab);
     }
 
     /// <summary>
@@ -473,6 +527,54 @@ public partial class LibraryViewModel : ObservableObject
 
     private bool IsOpen(string folder) =>
         Tabs.Any(tab => tab.Folder is not null && _paths.Equals(tab.Folder, folder));
+
+    private LibraryTab? OpenFolderTab(string folder, bool refreshFavorites)
+    {
+        var existing = Tabs.FirstOrDefault(tab => tab.Folder is not null && _paths.Equals(tab.Folder, folder));
+        if (existing is not null)
+            return existing.CanClose ? existing : null;
+
+        var files = MarkFavorites(_scanner.Scan(new[] { folder }));
+        var tab = new LibraryTab(FolderTitle(folder), folder, files, canClose: true);
+        Tabs.Add(tab);
+        if (refreshFavorites)
+            RebuildFavorites();
+
+        return tab;
+    }
+
+    private void RescanHymns()
+    {
+        var hymns = Tabs.First(tab => tab.IsHymns);
+        var roots = new List<string>();
+        if (!string.IsNullOrWhiteSpace(hymns.Folder))
+            roots.Add(hymns.Folder);
+        roots.AddRange(_extraFolders);
+        var files = MarkFavorites(_scanner.Scan(roots));
+        hymns.Files.Clear();
+        hymns.Files.AddRange(files);
+        RebuildFavorites();
+        if (ReferenceEquals(SelectedTab, hymns))
+            RefreshVisible();
+    }
+
+    private static string FolderTitle(string folder)
+    {
+        var name = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        return string.IsNullOrEmpty(name) ? folder : name;
+    }
+
+    private static bool DirectoryExists(string folder)
+    {
+        try
+        {
+            return Directory.Exists(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
 
     private DriveVolume? ReadVolume()
     {

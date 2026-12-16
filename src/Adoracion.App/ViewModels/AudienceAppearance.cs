@@ -161,6 +161,26 @@ public sealed class AudienceAppearance
             Flag(store, SettingKeys.EnableTextBorder, false));
     }
 
+    /// <summary>
+    /// Returns whether <paramref name="key"/> changes the audience text or the idle background.
+    /// </summary>
+    /// <param name="key">The setting key.</param>
+    /// <returns>True for an appearance key.</returns>
+    public static bool IsAppearanceKey(string? key) => key is
+        SettingKeys.OverlayPosition
+        or SettingKeys.OverlayText
+        or SettingKeys.OverlayFontSize
+        or SettingKeys.OverlayTextAlpha
+        or SettingKeys.OverlayTextColor
+        or SettingKeys.EnableTextShadow
+        or SettingKeys.OverlayShadowColor
+        or SettingKeys.OverlayShadowBlur
+        or SettingKeys.OverlayShadowDepth
+        or SettingKeys.OverlayShadowOpacity
+        or SettingKeys.EnableBackgroundImage
+        or SettingKeys.BackgroundImagePath
+        or SettingKeys.EnableTextBorder;
+
     private static double Number(ISettingsStore store, string key, double fallback)
     {
         var text = store.GetSetting(key, fallback.ToString(CultureInfo.InvariantCulture));

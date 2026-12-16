@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using System;
 using System.ComponentModel;
 using Adoracion.App.Controls;
@@ -48,11 +51,16 @@ namespace Adoracion.App.Views
         public void AttachOverlay(AudienceOverlayViewModel overlay)
         {
             if (_overlay is not null)
+            {
                 _overlay.CloseRequested -= OnCloseRequested;
+                _overlay.PropertyChanged -= OnOverlayChanged;
+            }
 
             _overlay = overlay;
             _overlay.CloseRequested += OnCloseRequested;
+            _overlay.PropertyChanged += OnOverlayChanged;
             ApplyIdleImage();
+            ApplyCaption();
             foreach (var name in new[] { "AudienceOverlay", "OverlayClose" })
             {
                 var control = this.FindControl<Control>(name);
@@ -83,10 +91,83 @@ namespace Adoracion.App.Views
 
         private void OnCloseRequested(object? sender, EventArgs e) => Hide();
 
+        private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            ApplyCaption();
+            if (e.PropertyName is nameof(AudienceOverlayViewModel.ShowBackground)
+                or nameof(AudienceOverlayViewModel.BackgroundPath))
+                ApplyIdleImage();
+        }
+
+        private void ApplyCaption()
+        {
+            var caption = this.FindControl<AudienceCaption>("OverlayText");
+            if (caption is null || _overlay is null)
+                return;
+
+            var (width, height) = CaptionFrame();
+            var place = AudienceTextPlacement.For(_overlay.Position, width, height);
+            caption.Text = _overlay.Text;
+            caption.FontSize = _overlay.FontSize;
+            caption.CaptionColor = _overlay.TextColor;
+            caption.TextAlpha = _overlay.TextAlpha;
+            caption.ShowBorder = _overlay.Border;
+            caption.LineAlignment = AlignText(place.TextAlign);
+            caption.HorizontalAlignment = AlignAcross(place.Horizontal);
+            caption.VerticalAlignment = AlignDown(place.Vertical);
+            caption.Margin = new Thickness(place.Left, place.Top, place.Right, place.Bottom);
+            caption.ShowShadow = _overlay.Shadow;
+            caption.ShadowColor = _overlay.ShadowColor;
+            caption.ShadowBlur = _overlay.ShadowBlur;
+            caption.ShadowDepth = _overlay.ShadowDepth;
+            caption.ShadowOpacity = _overlay.ShadowOpacity;
+        }
+
+        private (double Width, double Height) CaptionFrame()
+        {
+            if (Content is Control content && content.Bounds.Width > 0 && content.Bounds.Height > 0)
+                return (content.Bounds.Width, content.Bounds.Height);
+
+            if (Bounds.Width > 0 && Bounds.Height > 0)
+                return (Bounds.Width, Bounds.Height);
+
+            var width = double.IsFinite(Width) && Width > 0 ? Width : 0;
+            var height = double.IsFinite(Height) && Height > 0 ? Height : 0;
+            return (width, height);
+        }
+
+        private static HorizontalAlignment AlignAcross(string edge) => edge switch
+        {
+            "Left" => HorizontalAlignment.Left,
+            "Right" => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center
+        };
+
+        private static VerticalAlignment AlignDown(string edge) => edge switch
+        {
+            "Top" => VerticalAlignment.Top,
+            "Bottom" => VerticalAlignment.Bottom,
+            _ => VerticalAlignment.Center
+        };
+
+        private static TextAlignment AlignText(string edge) => edge switch
+        {
+            "Left" => TextAlignment.Left,
+            "Right" => TextAlignment.Right,
+            _ => TextAlignment.Center
+        };
+
         private void OnShowRequested(object? sender, EventArgs e)
         {
             if (!IsVisible)
                 Show();
+        }
+
+        /// <inheritdoc />
+        protected override void OnSizeChanged(SizeChangedEventArgs e)
+        {
+            base.OnSizeChanged(e);
+            ApplyCaption();
         }
 
         /// <inheritdoc />

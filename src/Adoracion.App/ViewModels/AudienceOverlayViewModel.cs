@@ -17,6 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 using Adoracion.Core.Input;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
 
 namespace Adoracion.App.ViewModels;
 
@@ -27,8 +28,11 @@ public partial class AudienceOverlayViewModel : ObservableObject
 {
     private readonly IPlaybackService _playback;
     private readonly IUiScheduler _scheduler;
-    private readonly AudienceAppearance _appearance;
+    private readonly ISettingsStore? _settings;
+    private readonly Func<string, bool> _fileExists;
     private readonly Action? _playPause;
+    private AudienceAppearance _appearance;
+    private bool _showBackground;
     private int _generation;
 
     /// <summary>
@@ -39,21 +43,24 @@ public partial class AudienceOverlayViewModel : ObservableObject
     /// <param name="scheduler">Posts the hide action. Tests pass a scheduler they run by hand.</param>
     /// <param name="fileExists">Checks the background file. Tests pass a fake.</param>
     /// <param name="playPause">Runs the operator play and pause, including a crossfade. Tests omit it.</param>
+    /// <param name="settings">When set, a later edit of color, border, size, or position updates this overlay.</param>
     public AudienceOverlayViewModel(
         IPlaybackService playback,
         AudienceAppearance appearance,
         IUiScheduler scheduler,
         Func<string, bool>? fileExists = null,
-        Action? playPause = null)
+        Action? playPause = null,
+        ISettingsStore? settings = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
-        _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
         _playPause = playPause;
-        var exists = fileExists ?? File.Exists;
-        ShowBackground = appearance.BackgroundEnabled
-            && !string.IsNullOrWhiteSpace(appearance.BackgroundPath)
-            && exists(appearance.BackgroundPath);
+        _fileExists = fileExists ?? File.Exists;
+        _settings = settings;
+        _appearance = appearance ?? throw new ArgumentNullException(nameof(appearance));
+        Use(appearance);
+        if (_settings is not null)
+            _settings.SettingChanged += OnSettingChanged;
     }
 
     /// <summary>
@@ -72,9 +79,49 @@ public partial class AudienceOverlayViewModel : ObservableObject
     public double FontSize => _appearance.FontSize;
 
     /// <summary>
+    /// Gets the text color as a hex string.
+    /// </summary>
+    public string TextColor => _appearance.TextColor;
+
+    /// <summary>
+    /// Gets the text alpha, from 0 to 100.
+    /// </summary>
+    public double TextAlpha => _appearance.TextAlpha;
+
+    /// <summary>
+    /// Gets a value indicating whether the text outline is on.
+    /// </summary>
+    public bool Border => _appearance.Border;
+
+    /// <summary>
+    /// Gets a value indicating whether the text shadow is on.
+    /// </summary>
+    public bool Shadow => _appearance.Shadow;
+
+    /// <summary>
+    /// Gets the shadow color as a hex string.
+    /// </summary>
+    public string ShadowColor => _appearance.ShadowColor;
+
+    /// <summary>
+    /// Gets the shadow blur.
+    /// </summary>
+    public double ShadowBlur => _appearance.ShadowBlur;
+
+    /// <summary>
+    /// Gets the shadow depth.
+    /// </summary>
+    public double ShadowDepth => _appearance.ShadowDepth;
+
+    /// <summary>
+    /// Gets the shadow opacity, from 0 to 100.
+    /// </summary>
+    public double ShadowOpacity => _appearance.ShadowOpacity;
+
+    /// <summary>
     /// Gets a value indicating whether the idle background image should show.
     /// </summary>
-    public bool ShowBackground { get; }
+    public bool ShowBackground => _showBackground;
 
     /// <summary>
     /// Gets the idle background path when the image is enabled and the file exists.
@@ -137,5 +184,37 @@ public partial class AudienceOverlayViewModel : ObservableObject
         var match = HotkeyMap.Find(key, modifiers);
         if (match?.Action == OperatorAction.PlayPause)
             PlayPause();
+    }
+
+    private void OnSettingChanged(object? sender, SettingChangedEventArgs args)
+    {
+        if (_settings is not null && AudienceAppearance.IsAppearanceKey(args.Key))
+            Use(AudienceAppearance.Read(_settings));
+    }
+
+    private void Use(AudienceAppearance appearance)
+    {
+        var previousPath = BackgroundPath;
+        var previousShow = _showBackground;
+        _appearance = appearance;
+        _showBackground = appearance.BackgroundEnabled
+            && !string.IsNullOrWhiteSpace(appearance.BackgroundPath)
+            && _fileExists(appearance.BackgroundPath);
+        if (_showBackground != previousShow)
+            OnPropertyChanged(nameof(ShowBackground));
+        if (BackgroundPath != previousPath)
+            OnPropertyChanged(nameof(BackgroundPath));
+
+        OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Position));
+        OnPropertyChanged(nameof(FontSize));
+        OnPropertyChanged(nameof(TextColor));
+        OnPropertyChanged(nameof(TextAlpha));
+        OnPropertyChanged(nameof(Border));
+        OnPropertyChanged(nameof(Shadow));
+        OnPropertyChanged(nameof(ShadowColor));
+        OnPropertyChanged(nameof(ShadowBlur));
+        OnPropertyChanged(nameof(ShadowDepth));
+        OnPropertyChanged(nameof(ShadowOpacity));
     }
 }

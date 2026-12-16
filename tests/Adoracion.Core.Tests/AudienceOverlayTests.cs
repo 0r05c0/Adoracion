@@ -65,6 +65,84 @@ public class AudienceOverlayTests
     }
 
     /// <summary>
+    /// Color, border, size, and position follow the store, including a later edit.
+    /// </summary>
+    [Fact]
+    public void Color_border_size_and_position_follow_the_store()
+    {
+        var store = new FakeSettingsStore();
+        store.SetSetting(SettingKeys.OverlayPosition, "TopRight");
+        store.SetSetting(SettingKeys.OverlayFontSize, "72");
+        store.SetSetting(SettingKeys.OverlayTextColor, "#FF0000");
+        store.SetSetting(SettingKeys.OverlayTextAlpha, "40");
+        store.SetSetting(SettingKeys.EnableTextBorder, "True");
+        store.SetSetting(SettingKeys.EnableTextShadow, "False");
+        var overlay = new AudienceOverlayViewModel(
+            new FakePlaybackService(),
+            AudienceAppearance.Read(store),
+            new QueueScheduler(),
+            _ => false,
+            settings: store);
+
+        Assert.Equal("TopRight", overlay.Position);
+        Assert.Equal(72, overlay.FontSize);
+        Assert.Equal("#FF0000", overlay.TextColor);
+        Assert.Equal(40, overlay.TextAlpha);
+        Assert.True(overlay.Border);
+        Assert.False(overlay.Shadow);
+
+        store.SetSetting(SettingKeys.OverlayPosition, "BottomCenter");
+        store.SetSetting(SettingKeys.OverlayFontSize, "nope");
+        store.SetSetting(SettingKeys.OverlayTextColor, "#00FF00");
+        store.SetSetting(SettingKeys.EnableTextBorder, "False");
+        store.SetSetting(SettingKeys.OverlayText, "Hello");
+        store.SetSetting(SettingKeys.SelectedScreen, "other");
+
+        Assert.Equal("BottomCenter", overlay.Position);
+        Assert.Equal(AudienceAppearance.DefaultFontSize, overlay.FontSize);
+        Assert.Equal("#00FF00", overlay.TextColor);
+        Assert.False(overlay.Border);
+        Assert.Equal("Hello", overlay.Text);
+    }
+
+    /// <summary>
+    /// Each cell of the monitor grid keeps a one percent margin. An unknown name stays centered.
+    /// </summary>
+    [Fact]
+    public void Position_keeps_a_one_percent_margin()
+    {
+        var cells = new Dictionary<string, (string Horizontal, string Vertical, double Left, double Top, double Right, double Bottom)>
+        {
+            ["TopLeft"] = ("Left", "Top", 10, 5, 0, 0),
+            ["TopCenter"] = ("Center", "Top", 0, 5, 0, 0),
+            ["TopRight"] = ("Right", "Top", 0, 5, 10, 0),
+            ["CenterLeft"] = ("Left", "Center", 10, 0, 0, 0),
+            ["Center"] = ("Center", "Center", 0, 0, 0, 0),
+            ["CenterRight"] = ("Right", "Center", 0, 0, 10, 0),
+            ["BottomLeft"] = ("Left", "Bottom", 10, 0, 0, 5),
+            ["BottomCenter"] = ("Center", "Bottom", 0, 0, 0, 5),
+            ["BottomRight"] = ("Right", "Bottom", 0, 0, 10, 5)
+        };
+
+        foreach (var (name, expected) in cells)
+        {
+            var place = AudienceTextPlacement.For(name, 1000, 500);
+            Assert.Equal(expected.Horizontal, place.Horizontal);
+            Assert.Equal(expected.Vertical, place.Vertical);
+            Assert.Equal(expected.Horizontal, place.TextAlign);
+            Assert.Equal(expected.Left, place.Left);
+            Assert.Equal(expected.Top, place.Top);
+            Assert.Equal(expected.Right, place.Right);
+            Assert.Equal(expected.Bottom, place.Bottom);
+        }
+
+        var unknown = AudienceTextPlacement.For("nope", 1000, 500);
+        Assert.Equal("Center", unknown.Horizontal);
+        Assert.Equal("Center", unknown.Vertical);
+        Assert.Equal(0, unknown.Left);
+    }
+
+    /// <summary>
     /// The background shows only when it is enabled and the file exists. Empty text uses the fallback verse.
     /// </summary>
     [Fact]

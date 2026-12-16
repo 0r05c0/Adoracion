@@ -187,10 +187,10 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     public static string LaunchDescription(string absoluteUri, int volume)
     {
         var level = (Math.Clamp(volume, 0, 100) / 100d).ToString("0.00", CultureInfo.InvariantCulture);
-        // The tee keeps autoaudiosink. The other branch is the level meter: an appsink named level.
+        // The tee keeps autoaudiosink. leaky=downstream drops the meter's old buffer so a slow read cannot block the speakers.
         return "playbin uri=\"" + absoluteUri + "\" volume=" + level
-            + " audio-sink=\"tee name=t ! queue ! autoaudiosink t. ! queue ! audioconvert ! audioresample ! appsink name=level emit-signals=false sync=false max-buffers=1 drop=true caps=audio/x-raw,format=F32LE,channels=1,rate=8000\""
-            + " video-sink=\"appsink name=videosink sync=true caps=video/x-raw,format=BGRA\"";
+            + " audio-sink=\"tee name=t ! queue ! autoaudiosink t. ! queue max-size-buffers=1 max-size-time=0 max-size-bytes=0 leaky=downstream ! audioconvert ! audioresample ! appsink name=level emit-signals=false sync=false max-buffers=1 drop=true caps=audio/x-raw,format=F32LE,channels=1,rate=8000\""
+            + " video-sink=\"appsink name=videosink sync=true max-buffers=1 drop=true caps=video/x-raw,format=BGRA\"";
     }
 
     /// <summary>
@@ -371,7 +371,9 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
 
                 PullLevels(levelSink);
 
-                var sample = sink == IntPtr.Zero ? IntPtr.Zero : gst_app_sink_try_pull_sample(sink, 100_000_000);
+                // A blocking pull holds this loop inside the videosink. The meter is not read again until it returns,
+                // and a full queue on that branch then stops the tee while the speakers still have a few seconds buffered.
+                var sample = sink == IntPtr.Zero ? IntPtr.Zero : gst_app_sink_try_pull_sample(sink, 0);
                 if (sample == IntPtr.Zero)
                 {
                     if (PictureStallIsFatal(_gotFrame, GetTime(), DateTime.UtcNow - started))
@@ -380,9 +382,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                         return;
                     }
 
-                    // An appsink at end of stream returns at once, so the loop sleeps until the bus reports the end.
-                    if (sink == IntPtr.Zero || gst_app_sink_is_eos(sink))
-                        Thread.Sleep(15);
+                    Thread.Sleep(15);
                     continue;
                 }
 

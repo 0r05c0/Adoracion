@@ -58,7 +58,10 @@ internal sealed class LevelGrabber : CallbackBase, IMFSampleGrabberSinkCallback
     public void OnClockStop(long systemTime) => PublishSilence();
 
     /// <inheritdoc />
-    public void OnClockPause(long systemTime) => PublishSilence();
+    public void OnClockPause(long systemTime)
+    {
+        // The engine clears levels when the listener pauses. A clock pause here must not stop the meter.
+    }
 
     /// <inheritdoc />
     public void OnClockRestart(long systemTime)
@@ -80,7 +83,10 @@ internal sealed class LevelGrabber : CallbackBase, IMFSampleGrabberSinkCallback
     {
         try
         {
-            if (sampleBuffer.Length < Channels * 4 * 64)
+            var frameBytes = Channels * 4;
+            var length = Math.Min(sampleBuffer.Length, 4096 * frameBytes);
+            length -= length % frameBytes;
+            if (length < frameBytes * 64)
                 return;
 
             var now = Environment.TickCount64;
@@ -88,7 +94,8 @@ internal sealed class LevelGrabber : CallbackBase, IMFSampleGrabberSinkCallback
                 return;
 
             _lastTicks = now;
-            var floats = MemoryMarshal.Cast<byte, float>(sampleBuffer).ToArray();
+            var floats = new float[length / 4];
+            MemoryMarshal.Cast<byte, float>(sampleBuffer[..length]).CopyTo(floats);
             Measured?.Invoke(AudioMeter.Measure(floats, Channels, SampleRate));
         }
         catch (Exception)

@@ -188,13 +188,15 @@ namespace Adoracion.Infrastructure.Services
                     return;
 
                 var frames = (int)count;
-                var length = frames * 2;
-                if (length <= 0 || length > 44100 * 2)
+                if (frames <= 0)
                     return;
 
+                var length = frames * 2;
                 var copy = new float[length];
                 Marshal.Copy(samples, copy, 0, length);
-                _levels.Publish(AudioMeter.Measure(copy, 2, 44100));
+                // A cached chunk can be longer than a second. Measuring a prefix still moves the bars, and the speakers get the whole buffer.
+                var measured = length > 4096 * 2 ? copy.AsSpan(0, 4096 * 2) : copy.AsSpan();
+                _levels.Publish(AudioMeter.Measure(measured, 2, 44100));
                 _speaker?.Write(AudioMeter.ScaleForSpeakers(copy, _speakerVolume));
             }
             catch (Exception)

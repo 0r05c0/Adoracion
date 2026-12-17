@@ -33,6 +33,7 @@ namespace Adoracion.App.Services;
 public sealed class RemoteControlHost : IRemoteControlHost
 {
     private const string PageResource = "Adoracion.App.Remote.phone.html";
+    private const string FaviconResource = "Adoracion.App.Remote.favicon.ico";
     private static readonly string[] CaptivePaths =
     [
         "/generate_204",
@@ -54,13 +55,18 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private DateTime _pairPinExpiresUtc;
     private int _pairPinAttempts;
     private const string TokenCookie = "adoracion_k";
-    private string _upNext = "UP NEXT";
+    private string _upNext = "Playlist";
     private string _trackFormat = "{0} Tracks";
     private string _offline = "You're offline — Reconnect";
     private string _tokenPrompt = "Enter the pairing code from Settings";
     private string _tokenApply = "Connect";
     private string _tokenBad = "That code is not active. Create a new pairing code.";
+    private string _clearPlaylist = "Clear playlist";
+    private string _clearConfirm = "Clear the playlist?";
+    private string _openPlaylist = "Open playlist";
+    private string _playlists = "PLAYLISTS";
     private string? _page;
+    private byte[]? _favicon;
     private RemoteSnapshot? _snapshot;
     private List<string> _addresses = new();
     private string? _captiveUrl;
@@ -182,11 +188,21 @@ public sealed class RemoteControlHost : IRemoteControlHost
     }
 
     /// <inheritdoc />
-    public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
+    public void SetPage(
+        string upNext,
+        string trackFormat,
+        string offline,
+        string tokenPrompt,
+        string tokenApply,
+        string tokenBad,
+        string clearPlaylist,
+        string clearConfirm,
+        string openPlaylist,
+        string playlists)
     {
         lock (_gate)
         {
-            _upNext = string.IsNullOrEmpty(upNext) ? "UP NEXT" : upNext;
+            _upNext = string.IsNullOrEmpty(upNext) ? "Playlist" : upNext;
             _trackFormat = string.IsNullOrEmpty(trackFormat) ? "{0} Tracks" : trackFormat;
             _offline = string.IsNullOrEmpty(offline) ? "You're offline — Reconnect" : offline;
             _tokenPrompt = string.IsNullOrEmpty(tokenPrompt) ? "Enter the pairing code from Settings" : tokenPrompt;
@@ -194,6 +210,10 @@ public sealed class RemoteControlHost : IRemoteControlHost
             _tokenBad = string.IsNullOrEmpty(tokenBad)
                 ? "That code is not active. Create a new pairing code."
                 : tokenBad;
+            _clearPlaylist = string.IsNullOrEmpty(clearPlaylist) ? "Clear playlist" : clearPlaylist;
+            _clearConfirm = string.IsNullOrEmpty(clearConfirm) ? "Clear the playlist?" : clearConfirm;
+            _openPlaylist = string.IsNullOrEmpty(openPlaylist) ? "Open playlist" : openPlaylist;
+            _playlists = string.IsNullOrEmpty(playlists) ? "PLAYLISTS" : playlists;
         }
     }
 
@@ -352,10 +372,16 @@ public sealed class RemoteControlHost : IRemoteControlHost
             return;
         }
 
-        // The page and worker are public so the same address always opens the remote shell.
+        // The page, favicon, and worker are public so the same address always opens the remote shell.
         if (method == "GET" && path == "/sw.js")
         {
             WriteServiceWorker(stream);
+            return;
+        }
+
+        if (method == "GET" && (path == "/favicon.ico" || path == "/icon.ico"))
+        {
+            WriteFavicon(stream);
             return;
         }
 
@@ -433,6 +459,10 @@ public sealed class RemoteControlHost : IRemoteControlHost
         string tokenPrompt;
         string tokenApply;
         string tokenBad;
+        string clearPlaylist;
+        string clearConfirm;
+        string openPlaylist;
+        string playlistsLabel;
         lock (_gate)
         {
             upNext = _upNext;
@@ -441,6 +471,10 @@ public sealed class RemoteControlHost : IRemoteControlHost
             tokenPrompt = _tokenPrompt;
             tokenApply = _tokenApply;
             tokenBad = _tokenBad;
+            clearPlaylist = _clearPlaylist;
+            clearConfirm = _clearConfirm;
+            openPlaylist = _openPlaylist;
+            playlistsLabel = _playlists;
         }
 
         var copy = JsonSerializer.Serialize(new Dictionary<string, string>
@@ -450,7 +484,11 @@ public sealed class RemoteControlHost : IRemoteControlHost
             ["offline"] = offline,
             ["tokenPrompt"] = tokenPrompt,
             ["tokenApply"] = tokenApply,
-            ["tokenBad"] = tokenBad
+            ["tokenBad"] = tokenBad,
+            ["clearPlaylist"] = clearPlaylist,
+            ["clearConfirm"] = clearConfirm,
+            ["openPlaylist"] = openPlaylist,
+            ["playlists"] = playlistsLabel
         });
         var html = PageTemplate().Replace("__COPY__", copy, StringComparison.Ordinal);
         WriteStatus(
@@ -536,6 +574,27 @@ public sealed class RemoteControlHost : IRemoteControlHost
             "return r;}).catch(function(){return caches.match(e.request);}));" +
             "});";
         WriteStatus(stream, 200, "application/javascript; charset=utf-8", null, Encoding.UTF8.GetBytes(script), keepAlive: false);
+    }
+
+    private void WriteFavicon(NetworkStream stream)
+    {
+        var bytes = FaviconBytes();
+        WriteStatus(stream, 200, "image/x-icon", null, bytes, keepAlive: false);
+    }
+
+    private byte[] FaviconBytes()
+    {
+        var cached = _favicon;
+        if (cached is not null)
+            return cached;
+
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(FaviconResource);
+        if (stream is null)
+            return _favicon = Array.Empty<byte>();
+
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return _favicon = memory.ToArray();
     }
 
     private void WriteEvents(NetworkStream stream)

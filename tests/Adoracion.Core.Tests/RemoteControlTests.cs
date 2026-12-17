@@ -24,6 +24,7 @@ using System.Threading.Tasks;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Library;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Remote;
@@ -96,6 +97,28 @@ public class RemoteControlTests
         Assert.Equal(0, RemoteCommandReader.Read("{\"command\":\"playIndex\",\"index\":0}")!.Index);
         Assert.True(RemoteCommandReader.Read("{\"command\":\"shuffle\",\"enabled\":true}")!.Enabled);
         Assert.False(RemoteCommandReader.Read("{\"command\":\"shuffle\",\"enabled\":false}")!.Enabled);
+        var moved = RemoteCommandReader.Read("{\"command\":\"move\",\"from\":2,\"to\":0}")!;
+        Assert.Equal(RemoteCommandKind.Move, moved.Kind);
+        Assert.Equal(2, moved.Index);
+        Assert.Equal(0, moved.ToIndex);
+        var library = RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\",\"index\":3}")!;
+        Assert.Equal(RemoteCommandKind.PlayLibrary, library.Kind);
+        Assert.Equal("hymns", library.TabId);
+        Assert.Equal(3, library.Index);
+        var queued = RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\",\"tab\":\"favorites\",\"index\":1}")!;
+        Assert.Equal(RemoteCommandKind.EnqueueLibrary, queued.Kind);
+        Assert.Equal("favorites", queued.TabId);
+        Assert.Equal(1, queued.Index);
+        var removed = RemoteCommandReader.Read("{\"command\":\"remove\",\"index\":2}")!;
+        Assert.Equal(RemoteCommandKind.Remove, removed.Kind);
+        Assert.Equal(2, removed.Index);
+        Assert.Equal(RemoteCommandKind.Clear, RemoteCommandReader.Read("{\"command\":\"clear\"}")!.Kind);
+        var opened = RemoteCommandReader.Read("{\"command\":\"playPlaylist\",\"name\":\"Sunday\"}")!;
+        Assert.Equal(RemoteCommandKind.PlayPlaylist, opened.Kind);
+        Assert.Equal("Sunday", opened.Name);
+        var queuedList = RemoteCommandReader.Read("{\"command\":\"enqueuePlaylist\",\"name\":\"Choir\"}")!;
+        Assert.Equal(RemoteCommandKind.EnqueuePlaylist, queuedList.Kind);
+        Assert.Equal("Choir", queuedList.Name);
 
         Assert.Null(RemoteCommandReader.Read(null));
         Assert.Null(RemoteCommandReader.Read(""));
@@ -107,6 +130,22 @@ public class RemoteControlTests
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"playIndex\"}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"playIndex\",\"index\":-1}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"shuffle\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":0}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":-1,\"to\":0}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":0,\"to\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"\",\"index\":0}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\",\"index\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\",\"tab\":\"hymns\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"remove\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"remove\",\"index\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playPlaylist\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playPlaylist\",\"name\":\"\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueuePlaylist\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueuePlaylist\",\"name\":\"\"}"));
     }
 
     /// <summary>
@@ -155,6 +194,10 @@ public class RemoteControlTests
         Assert.Equal("Hymn", row.GetProperty("title").GetString());
         Assert.Equal("3:00", row.GetProperty("durationText").GetString());
         Assert.True(row.GetProperty("current").GetBoolean());
+        Assert.True(root.TryGetProperty("tabs", out var tabs));
+        Assert.Equal(JsonValueKind.Array, tabs.ValueKind);
+        Assert.True(root.TryGetProperty("playlists", out var playlists));
+        Assert.Equal(JsonValueKind.Array, playlists.ValueKind);
         Assert.False(root.TryGetProperty("artist", out _));
         Assert.False(root.TryGetProperty("album", out _));
         Assert.DoesNotContain("artist", json, StringComparison.OrdinalIgnoreCase);
@@ -203,11 +246,43 @@ public class RemoteControlTests
             Assert.Contains("id=\"next\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"repeat\" disabled", page, StringComparison.Ordinal);
             Assert.Contains("id=\"offline\"", page, StringComparison.Ordinal);
+            Assert.Contains("armOffline(false)", page, StringComparison.Ordinal);
+            Assert.Contains("body: JSON.stringify({ k: token })", page, StringComparison.Ordinal);
+            Assert.Contains("location.replace(location.pathname + \"?v=\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"pair\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"token\"", page, StringComparison.Ordinal);
+            Assert.Contains("class=\"pin-digit\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"pair-row\"", page, StringComparison.Ordinal);
+            Assert.Contains("className = \"grip\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"move\"", page, StringComparison.Ordinal);
+            Assert.Contains("className = \"swipe-row\"", page, StringComparison.Ordinal);
+            Assert.Contains("className = \"swipe-delete\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"remove\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"clear-playlist\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"open-playlist\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"remote-language\"", page, StringComparison.Ordinal);
+            Assert.Contains("remoteI18n", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"menu\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"clear\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"playPlaylist\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"enqueuePlaylist\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"library-tabs\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"playLibrary\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"enqueueLibrary\"", page, StringComparison.Ordinal);
+            Assert.Contains("libraryTabId = \"hymns\"", page, StringComparison.Ordinal);
             Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
+            Assert.Contains("href=\"/favicon.ico\"", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("album", page, StringComparison.OrdinalIgnoreCase);
+            var favicon = await client.GetAsync("/favicon.ico");
+            Assert.Equal(HttpStatusCode.OK, favicon.StatusCode);
+            Assert.Equal("image/x-icon", favicon.Content.Headers.ContentType?.MediaType);
+            var iconBytes = await favicon.Content.ReadAsByteArrayAsync();
+            Assert.True(iconBytes.Length > 16);
+            Assert.Equal(0, iconBytes[0]);
+            Assert.Equal(0, iconBytes[1]);
+            Assert.Equal(1, iconBytes[2]);
+            Assert.Equal(0, iconBytes[3]);
             var worker = await client.GetAsync("/sw.js");
             Assert.Equal(HttpStatusCode.OK, worker.StatusCode);
 
@@ -332,6 +407,22 @@ public class RemoteControlTests
         Assert.Equal(40, pair.Player.Volume);
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Shuffle, enabled: true));
         Assert.True(pair.Playlist.IsShuffleOn);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Move, index: 1, toIndex: 0));
+        Assert.Equal("Two", pair.Playlist.Items[0].Title);
+        Assert.Equal("One", pair.Playlist.Items[1].Title);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Move, index: 9, toIndex: 0));
+        Assert.Equal("Two", pair.Playlist.Items[0].Title);
+        pair.Playlist.Add(Audio("Three"));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Remove, index: 2));
+        Assert.Equal(2, pair.Playlist.Items.Count);
+        Assert.Equal("Two", pair.Playlist.Items[0].Title);
+        Assert.Equal("One", pair.Playlist.Items[1].Title);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Remove, index: 9));
+        Assert.Equal(2, pair.Playlist.Items.Count);
+        pair.Playlist.Add(Audio("Extra"));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Clear));
+        Assert.Equal("One", Assert.Single(pair.Playlist.Items).Title);
+        pair.Playlist.Add(Audio("Two"));
 
         var beforeNext = pair.Playback.Calls.Count;
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Next));
@@ -351,6 +442,93 @@ public class RemoteControlTests
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Seek, positionMs: 9_000));
         Assert.Equal(stoppedAt, pair.Player.CurrentTimeMs);
         sync.Close();
+    }
+
+    /// <summary>
+    /// Phone search publishes library tabs. playLibrary starts that library file through the playlist.
+    /// </summary>
+    [Fact]
+    public async Task Sync_publishes_library_tabs_and_playLibrary_starts_a_file()
+    {
+        var recorded = new RecordingHost();
+        using var pair = Pair();
+        var root = Path.Combine(Path.GetTempPath(), "adoracion-remote-lib-" + Guid.NewGuid().ToString("N"));
+        var hymnsFolder = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
+        Directory.CreateDirectory(hymnsFolder);
+        await File.WriteAllBytesAsync(Path.Combine(hymnsFolder, "hymn.mp3"), [1]);
+        try
+        {
+            var library = new LibraryViewModel(
+                pair.Playback,
+                new FakeFavoriteStore(new MediaPathComparer(ignoreCase: true)),
+                new IdleReveal(),
+                pair.Dialogs,
+                new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true)),
+                root,
+                legacyFolder: null,
+                configuredFolders: Array.Empty<string>());
+            library.PlayInPlaylist = pair.Playlist.PlayFromLibraryAsync;
+            library.Enqueue = pair.Playlist.Add;
+            var sync = new RemoteControlSync(
+                pair.Player,
+                pair.Playlist,
+                recorded,
+                new ImmediateScheduler(),
+                library: library);
+
+            var published = Assert.Single(recorded.Updates);
+            var hymns = Assert.Single(published.Tabs, tab => tab.Id == "hymns");
+            Assert.Contains(published.Tabs, tab => tab.Id == "favorites");
+            Assert.Contains(hymns.Files, file => file.Title == "hymn.mp3");
+
+            recorded.Raise(new RemoteCommand(RemoteCommandKind.EnqueueLibrary, index: 0, tabId: "hymns"));
+            await WaitUntil(() => pair.Playlist.Items.Count == 1);
+            Assert.Equal("hymn.mp3", pair.Playlist.Items[0].Title);
+            Assert.False(pair.Playlist.Items[0].IsCurrent);
+
+            recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayLibrary, index: 0, tabId: "hymns"));
+            await WaitUntil(() => pair.Playlist.Items.Any(item => item.IsCurrent));
+            Assert.Contains(pair.Playlist.Items, item => item.Title == "hymn.mp3" && item.IsCurrent);
+            sync.Close();
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// Saved playlist names are published. playPlaylist replaces and starts. enqueuePlaylist appends.
+    /// </summary>
+    [Fact]
+    public async Task Sync_publishes_saved_playlists_and_open_commands_load_them()
+    {
+        var store = new FakePlaylistStore();
+        store.Save("Sunday", [Audio("Alpha"), Audio("Beta")]);
+        store.Save("Choir", [Audio("Gamma")]);
+        var playback = new FakePlaybackService();
+        var session = new PlaylistSession();
+        var dialogs = new CountingDialogs();
+        var playlist = new PlaylistViewModel(session, playback, dialogs, store: store, fileExists: _ => true);
+        var player = new PlayerViewModel(playback, new IdlePicker(), new ImmediateScheduler(), new TickOnceClock(), session);
+        var recorded = new RecordingHost();
+        var sync = new RemoteControlSync(player, playlist, recorded, new ImmediateScheduler());
+
+        var published = Assert.Single(recorded.Updates);
+        Assert.Equal(new[] { "Choir", "Sunday" }, published.Playlists);
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.EnqueuePlaylist, name: "Choir"));
+        await WaitUntil(() => playlist.Items.Count == 1);
+        Assert.Equal("Gamma", playlist.Items[0].Title);
+        Assert.False(playlist.Items[0].IsCurrent);
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayPlaylist, name: "Sunday"));
+        await WaitUntil(() => playlist.Items.Count == 2 && playlist.Items.Any(item => item.IsCurrent));
+        Assert.Equal("Alpha", playlist.Items[0].Title);
+        Assert.Equal("Beta", playlist.Items[1].Title);
+        Assert.True(playlist.Items[0].IsCurrent);
+        sync.Close();
+        player.Dispose();
     }
 
     /// <summary>
@@ -420,18 +598,27 @@ public class RemoteControlTests
         page.IsEnabled = true;
 
         Assert.True(page.IsEnabled);
+        Assert.True(page.IsMdnsEnabled);
         Assert.True(host.Listening);
         Assert.NotNull(page.QrPng);
+        Assert.Contains("adoracion-remote.local:8765", page.AddressText, StringComparison.Ordinal);
         Assert.Contains("192.168.1.42:8765", page.AddressText, StringComparison.Ordinal);
-        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Contains("adoracion-remote.local:8765", page.UrlText, StringComparison.Ordinal);
         Assert.Contains("?k=", page.UrlText, StringComparison.Ordinal);
         Assert.Null(page.WifiQrPng);
         Assert.Null(page.WifiPayload);
         Assert.Equal(0, point.Starts);
         Assert.Equal("true", store.GetSetting(SettingKeys.RemoteEnabled, "false"));
+        Assert.Equal("true", store.GetSetting(SettingKeys.RemoteMdns, "false"));
         var token = TokenOf(page.UrlText);
         Assert.DoesNotContain(token, store.GetSetting(SettingKeys.RemoteEnabled, ""), StringComparison.Ordinal);
         Assert.DoesNotContain(token, store.GetSetting(SettingKeys.RemotePort, ""), StringComparison.Ordinal);
+
+        page.IsMdnsEnabled = false;
+        Assert.Equal("false", store.GetSetting(SettingKeys.RemoteMdns, "true"));
+        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.DoesNotContain("adoracion-remote.local", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal(token, TokenOf(page.UrlText));
 
         page.IsEnabled = false;
 
@@ -507,7 +694,8 @@ public class RemoteControlTests
         Assert.Equal("WIFI:T:WPA;S:DIRECT-Adoracion-0042;P:abcdefghij;;", open.WifiPayload);
         Assert.NotNull(open.WifiQrPng);
         Assert.NotNull(open.QrPng);
-        Assert.Contains("10.42.0.1:8765", open.UrlText, StringComparison.Ordinal);
+        Assert.Contains("adoracion-remote.local:8765", open.UrlText, StringComparison.Ordinal);
+        Assert.Contains("10.42.0.1:8765", open.AddressText, StringComparison.Ordinal);
         Assert.Contains("192.168.0.20:8765", open.AddressText, StringComparison.Ordinal);
         Assert.Equal("The browser will not open by itself. Scan the page code.", open.CaptiveText);
         Assert.Equal("abcdefghij", open.PassphraseText);
@@ -609,6 +797,90 @@ public class RemoteControlTests
         {
             host.Stop();
         }
+    }
+
+    /// <summary>
+    /// After a PIN pair, the cookie keeps the session. A refresh can open events and re-check the token without a new PIN.
+    /// </summary>
+    [Fact]
+    public async Task Host_keeps_the_session_cookie_after_a_pairing_pin()
+    {
+        var host = new RemoteControlHost();
+        var port = FreePort();
+        try
+        {
+            Assert.True(host.Start(port, ["127.0.0.1"], "abcd2345").Listening);
+            var pin = host.BeginPairPin();
+
+            using var jar = new HttpClientHandler { UseCookies = true, CookieContainer = new CookieContainer() };
+            using var client = new HttpClient(jar) { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + pin + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            // The one-shot PIN is spent. The cookie still authorizes the phone.
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + pin + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"k\":\"abcd2345\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            using var events = await client.GetAsync("/events", HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+            Assert.Equal("text/event-stream", events.Content.Headers.ContentType?.MediaType);
+
+            var page = await (await client.GetAsync("/")).Content.ReadAsStringAsync();
+            Assert.Contains("readCookie", page, StringComparison.Ordinal);
+            Assert.Contains("isPairPin", page, StringComparison.Ordinal);
+            Assert.Contains("adoracion_k", page, StringComparison.Ordinal);
+            Assert.Contains("popstate", page, StringComparison.Ordinal);
+        }
+        finally
+        {
+            host.Stop();
+        }
+    }
+
+    /// <summary>
+    /// mDNS is on by default. The QR uses adoracion-remote.local. Turning the toggle off keeps the token and uses an IP.
+    /// </summary>
+    [Fact]
+    public void Mdns_defaults_on_and_the_toggle_keeps_the_token()
+    {
+        var store = new FakeSettingsStore();
+        var host = new FakeHost();
+        var mdns = new FakeMdns();
+        var page = new RemoteSettingsViewModel(
+            store,
+            host,
+            new FakeLink { Associated = true, Addresses = ["192.168.1.42"] },
+            new FakePoint(),
+            mdns: mdns);
+
+        Assert.True(page.IsMdnsEnabled);
+        Assert.Equal("true", store.GetSetting(SettingKeys.RemoteMdns, "false"));
+        page.IsEnabled = true;
+
+        Assert.Equal(1, mdns.Starts);
+        Assert.True(mdns.Up);
+        Assert.Contains("adoracion-remote.local:8765", page.UrlText, StringComparison.Ordinal);
+        var token = TokenOf(page.UrlText);
+
+        page.IsMdnsEnabled = false;
+        Assert.False(mdns.Up);
+        Assert.Equal("false", store.GetSetting(SettingKeys.RemoteMdns, "true"));
+        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal(token, TokenOf(page.UrlText));
+
+        page.IsMdnsEnabled = true;
+        Assert.Equal(2, mdns.Starts);
+        Assert.True(mdns.Up);
+        Assert.Contains("adoracion-remote.local:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal(token, TokenOf(page.UrlText));
+
+        page.IsEnabled = false;
+        Assert.False(mdns.Up);
     }
 
     /// <summary>
@@ -738,7 +1010,17 @@ public class RemoteControlTests
 
         public void Publish(RemoteSnapshot snapshot) => Updates.Add(snapshot);
 
-        public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
+        public void SetPage(
+            string upNext,
+            string trackFormat,
+            string offline,
+            string tokenPrompt,
+            string tokenApply,
+            string tokenBad,
+            string clearPlaylist,
+            string clearConfirm,
+            string openPlaylist,
+            string playlists)
         {
         }
 
@@ -792,7 +1074,17 @@ public class RemoteControlTests
         {
         }
 
-        public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
+        public void SetPage(
+            string upNext,
+            string trackFormat,
+            string offline,
+            string tokenPrompt,
+            string tokenApply,
+            string tokenBad,
+            string clearPlaylist,
+            string clearConfirm,
+            string openPlaylist,
+            string playlists)
         {
         }
 
@@ -819,6 +1111,24 @@ public class RemoteControlTests
         public bool IsStationAssociated => Associated;
 
         public IReadOnlyList<string> PrivateAddresses => Addresses;
+    }
+
+    private sealed class FakeMdns : IRemoteMdns
+    {
+        public int Starts { get; private set; }
+
+        public bool Up { get; private set; }
+
+        public string HostName => RemoteMdnsNames.HostName;
+
+        public bool TryStart(int port)
+        {
+            Starts++;
+            Up = true;
+            return true;
+        }
+
+        public void Stop() => Up = false;
     }
 
     private sealed class FakePoint : IWirelessAccessPoint
@@ -857,6 +1167,13 @@ public class RemoteControlTests
     private sealed class IdlePicker : IFilePickerService
     {
         public Task<string?> PickMediaFileAsync() => Task.FromResult<string?>(null);
+    }
+
+    private sealed class IdleReveal : IFileReveal
+    {
+        public void Reveal(string path)
+        {
+        }
     }
 
     private sealed class TickOnceClock : IPlaybackClock

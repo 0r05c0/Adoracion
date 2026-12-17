@@ -3,23 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
 <title>Adoracion</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0B0E14; color: #f4f7fb; font-family: "Segoe UI", system-ui, sans-serif; }
-  body { display: flex; justify-content: center; }
-  main { width: min(440px, 100%); min-height: 100%; padding: 22px 20px 32px; display: flex; flex-direction: column; position: relative; }
-  header { display: flex; align-items: center; gap: 12px; }
+  html, body { margin: 0; height: 100%; background: #0B0E14; color: #f4f7fb; font-family: "Segoe UI", system-ui, sans-serif; overscroll-behavior-x: none; }
+  body { display: flex; justify-content: center; overflow: hidden; height: 100%; height: 100dvh; }
+  main {
+    width: min(440px, 100%);
+    height: 100%;
+    min-height: 0;
+    padding: 22px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  header { display: flex; align-items: center; gap: 12px; flex: none; }
   .mark { width: 36px; height: 36px; border-radius: 10px; background: #3B82F6; display: grid; place-items: center; flex: none; }
-  .mark svg { width: 18px; height: 18px; fill: #fff; }
+  .mark svg { width: 26px; height: 26px; fill: #fff; }
   h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: 0.2px; }
   .tools { margin-left: auto; display: flex; gap: 8px; }
   .tools button, .transport button { border: 0; background: #1c2433; color: #d5dbe6; border-radius: 14px; width: 42px; height: 42px; display: grid; place-items: center; }
   .tools button svg, .transport button svg { width: 18px; height: 18px; fill: currentColor; }
-  #search, #volume { display: none; width: 100%; margin-top: 14px; background: #141a24; color: #f4f7fb; border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; }
-  #volume { accent-color: #3B82F6; }
+  .tools button.on {
+    background: #3B82F6;
+    color: #fff;
+  }
+  #search { display: none; width: 100%; margin-top: 14px; background: #141a24; color: #f4f7fb; border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; flex: none; }
+  #menu {
+    display: none;
+    width: 100%;
+    margin-top: 14px;
+    background: #151b27;
+    border-radius: 16px;
+    padding: 12px;
+    flex: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #menu.open { display: flex !important; }
+  .volume-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 2px;
+  }
+  .volume-row .speaker {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    color: #94a3b8;
+  }
+  .volume-row .speaker svg { width: 100%; height: 100%; fill: currentColor; }
+  #volume-value {
+    min-width: 3.2em;
+    flex: none;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: right;
+  }
+  .bar {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    --fill: 0%;
+  }
+  .bar:focus { outline: none; }
+  .bar:disabled { opacity: 0.45; }
+  .bar::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #3B82F6 0%, #3B82F6 var(--fill), rgba(148, 163, 184, 0.28) var(--fill), rgba(148, 163, 184, 0.28) 100%);
+  }
+  .bar::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #fff;
+    border: 0;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28), 0 2px 8px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .bar:disabled::-webkit-slider-thumb { cursor: default; }
+  .bar::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.28);
+  }
+  .bar::-moz-range-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: #3B82F6;
+  }
+  .bar::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    border: 0;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28), 0 2px 8px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .bar:disabled::-moz-range-thumb { cursor: default; }
+  #clear-playlist,
+  #open-playlist,
+  #remote-language {
+    border: 0;
+    background: #1c2433;
+    color: #f4f7fb;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+  }
+  #clear-playlist:disabled,
+  #open-playlist:disabled { opacity: 0.35; }
+  .row.lang-pick { grid-template-columns: 1fr auto; cursor: pointer; }
+  .row.lang-pick .check { color: #3B82F6; font-weight: 700; font-size: 18px; padding-right: 6px; }
   .open { display: block !important; }
+  #offline, #pair, #library-tabs { flex: none; }
+  #library-tabs {
+    display: none;
+    gap: 8px;
+    margin-top: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #library-tabs.open { display: flex; }
+  .lib-tab {
+    border: 0;
+    background: #1c2433;
+    color: #c5d0de;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: none;
+  }
+  .lib-tab.on { background: #3B82F6; color: #fff; }
   #offline {
     display: none;
     align-items: center;
@@ -50,53 +188,225 @@
   #pair-label { color: #9aa6b8; font-size: 14px; }
   #pair-error { display: none; color: #f5b041; font-size: 14px; font-weight: 600; }
   #pair-error.open { display: block; }
-  #token {
-    width: 100%;
-    background: #141a24;
-    color: #f4f7fb;
+  #pair-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #pin-slots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+  }
+  #pin-slots .gap { width: 10px; flex: none; }
+  .pin-digit {
+    width: 36px;
+    height: 44px;
     border: 0;
     border-radius: 12px;
-    padding: 12px 14px;
+    background: #141a24;
+    color: #f4f7fb;
     font: inherit;
-    letter-spacing: 0.08em;
-  }
-  #pair-apply {
-    border: 0;
-    background: #3B82F6;
-    color: #fff;
-    border-radius: 14px;
-    padding: 12px 16px;
-    font: inherit;
+    font-size: 20px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    caret-color: #3B82F6;
   }
+  .pin-digit:focus {
+    outline: 2px solid #3B82F6;
+    outline-offset: 1px;
+  }
+  #token { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   main.is-offline #offline { display: flex; }
   main.is-offline .tools,
   main.is-offline #search,
-  main.is-offline #volume,
+  main.is-offline #library-tabs,
+  main.is-offline #menu,
   main.is-offline .card,
   main.is-offline .now { pointer-events: none; opacity: 0.45; }
-  .card { margin-top: 22px; background: #151b27; border-radius: 28px; padding: 18px 14px 10px; }
-  .list-head { display: flex; justify-content: space-between; align-items: center; color: #9aa6b8; font-size: 12px; letter-spacing: 1.4px; padding: 0 8px 10px; }
+  .card {
+    margin-top: 16px;
+    background: #151b27;
+    border-radius: 28px;
+    padding: 18px 14px 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .list-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #9aa6b8;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    padding: 0 8px 10px;
+    flex: none;
+  }
   #up-next { font-weight: 700; }
-  #rows { display: flex; flex-direction: column; gap: 4px; }
-  .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: transparent; color: inherit; text-align: left; width: 100%; border: 0; font: inherit; }
+  #rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .swipe-row {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    flex: none;
+  }
+  .swipe-delete {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 76px;
+    border: 0;
+    border-radius: 0 16px 16px 0;
+    background: #E11D48;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    z-index: 0;
+    visibility: hidden;
+  }
+  .swipe-row.revealing .swipe-delete { visibility: visible; }
+  .swipe-row:has(.dragging) .swipe-delete { visibility: hidden; }
+  .swipe-delete svg { width: 22px; height: 22px; fill: currentColor; }
+  .row {
+    display: grid;
+    grid-template-columns: 36px 1fr auto 28px;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 8px 10px 12px;
+    border-radius: 16px;
+    background: #151b27;
+    color: inherit;
+    text-align: left;
+    width: 100%;
+    border: 0;
+    font: inherit;
+    position: relative;
+    z-index: 1;
+    touch-action: pan-y;
+    transition: transform 0.18s ease;
+    will-change: transform;
+  }
   .row.on { background: #3B82F6; }
+  .row.swiping { transition: none; }
+  .row.dragging {
+    z-index: 2;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    background: #1c2740;
+  }
+  .row.dragging.on { background: #3B82F6; }
+  .row.drop-before::before,
+  .row.drop-after::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: #3B82F6;
+    pointer-events: none;
+  }
+  .row.drop-before::before { top: 0; }
+  .row.drop-after::after { bottom: 0; }
   .row .num { color: #8b97a8; font-variant-numeric: tabular-nums; text-align: center; }
   .row.on .num { color: #fff; }
   .row .name { font-weight: 700; }
   .row .sub { color: #8b97a8; font-size: 13px; min-height: 1em; font-weight: 500; }
   .row.on .sub { color: rgba(255,255,255,0.82); }
   .row .len { color: #c5d0de; font-variant-numeric: tabular-nums; }
+  .row .grip {
+    width: 28px;
+    height: 36px;
+    border: 0;
+    padding: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #8b97a8;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    cursor: grab;
+  }
+  .row.on .grip { color: rgba(255,255,255,0.85); }
+  .row .grip:active { cursor: grabbing; }
+  .row .grip svg { width: 16px; height: 16px; fill: currentColor; }
+  .row .grip:disabled { opacity: 0.35; cursor: default; }
+  .row.library {
+    grid-template-columns: 1fr auto auto auto;
+    cursor: default;
+  }
+  .row.library .actions {
+    display: contents;
+  }
+  .row .lib-btn {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 12px;
+    background: #1c2433;
+    color: #d5dbe6;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .row .lib-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .row .lib-btn:disabled { opacity: 0.35; }
   .bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 16px; }
   .bars i { display: block; width: 3px; height: 14px; border-radius: 2px; background: #fff; transform-origin: center bottom; animation: bob 0.9s ease-in-out infinite; }
   .bars i:nth-child(2) { animation-delay: 0.15s; }
   .bars i:nth-child(3) { animation-delay: 0.3s; }
   @keyframes bob { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
-  .now { margin-top: auto; padding-top: 36px; text-align: center; }
-  #now-title { font-size: 28px; font-weight: 800; margin: 0; min-height: 1.2em; }
+  .now {
+    margin-top: 16px;
+    padding-top: 8px;
+    text-align: center;
+    flex: none;
+    background: #0B0E14;
+  }
+  #now-title {
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 28px;
+    font-weight: 800;
+    margin: 0;
+    min-height: 1.2em;
+    text-align: center;
+  }
+  #now-title-text { display: inline-block; max-width: 100%; vertical-align: bottom; }
+  #now-title.is-overflow { text-align: left; }
+  #now-title.is-overflow #now-title-text {
+    max-width: none;
+    padding-right: 2.5rem;
+    animation: now-marquee var(--marquee-duration, 12s) linear infinite;
+  }
+  #now-title .marquee-gap {
+    display: inline-block;
+    padding: 0 2rem;
+    color: #8b97a8;
+    font-weight: 600;
+  }
+  @keyframes now-marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-1 * var(--marquee-distance, 0px))); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #now-title.is-overflow #now-title-text { animation: none; }
+  }
   #now-line { color: #8b97a8; min-height: 1.2em; margin-top: 6px; }
   .times { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: #9aa6b8; font-variant-numeric: tabular-nums; font-size: 13px; }
-  #seek { flex: 1; accent-color: #3B82F6; height: 4px; }
   .transport { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 22px; }
   #play { width: 72px; height: 72px; border-radius: 50%; background: #3B82F6; color: #fff; box-shadow: 0 8px 28px rgba(59,130,246,0.45); }
   #play svg { width: 28px; height: 28px; }
@@ -108,14 +418,14 @@
 <main>
   <header>
     <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+      <svg viewBox="-74 62 777 672" preserveAspectRatio="xMidYMid meet"><path d="M 304.45 61.7527 L 304.45 218.343 L 304.45 374.942 L 276.274 374.942 C 250.249 374.942 246.933 375.535 232.792 382.7 C 212.54 392.961 193.134 414.221 187.882 431.907 C 183.164 447.794 183.057 450.466 186.667 463.466 C 191.717 481.651 208.539 496.49 230.321 501.971 C 260.917 509.671 303.453 494.638 324.534 468.675 C 343.661 445.118 343.759 444.234 343.759 302.061 L 343.759 176.411 L 352.28 178.071 C 363.814 180.321 379.796 191.869 390.132 205.421 C 410.253 231.801 411.726 269.776 394.386 314.966 C 391.493 322.502 401.15 318.215 410.587 307.77 C 431.201 284.953 441.748 246.752 435.999 215.735 C 431.032 188.941 419.437 169.859 387.747 136.319 C 359.209 106.115 343.763 82.0028 343.759 67.6492 C 343.758 62.0583 342.741 61.7527 324.104 61.7527 L 304.45 61.7527 z M 5.90313 83.3758 L 5.90313 83.3777 C 5.77689 83.5099 5.64883 83.6409 5.52423 83.7722 C 6.25887 83.7632 6.99271 83.7504 7.72735 83.7371 C 7.1193 83.6176 6.51358 83.4961 5.90313 83.3758 z M 665.282 96.6004 C 655.953 96.9517 640.166 99.4589 613.845 104.667 C 559.764 115.367 507.905 122.698 452.063 127.522 L 414.917 130.725 L 426.841 145.368 C 433.401 153.421 439.391 161.646 440.157 163.643 C 441.273 166.551 446.297 166.925 465.38 165.53 C 498.108 163.138 572.917 152.202 620.259 142.887 C 641.88 138.634 660.457 135.147 661.538 135.141 C 662.619 135.137 663.499 240.095 663.499 368.384 C 663.499 563.509 662.914 601.643 659.927 601.643 C 657.963 601.643 641.906 598.697 624.245 595.1 C 545.985 579.162 445.49 568.371 351.618 565.831 C 237.552 562.745 121.094 573.554 -26.4309 600.903 L -33.6359 602.237 L -33.6359 368.684 C -33.6359 240.232 -33.0008 135.132 -32.216 135.132 C -31.4312 135.132 -9.27587 139.209 17.0164 144.188 C 99.444 159.799 175.075 168.175 248.03 169.772 C 286.817 170.622 285.362 171.584 282.292 147.012 L 280.587 133.376 L 225.561 130.182 C 139.206 125.179 78.3996 117.475 3.53595 102.05 C -34.2653 94.2607 -48.9417 94.7293 -59.0402 104.038 C -73.4601 117.33 -72.9523 107.658 -72.9523 369.743 C -72.9523 635.916 -73.9077 619.963 -57.1203 634.089 C -46.71 642.849 -37.1989 642.909 5.67852 634.511 C 111.676 613.749 197.44 605.791 316.245 605.68 C 432.627 605.572 497.477 611.38 608.423 631.843 C 666.781 642.606 672.994 642.857 684.729 634.958 C 702.442 623.035 701.431 638.23 702.214 374.108 C 702.684 215.234 702.008 131.401 700.208 124.716 C 696.462 110.804 685 99.2689 672.608 96.9441 C 670.78 96.6012 668.392 96.4843 665.282 96.6004 z M 150.71 237.704 C 148.844 237.664 146.719 237.713 144.329 237.85 L 130.161 238.659 L 129.479 374.942 C 129.105 449.898 129.367 512.695 130.057 514.497 C 131.685 518.748 155.549 518.853 159.774 514.628 C 163.475 510.927 164.339 246.254 160.669 240.468 C 159.569 238.733 156.306 237.822 150.71 237.704 z M 515.423 251.762 L 514.743 381.495 C 514.368 452.847 514.646 512.75 515.362 514.618 C 516.293 517.048 521.705 517.79 534.388 517.235 L 552.112 516.46 L 552.112 384.112 L 552.112 251.762 L 533.768 251.762 L 515.423 251.762 z M 187.821 267.481 L 187.114 327.423 L 186.409 387.366 L 195.673 379.239 C 200.765 374.768 208.474 369.275 212.811 367.032 L 220.698 362.952 L 219.983 315.216 L 219.268 267.481 L 203.55 267.481 L 187.821 267.481 z M 69.8816 296.311 L 69.1941 379.868 C 68.6881 440.925 69.3278 464.421 71.5789 467.134 C 73.6794 469.665 78.9012 470.599 87.9949 470.069 L 101.329 469.286 L 101.329 382.803 L 101.329 296.311 L 85.6102 296.311 L 69.8816 296.311 z M 245.481 296.311 L 244.733 324.848 L 243.983 353.378 L 253.901 351.733 C 259.357 350.831 267.111 350.089 271.126 350.073 L 278.419 350.038 L 277.679 323.178 L 276.929 296.311 L 261.2 296.311 L 245.481 296.311 z M 469.376 307.667 C 467.103 307.702 464.483 307.841 461.481 308.079 L 444.659 309.423 L 443.962 389.036 C 443.469 445.599 444.135 469.695 446.253 472.247 C 450.728 477.639 481.584 477.186 483.69 471.696 C 484.565 469.416 485.284 432.937 485.284 390.636 C 485.284 330.094 484.544 312.978 481.798 310.231 C 479.93 308.363 476.193 307.554 469.376 307.667 z M 583.559 330.386 L 582.845 379.841 C 582.337 414.955 583.032 430.378 585.229 433.026 C 587.434 435.682 592.922 436.535 604.29 435.987 L 620.259 435.221 L 620.259 382.803 L 620.259 330.386 L 601.913 330.386 L 583.559 330.386 z M 26.6414 344.796 C 15.2314 344.796 11.0864 345.825 9.88946 348.944 C 7.81867 354.341 7.81867 413.882 9.88946 419.278 C 11.0864 422.397 15.2314 423.427 26.6414 423.427 C 38.0514 423.427 42.1964 422.397 43.3934 419.278 C 44.2683 416.998 44.9871 401.174 44.9871 384.112 C 44.9871 367.05 44.2683 351.224 43.3934 348.944 C 42.1964 345.825 38.0514 344.796 26.6414 344.796 z M 400.712 348.403 C 397.456 348.311 393.646 348.603 389.548 349.29 L 376.522 351.468 L 375.807 399.038 C 375.151 442.774 375.463 446.682 379.733 447.608 C 384.627 448.67 405.667 447.315 411.241 445.577 C 413.699 444.811 414.52 433.068 414.52 398.557 C 414.52 353.217 414.434 352.514 408.546 349.831 C 406.666 348.974 403.967 348.496 400.712 348.403 z M 254.048 568.104 C 254.008 568.122 253.966 568.139 253.927 568.155 C 254.027 568.137 254.126 568.12 254.227 568.104 C 254.166 568.105 254.109 568.103 254.048 568.104 z M 341.665 623.948 C 324.613 623.948 320.739 624.685 320.739 627.96 C 320.739 632.839 331.033 653.472 344.696 675.97 C 350.257 685.126 354.811 693.088 354.811 693.661 C 354.811 694.234 335.353 694.702 311.569 694.702 C 287.785 694.702 268.319 694.139 268.319 693.446 C 268.319 692.753 272.293 685.975 277.143 678.38 C 288.893 659.979 302.393 632.953 302.393 627.839 C 302.393 624.39 299.143 623.85 282.37 624.491 L 262.354 625.257 L 246.333 651.634 C 217.849 698.543 221.942 695.455 175.286 705.325 C 145.892 711.543 139.182 714.88 133.337 726.184 L 129.282 734.018 L 311.501 734.018 C 411.719 734.018 493.712 733.373 493.712 732.581 C 493.712 731.789 492.001 727.824 489.907 723.774 C 485.265 714.798 479.599 712.422 442.059 703.733 C 425.633 699.931 409.75 694.63 406.032 691.706 C 398.754 685.981 379.621 657.555 369.196 636.981 L 362.585 623.948 L 341.665 623.948 z M 393.618 628.536 C 394.357 628.695 395.095 628.854 395.831 629.026 L 395.788 628.589 L 393.618 628.536 z"/></svg>
     </div>
     <h1>Adoracion</h1>
     <div class="tools">
-      <button type="button" id="search-toggle" aria-label="Search">
+      <button type="button" id="search-toggle" aria-label="Search" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
       </button>
-      <button type="button" id="overflow" aria-label="More">
+      <button type="button" id="overflow" aria-label="More" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 .001-4.001A2 2 0 0 0 12 8zm0 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 12 10zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 12 16z"/></svg>
       </button>
     </div>
@@ -127,11 +437,33 @@
   <form id="pair" autocomplete="off">
     <div id="pair-label"></div>
     <div id="pair-error"></div>
-    <input id="token" name="token" type="text" spellcheck="false" autocapitalize="off" autocomplete="one-time-code">
-    <button type="submit" id="pair-apply"></button>
+    <div id="pair-row">
+      <div id="pin-slots" aria-label="Pairing code">
+        <input class="pin-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="one-time-code" aria-label="Digit 1">
+        <input class="pin-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 2">
+        <input class="pin-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 3">
+        <span class="gap" aria-hidden="true"></span>
+        <input class="pin-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 4">
+        <input class="pin-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 5">
+        <input class="pin-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="Digit 6">
+      </div>
+      <input id="token" name="token" type="hidden" value="">
+    </div>
   </form>
   <input id="search" type="search" placeholder="Search">
-  <input id="volume" type="range" min="0" max="100" value="80">
+  <div id="library-tabs" role="tablist" aria-label="Library"></div>
+  <div id="menu">
+    <div class="volume-row">
+      <span class="speaker" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+      </span>
+      <input id="volume" class="bar" type="range" min="0" max="100" value="80" aria-label="Volume">
+      <span id="volume-value">80%</span>
+    </div>
+    <button type="button" id="open-playlist"></button>
+    <button type="button" id="remote-language"></button>
+    <button type="button" id="clear-playlist"></button>
+  </div>
   <section class="card">
     <div class="list-head">
       <span id="up-next"></span>
@@ -140,11 +472,11 @@
     <div id="rows"></div>
   </section>
   <section class="now">
-    <p id="now-title"></p>
+    <p id="now-title"><span id="now-title-text"></span></p>
     <div id="now-line"></div>
     <div class="times">
       <span id="elapsed">0:00</span>
-      <input id="seek" type="range" min="0" max="0" value="0" disabled>
+      <input id="seek" class="bar" type="range" min="0" max="0" value="0" disabled>
       <span id="duration">0:00</span>
     </div>
     <div class="transport">
@@ -167,72 +499,300 @@
   </section>
 </main>
 <script>
-var copy = __COPY__;
+var serverCopy = __COPY__;
+var remoteLangKey = "adoracion_remote_lang";
+var remoteI18n = {
+  en: {
+    name: "English",
+    upNext: "Playlist",
+    tracks: "{0} Tracks",
+    offline: "You're offline — Reconnect",
+    tokenPrompt: "Enter the pairing code from Settings",
+    tokenApply: "Connect",
+    tokenBad: "That code is not active. Create a new pairing code.",
+    clearPlaylist: "Clear playlist",
+    clearConfirm: "Clear the playlist?",
+    openPlaylist: "Open playlist",
+    playlists: "PLAYLISTS",
+    language: "Language",
+    languages: "LANGUAGE"
+  },
+  es: {
+    name: "Español",
+    upNext: "Lista",
+    tracks: "{0} pistas",
+    offline: "Sin conexión — Reconectar",
+    tokenPrompt: "Ingrese el código de emparejamiento de Configuración",
+    tokenApply: "Conectar",
+    tokenBad: "Ese código no está activo. Cree un código de emparejamiento nuevo.",
+    clearPlaylist: "Limpiar lista",
+    clearConfirm: "¿Limpiar la lista?",
+    openPlaylist: "Abrir lista",
+    playlists: "LISTAS",
+    language: "Idioma",
+    languages: "IDIOMA"
+  }
+};
+var remoteLang = localStorage.getItem(remoteLangKey) || "";
+var copy = {};
 var storageKey = "adoracion_remote_k";
+var cookieName = "adoracion_k";
 var params = new URLSearchParams(location.search);
 var fromQuery = !!params.get("k");
-var token = params.get("k") || sessionStorage.getItem(storageKey) || "";
-var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [] };
+var token = "";
+var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [], tabs: [], playlists: [] };
 var query = "";
+var searchOpen = false;
+var playlistsOpen = false;
+var languageOpen = false;
+var libraryTabId = "hymns";
 var dragging = false;
 var offline = false;
 var needToken = false;
 var stream = null;
 var offlineTimer = null;
+var reconnecting = false;
 var playGlyph = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 var pauseGlyph = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
 var root = document.querySelector("main");
 var pair = document.getElementById("pair");
 var pairError = document.getElementById("pair-error");
 var tokenBox = document.getElementById("token");
+var pinDigits = Array.prototype.slice.call(document.querySelectorAll(".pin-digit"));
 
+function resolveCopy() {
+  if (remoteLang && remoteI18n[remoteLang])
+    return Object.assign({}, remoteI18n[remoteLang]);
+  return Object.assign({}, remoteI18n.en, serverCopy, {
+    language: (serverCopy && serverCopy.language) || remoteI18n.en.language,
+    languages: (serverCopy && serverCopy.languages) || remoteI18n.en.languages,
+    name: (remoteI18n.en && remoteI18n.en.name) || "English"
+  });
+}
+
+function applyLabels() {
+  copy = resolveCopy();
+  document.documentElement.lang = remoteLang || document.documentElement.lang || "en";
+  document.getElementById("offline-text").textContent = needToken ? (copy.tokenBad || copy.offline) : copy.offline;
+  document.getElementById("pair-label").textContent = copy.tokenPrompt;
+  document.getElementById("clear-playlist").textContent = copy.clearPlaylist || "Clear playlist";
+  document.getElementById("open-playlist").textContent = copy.openPlaylist || "Open playlist";
+  document.getElementById("remote-language").textContent = copy.language || "Language";
+  if (!searchOpen && !playlistsOpen && !languageOpen)
+    document.getElementById("up-next").textContent = copy.upNext;
+}
+
+function readCookie(name) {
+  var parts = document.cookie.split(";");
+  for (var i = 0; i < parts.length; i++) {
+    var part = parts[i].trim();
+    if (part.indexOf(name + "=") === 0)
+      return decodeURIComponent(part.slice(name.length + 1));
+  }
+  return "";
+}
+
+function isPairPin(value) {
+  return /^\d{6}$/.test(value || "");
+}
+
+function resolveToken() {
+  var fromCookie = readCookie(cookieName);
+  var stored = sessionStorage.getItem(storageKey) || "";
+  // A pairing PIN is one-shot. Prefer the session cookie, and never reuse a stored PIN.
+  if (fromQuery) return params.get("k") || "";
+  if (fromCookie) return fromCookie;
+  if (stored && !isPairPin(stored)) return stored;
+  return "";
+}
+
+token = resolveToken();
 if (fromQuery) {
   sessionStorage.setItem(storageKey, token);
   history.replaceState(null, "", location.pathname);
+} else if (token) {
+  sessionStorage.setItem(storageKey, token);
+} else {
+  sessionStorage.removeItem(storageKey);
 }
 
-document.getElementById("up-next").textContent = copy.upNext;
-document.getElementById("offline-text").textContent = copy.offline;
-document.getElementById("pair-label").textContent = copy.tokenPrompt;
-document.getElementById("pair-apply").textContent = copy.tokenApply;
+// Keep the phone on this page when the browser back or forward control is used.
+if (history.pushState) {
+  history.pushState(null, "", location.href);
+  window.addEventListener("popstate", function () {
+    history.pushState(null, "", location.href);
+  });
+}
+
+applyLabels();
 document.getElementById("offline").addEventListener("click", function () {
-  if (needToken) {
-    showPair(true);
-    tokenBox.focus();
-    return;
-  }
   reconnect();
 });
 pair.addEventListener("submit", function (event) {
   event.preventDefault();
-  submitToken(tokenBox.value.replace(/\s+/g, ""));
+  submitToken(pinValue());
 });
+pinDigits.forEach(function (box, index) {
+  box.addEventListener("input", function () {
+    var cleaned = box.value.replace(/\D/g, "");
+    if (cleaned.length > 1) {
+      fillPin(cleaned, index);
+      return;
+    }
+    box.value = cleaned.slice(0, 1);
+    syncPin();
+    if (box.value && index < pinDigits.length - 1)
+      pinDigits[index + 1].focus();
+    else if (pinValue().length === 6)
+      submitToken(pinValue());
+  });
+  box.addEventListener("keydown", function (event) {
+    if (event.key === "Backspace" && !box.value && index > 0) {
+      pinDigits[index - 1].focus();
+      pinDigits[index - 1].value = "";
+      syncPin();
+      event.preventDefault();
+    }
+    if (event.key === "ArrowLeft" && index > 0) {
+      pinDigits[index - 1].focus();
+      event.preventDefault();
+    }
+    if (event.key === "ArrowRight" && index < pinDigits.length - 1) {
+      pinDigits[index + 1].focus();
+      event.preventDefault();
+    }
+  });
+  box.addEventListener("paste", function (event) {
+    var text = (event.clipboardData || window.clipboardData).getData("text") || "";
+    var digits = text.replace(/\D/g, "");
+    if (!digits) return;
+    event.preventDefault();
+    fillPin(digits, index);
+  });
+  box.addEventListener("focus", function () {
+    box.select();
+  });
+});
+function syncToolFocus() {
+  var menuOpen = document.getElementById("menu").classList.contains("open");
+  document.getElementById("search-toggle").classList.toggle("on", searchOpen);
+  document.getElementById("overflow").classList.toggle("on", menuOpen || playlistsOpen || languageOpen);
+  document.getElementById("search-toggle").setAttribute("aria-pressed", searchOpen ? "true" : "false");
+  document.getElementById("overflow").setAttribute("aria-pressed", menuOpen || playlistsOpen || languageOpen ? "true" : "false");
+}
+
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
-  document.getElementById("search").classList.toggle("open");
-  document.getElementById("volume").classList.remove("open");
+  searchOpen = !searchOpen;
+  playlistsOpen = false;
+  languageOpen = false;
+  document.getElementById("search").classList.toggle("open", searchOpen);
+  document.getElementById("library-tabs").classList.toggle("open", searchOpen);
+  document.getElementById("menu").classList.remove("open");
+  if (searchOpen) {
+    if (!libraryTabId) libraryTabId = "hymns";
+    document.getElementById("search").focus();
+  } else {
+    query = "";
+    document.getElementById("search").value = "";
+  }
+  syncToolFocus();
+  drawLibraryTabs();
+  drawRows();
 });
 document.getElementById("overflow").addEventListener("click", function () {
   if (offline) return;
-  document.getElementById("volume").classList.toggle("open");
+  document.getElementById("menu").classList.toggle("open");
+  searchOpen = false;
   document.getElementById("search").classList.remove("open");
+  document.getElementById("library-tabs").classList.remove("open");
+  syncToolFocus();
+  drawRows();
+});
+document.getElementById("open-playlist").addEventListener("click", function () {
+  if (offline) return;
+  playlistsOpen = true;
+  languageOpen = false;
+  searchOpen = false;
+  query = "";
+  document.getElementById("search").value = "";
+  document.getElementById("search").classList.remove("open");
+  document.getElementById("library-tabs").classList.remove("open");
+  document.getElementById("menu").classList.remove("open");
+  syncToolFocus();
+  drawRows();
+});
+document.getElementById("remote-language").addEventListener("click", function () {
+  languageOpen = true;
+  playlistsOpen = false;
+  searchOpen = false;
+  query = "";
+  document.getElementById("search").value = "";
+  document.getElementById("search").classList.remove("open");
+  document.getElementById("library-tabs").classList.remove("open");
+  document.getElementById("menu").classList.remove("open");
+  syncToolFocus();
+  drawRows();
+});
+document.getElementById("clear-playlist").addEventListener("click", function () {
+  if (offline) return;
+  var rows = snapshot.rows || [];
+  if (!rows.length) return;
+  if (!window.confirm(copy.clearConfirm || "Clear the playlist?")) return;
+  document.getElementById("menu").classList.remove("open");
+  syncToolFocus();
+  send({ command: "clear" });
 });
 document.getElementById("search").addEventListener("input", function (event) {
   query = event.target.value.toLowerCase();
   drawRows();
 });
+function setBarFill(el, value, max) {
+  var n = Number(value) || 0;
+  var m = Number(max) || 0;
+  var pct = m > 0 ? Math.max(0, Math.min(100, (n / m) * 100)) : 0;
+  el.style.setProperty("--fill", pct + "%");
+}
+
+function setVolumeUi(value) {
+  var n = Math.max(0, Math.min(100, Number(value) || 0));
+  var slider = document.getElementById("volume");
+  slider.value = String(n);
+  setBarFill(slider, n, 100);
+  document.getElementById("volume-value").textContent = n + "%";
+}
+
+function setSeekUi(positionMs, durationMs) {
+  var bar = document.getElementById("seek");
+  var max = Number(durationMs) || 0;
+  var pos = Math.max(0, Math.min(max, Number(positionMs) || 0));
+  bar.max = String(max);
+  bar.value = String(pos);
+  setBarFill(bar, pos, max);
+  document.getElementById("elapsed").textContent = clock(pos);
+}
+
+document.getElementById("volume").addEventListener("input", function (event) {
+  setVolumeUi(event.target.value);
+});
 document.getElementById("volume").addEventListener("change", function (event) {
+  setVolumeUi(event.target.value);
   send({ command: "setVolume", volume: Number(event.target.value) });
 });
+setVolumeUi(80);
 var seek = document.getElementById("seek");
 seek.addEventListener("pointerdown", function () { dragging = true; });
+seek.addEventListener("input", function () {
+  setSeekUi(seek.value, seek.max);
+});
 seek.addEventListener("change", function () {
   dragging = false;
   var positionMs = Number(seek.value);
   snapshot.positionMs = positionMs;
-  document.getElementById("elapsed").textContent = clock(positionMs);
+  setSeekUi(positionMs, seek.max);
   send({ command: "seek", positionMs: positionMs });
 });
+setBarFill(seek, 0, 0);
 document.getElementById("shuffle").addEventListener("click", function () {
   send({ command: "shuffle", enabled: !snapshot.shuffle });
 });
@@ -252,9 +812,44 @@ function armOffline(askToken) {
   if (offline || offlineTimer) return;
   offlineTimer = setTimeout(function () {
     offlineTimer = null;
+    reconnecting = false;
     if (!navigator.onLine || !stream || stream.readyState !== EventSource.OPEN)
       setOffline(true, !!askToken);
   }, 2000);
+}
+
+function pinValue() {
+  return pinDigits.map(function (box) { return box.value; }).join("");
+}
+
+function syncPin() {
+  tokenBox.value = pinValue();
+}
+
+function clearPin() {
+  pinDigits.forEach(function (box) { box.value = ""; });
+  syncPin();
+}
+
+function fillPin(digits, start) {
+  var next = start || 0;
+  for (var i = 0; i < digits.length && next < pinDigits.length; i++, next++)
+    pinDigits[next].value = digits.charAt(i);
+  syncPin();
+  if (pinValue().length === 6) {
+    pinDigits[pinDigits.length - 1].focus();
+    submitToken(pinValue());
+    return;
+  }
+  if (next < pinDigits.length)
+    pinDigits[next].focus();
+  else
+    pinDigits[pinDigits.length - 1].focus();
+}
+
+function focusPin() {
+  var empty = pinDigits.find(function (box) { return !box.value; });
+  (empty || pinDigits[0]).focus();
 }
 
 function showPair(visible) {
@@ -267,13 +862,18 @@ function setOffline(value, askToken) {
   needToken = !!askToken;
   root.classList.toggle("is-offline", offline);
   if (offline) {
+    searchOpen = false;
+    playlistsOpen = false;
+    languageOpen = false;
     document.getElementById("search").classList.remove("open");
-    document.getElementById("volume").classList.remove("open");
+    document.getElementById("library-tabs").classList.remove("open");
+    document.getElementById("menu").classList.remove("open");
+    syncToolFocus();
     showPair(needToken);
     if (needToken) {
       document.getElementById("offline-text").textContent = copy.tokenBad;
-      tokenBox.value = "";
-      tokenBox.focus();
+      clearPin();
+      focusPin();
     } else {
       document.getElementById("offline-text").textContent = copy.offline;
     }
@@ -284,9 +884,17 @@ function setOffline(value, askToken) {
   apply(snapshot);
 }
 
-function remember(value) {
-  token = value;
-  sessionStorage.setItem(storageKey, value);
+function remember() {
+  // After a PIN redeem, only the Set-Cookie holds the durable session token.
+  var granted = readCookie(cookieName);
+  if (!granted || isPairPin(granted)) {
+    token = "";
+    sessionStorage.removeItem(storageKey);
+    return false;
+  }
+  token = granted;
+  sessionStorage.setItem(storageKey, granted);
+  return true;
 }
 
 function submitToken(value) {
@@ -295,7 +903,7 @@ function submitToken(value) {
     pairError.classList.add("open");
     return;
   }
-  var payload = /^\d{6}$/.test(value) ? { pin: value } : { k: value };
+  var payload = isPairPin(value) ? { pin: value } : { k: value };
   fetch("/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -303,13 +911,14 @@ function submitToken(value) {
     credentials: "same-origin"
   }).then(function (response) {
     if (!response.ok) throw new Error("bad");
-    remember(value);
+    if (!remember()) throw new Error("bad");
     pairError.classList.remove("open");
     setOffline(false, false);
     listen();
   }).catch(function () {
     pairError.textContent = copy.tokenBad;
     pairError.classList.add("open");
+    clearPin();
     setOffline(true, true);
   });
 }
@@ -342,16 +951,415 @@ function clock(ms) {
   return hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0") : text;
 }
 
-function drawRows() {
+var gripGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+var addGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>';
+var playSmallGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+var trashGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+var dragState = null;
+var swipeState = null;
+var swipeOpen = null;
+var swipeWidth = 76;
+
+function clearDropMarks() {
+  document.querySelectorAll(".row.drop-before, .row.drop-after").forEach(function (row) {
+    row.classList.remove("drop-before");
+    row.classList.remove("drop-after");
+  });
+}
+
+function rowIndexOf(el) {
+  var index = Number(el && el.dataset ? el.dataset.index : NaN);
+  return Number.isFinite(index) ? index : -1;
+}
+
+function endDrag(commit) {
+  if (!dragState) return;
+  var from = dragState.from;
+  var to = dragState.to;
+  var el = dragState.el;
+  clearDropMarks();
+  el.classList.remove("dragging");
+  try { el.releasePointerCapture(dragState.pointerId); } catch (e) { }
+  dragState = null;
+  if (commit && from >= 0 && to >= 0 && from !== to)
+    send({ command: "move", from: from, to: to });
+  else
+    drawRows();
+}
+
+function onDragMove(event) {
+  if (!dragState || event.pointerId !== dragState.pointerId) return;
+  event.preventDefault();
   var host = document.getElementById("rows");
+  var rows = Array.prototype.slice.call(host.querySelectorAll(".row"));
+  var y = event.clientY;
+  var target = null;
+  var after = false;
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (row === dragState.el) continue;
+    var box = row.getBoundingClientRect();
+    if (y < box.top + box.height / 2) {
+      target = row;
+      after = false;
+      break;
+    }
+    target = row;
+    after = true;
+  }
+  clearDropMarks();
+  if (!target) {
+    dragState.to = dragState.from;
+    return;
+  }
+  target.classList.add(after ? "drop-after" : "drop-before");
+  var targetIndex = rowIndexOf(target);
+  if (targetIndex < 0) {
+    dragState.to = dragState.from;
+    return;
+  }
+  if (!after && targetIndex > dragState.from)
+    dragState.to = targetIndex - 1;
+  else if (after && targetIndex < dragState.from)
+    dragState.to = targetIndex + 1;
+  else
+    dragState.to = targetIndex;
+}
+
+function startDrag(event, row) {
+  if (offline || searchOpen || playlistsOpen || languageOpen || dragState) return;
+  var from = rowIndexOf(row);
+  if (from < 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  swipeState = null;
+  closeSwipe();
+  dragState = { from: from, to: from, el: row, pointerId: event.pointerId };
+  row.classList.add("dragging");
+  row.setPointerCapture(event.pointerId);
+}
+
+function selectedLibraryTab() {
+  var tabs = snapshot.tabs || [];
+  for (var i = 0; i < tabs.length; i++) {
+    if (tabs[i].id === libraryTabId) return tabs[i];
+  }
+  for (var j = 0; j < tabs.length; j++) {
+    if (tabs[j].id === "hymns") return tabs[j];
+  }
+  return tabs[0] || null;
+}
+
+function drawLibraryTabs() {
+  var host = document.getElementById("library-tabs");
   host.textContent = "";
-  var rows = snapshot.rows || [];
-  rows.forEach(function (row) {
-    if (query && String(row.title || "").toLowerCase().indexOf(query) < 0) return;
+  var tabs = snapshot.tabs || [];
+  if (!tabs.length) return;
+  if (!tabs.some(function (tab) { return tab.id === libraryTabId; }))
+    libraryTabId = (tabs.find(function (tab) { return tab.id === "hymns"; }) || tabs[0]).id;
+  tabs.forEach(function (tab) {
     var button = document.createElement("button");
     button.type = "button";
-    button.className = row.current ? "row on" : "row";
-    button.disabled = offline;
+    button.className = tab.id === libraryTabId ? "lib-tab on" : "lib-tab";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", tab.id === libraryTabId ? "true" : "false");
+    button.textContent = tab.title || tab.id;
+    button.addEventListener("click", function () {
+      libraryTabId = tab.id;
+      drawLibraryTabs();
+      drawRows();
+    });
+    host.appendChild(button);
+  });
+}
+
+function drawRows() {
+  if (dragState) return;
+  if (languageOpen) {
+    drawLanguageRows();
+    return;
+  }
+  if (playlistsOpen) {
+    drawSavedPlaylistRows();
+    return;
+  }
+  if (searchOpen) {
+    drawLibraryRows();
+    return;
+  }
+  drawPlaylistRows();
+}
+
+function currentRemoteLang() {
+  if (remoteLang && remoteI18n[remoteLang])
+    return remoteLang;
+  for (var code in remoteI18n) {
+    if (remoteI18n[code].upNext === (copy.upNext || ""))
+      return code;
+  }
+  return "en";
+}
+
+function drawLanguageRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var selected = currentRemoteLang();
+  var codes = Object.keys(remoteI18n);
+  codes.forEach(function (code) {
+    var pack = remoteI18n[code];
+    var item = document.createElement("div");
+    item.className = selected === code ? "row library lang-pick on" : "row library lang-pick";
+    item.setAttribute("role", "button");
+    item.tabIndex = 0;
+    var text = document.createElement("span");
+    var title = document.createElement("div");
+    title.className = "name";
+    title.textContent = pack.name || code;
+    text.appendChild(title);
+    item.appendChild(text);
+    if (selected === code) {
+      var mark = document.createElement("span");
+      mark.className = "check";
+      mark.textContent = "✓";
+      item.appendChild(mark);
+    }
+    item.addEventListener("click", function () {
+      remoteLang = code;
+      localStorage.setItem(remoteLangKey, code);
+      languageOpen = false;
+      applyLabels();
+      syncToolFocus();
+      drawRows();
+    });
+    host.appendChild(item);
+  });
+  document.getElementById("track-count").textContent = String(codes.length);
+  document.getElementById("up-next").textContent = copy.languages || "LANGUAGE";
+}
+
+function drawSavedPlaylistRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var names = snapshot.playlists || [];
+  var shown = 0;
+  names.forEach(function (name) {
+    if (query && String(name || "").toLowerCase().indexOf(query) < 0) return;
+    shown++;
+    var item = document.createElement("div");
+    item.className = "row library";
+    var text = document.createElement("span");
+    var title = document.createElement("div");
+    title.className = "name";
+    title.textContent = name || "";
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    text.appendChild(title);
+    text.appendChild(sub);
+    var len = document.createElement("span");
+    len.className = "len";
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "lib-btn";
+    add.setAttribute("aria-label", "Add playlist");
+    add.innerHTML = addGlyph;
+    add.disabled = offline;
+    add.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "enqueuePlaylist", name: name });
+      playlistsOpen = false;
+      syncToolFocus();
+      drawRows();
+    });
+    var play = document.createElement("button");
+    play.type = "button";
+    play.className = "lib-btn";
+    play.setAttribute("aria-label", "Open playlist");
+    play.innerHTML = playSmallGlyph;
+    play.disabled = offline;
+    play.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "playPlaylist", name: name });
+      playlistsOpen = false;
+      syncToolFocus();
+      drawRows();
+    });
+    item.appendChild(text);
+    item.appendChild(len);
+    item.appendChild(add);
+    item.appendChild(play);
+    host.appendChild(item);
+  });
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(shown));
+  document.getElementById("up-next").textContent = copy.playlists || "PLAYLISTS";
+}
+
+function drawLibraryRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var tab = selectedLibraryTab();
+  var files = tab && tab.files ? tab.files : [];
+  var shown = 0;
+  files.forEach(function (file) {
+    if (query && String(file.title || "").toLowerCase().indexOf(query) < 0) return;
+    shown++;
+    var item = document.createElement("div");
+    item.className = "row library";
+    var text = document.createElement("span");
+    var name = document.createElement("div");
+    name.className = "name";
+    name.textContent = file.title || "";
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    text.appendChild(name);
+    text.appendChild(sub);
+    var len = document.createElement("span");
+    len.className = "len";
+    len.textContent = file.durationText || "";
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "lib-btn";
+    add.setAttribute("aria-label", "Add to playlist");
+    add.innerHTML = addGlyph;
+    add.disabled = offline;
+    add.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "enqueueLibrary", tab: libraryTabId, index: file.index });
+    });
+    var play = document.createElement("button");
+    play.type = "button";
+    play.className = "lib-btn";
+    play.setAttribute("aria-label", "Play");
+    play.innerHTML = playSmallGlyph;
+    play.disabled = offline;
+    play.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "playLibrary", tab: libraryTabId, index: file.index });
+    });
+    item.appendChild(text);
+    item.appendChild(len);
+    item.appendChild(add);
+    item.appendChild(play);
+    host.appendChild(item);
+  });
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(shown));
+  document.getElementById("up-next").textContent = tab ? (tab.title || "") : copy.upNext;
+}
+
+function closeSwipe(except) {
+  document.querySelectorAll(".swipe-row .row").forEach(function (row) {
+    if (except && row === except) return;
+    row.style.transform = "";
+    row.classList.remove("swiping");
+    if (row.parentElement)
+      row.parentElement.classList.remove("revealing");
+  });
+  if (!except || swipeOpen !== except)
+    swipeOpen = null;
+}
+
+function setSwipeOffset(row, offset, animate) {
+  if (!animate) row.classList.add("swiping");
+  else row.classList.remove("swiping");
+  var x = Math.max(-swipeWidth, Math.min(0, offset));
+  row.style.transform = x ? "translateX(" + x + "px)" : "";
+  if (row.parentElement)
+    row.parentElement.classList.toggle("revealing", x < 0);
+  return x;
+}
+
+function startSwipe(event, row) {
+  if (offline || searchOpen || playlistsOpen || languageOpen || dragState || swipeState) return;
+  if (event.button !== 0) return;
+  if (event.target.closest(".grip")) return;
+  swipeState = {
+    row: row,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    origin: swipeOpen === row ? -swipeWidth : 0,
+    offset: swipeOpen === row ? -swipeWidth : 0,
+    axis: null,
+    moved: false
+  };
+  row.setPointerCapture(event.pointerId);
+}
+
+function onSwipeMove(event) {
+  if (!swipeState || event.pointerId !== swipeState.pointerId) return;
+  var dx = event.clientX - swipeState.startX;
+  var dy = event.clientY - swipeState.startY;
+  if (!swipeState.axis) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    if (Math.abs(dy) > Math.abs(dx)) {
+      try { swipeState.row.releasePointerCapture(swipeState.pointerId); } catch (e) { }
+      swipeState = null;
+      return;
+    }
+    swipeState.axis = "x";
+    closeSwipe(swipeState.row);
+    event.preventDefault();
+  }
+  if (swipeState.axis !== "x") return;
+  event.preventDefault();
+  swipeState.moved = true;
+  swipeState.offset = setSwipeOffset(swipeState.row, swipeState.origin + dx, false);
+}
+
+function endSwipe(event, cancel) {
+  if (!swipeState || event.pointerId !== swipeState.pointerId) return;
+  var row = swipeState.row;
+  var offset = swipeState.offset;
+  var moved = swipeState.moved;
+  try { row.releasePointerCapture(swipeState.pointerId); } catch (e) { }
+  swipeState = null;
+  if (cancel) {
+    setSwipeOffset(row, 0, true);
+    swipeOpen = null;
+    return;
+  }
+  if (offset < -swipeWidth * 0.45) {
+    setSwipeOffset(row, -swipeWidth, true);
+    swipeOpen = row;
+  } else {
+    setSwipeOffset(row, 0, true);
+    swipeOpen = null;
+  }
+  row.dataset.swiped = moved ? "1" : "";
+}
+
+function drawPlaylistRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  swipeOpen = null;
+  swipeState = null;
+  var rows = snapshot.rows || [];
+  document.getElementById("up-next").textContent = copy.upNext;
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(rows.length));
+  var canDrag = !offline && rows.length > 1;
+  rows.forEach(function (row) {
+    var wrap = document.createElement("div");
+    wrap.className = "swipe-row";
+    var trash = document.createElement("button");
+    trash.type = "button";
+    trash.className = "swipe-delete";
+    trash.setAttribute("aria-label", "Remove");
+    trash.innerHTML = trashGlyph;
+    trash.disabled = offline;
+    trash.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "remove", index: row.index });
+    });
+    var item = document.createElement("div");
+    item.className = row.current ? "row on" : "row";
+    item.dataset.index = String(row.index);
+    item.setAttribute("role", "button");
+    item.tabIndex = offline ? -1 : 0;
+    if (offline) item.setAttribute("aria-disabled", "true");
     var mark = document.createElement("span");
     mark.className = "num";
     if (row.current) {
@@ -371,48 +1379,170 @@ function drawRows() {
     var len = document.createElement("span");
     len.className = "len";
     len.textContent = row.durationText || "";
-    button.appendChild(mark);
-    button.appendChild(text);
-    button.appendChild(len);
-    button.addEventListener("click", function () {
+    var grip = document.createElement("button");
+    grip.type = "button";
+    grip.className = "grip";
+    grip.setAttribute("aria-label", "Reorder");
+    grip.innerHTML = gripGlyph;
+    grip.disabled = !canDrag;
+    grip.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) return;
+      closeSwipe();
+      startDrag(event, item);
+    });
+    grip.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    item.appendChild(mark);
+    item.appendChild(text);
+    item.appendChild(len);
+    item.appendChild(grip);
+    item.addEventListener("pointerdown", function (event) {
+      startSwipe(event, item);
+    });
+    item.addEventListener("click", function () {
+      if (offline || dragState) return;
+      if (item.dataset.swiped === "1") {
+        item.dataset.swiped = "";
+        return;
+      }
+      if (swipeOpen === item) {
+        setSwipeOffset(item, 0, true);
+        swipeOpen = null;
+        return;
+      }
+      closeSwipe();
       send({ command: "playIndex", index: row.index });
     });
-    host.appendChild(button);
+    item.addEventListener("keydown", function (event) {
+      if (offline || dragState) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        closeSwipe();
+        send({ command: "playIndex", index: row.index });
+      }
+    });
+    wrap.appendChild(trash);
+    wrap.appendChild(item);
+    host.appendChild(wrap);
+  });
+}
+
+document.addEventListener("pointermove", function (event) {
+  onDragMove(event);
+  onSwipeMove(event);
+}, { passive: false });
+document.addEventListener("pointerup", function (event) {
+  if (dragState && event.pointerId === dragState.pointerId)
+    endDrag(true);
+  endSwipe(event, false);
+});
+document.addEventListener("pointercancel", function (event) {
+  if (dragState && event.pointerId === dragState.pointerId)
+    endDrag(false);
+  endSwipe(event, true);
+});
+
+function setNowTitle(text) {
+  var host = document.getElementById("now-title");
+  var label = document.getElementById("now-title-text");
+  var value = text || "";
+  if (label.dataset.title === value && host.dataset.ready === "1")
+    return;
+  label.dataset.title = value;
+  host.dataset.ready = "0";
+  host.classList.remove("is-overflow");
+  label.style.removeProperty("--marquee-distance");
+  label.style.removeProperty("--marquee-duration");
+  label.textContent = value;
+  if (!value) {
+    host.dataset.ready = "1";
+    return;
+  }
+  requestAnimationFrame(function () {
+    if (label.dataset.title !== value) return;
+    var overflow = label.scrollWidth - host.clientWidth;
+    if (overflow <= 4 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      host.dataset.ready = "1";
+      return;
+    }
+    label.textContent = "";
+    var first = document.createElement("span");
+    first.textContent = value;
+    var gap = document.createElement("span");
+    gap.className = "marquee-gap";
+    gap.textContent = "•";
+    var second = document.createElement("span");
+    second.textContent = value;
+    second.setAttribute("aria-hidden", "true");
+    label.appendChild(first);
+    label.appendChild(gap);
+    label.appendChild(second);
+    var distance = first.offsetWidth + gap.offsetWidth;
+    label.style.setProperty("--marquee-distance", distance + "px");
+    label.style.setProperty("--marquee-duration", Math.max(8, distance / 40) + "s");
+    host.classList.add("is-overflow");
+    host.dataset.ready = "1";
   });
 }
 
 function apply(next) {
   snapshot = next || snapshot;
-  var rows = snapshot.rows || [];
+  if (!snapshot.tabs) snapshot.tabs = [];
+  if (!snapshot.rows) snapshot.rows = [];
+  if (!snapshot.playlists) snapshot.playlists = [];
+  var rows = snapshot.rows;
+  document.getElementById("open-playlist").disabled = offline || snapshot.playlists.length === 0;
   var empty = rows.length === 0 || offline;
-  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(rows.length));
-  document.getElementById("now-title").textContent = rows.length === 0 ? "" : (snapshot.title || "");
-  document.getElementById("elapsed").textContent = clock(snapshot.positionMs);
+  setNowTitle(rows.length === 0 ? "" : (snapshot.title || ""));
   document.getElementById("duration").textContent = clock(snapshot.durationMs);
   var bar = document.getElementById("seek");
-  bar.max = String(snapshot.durationMs || 0);
-  if (!dragging) bar.value = String(snapshot.positionMs || 0);
+  if (!dragging)
+    setSeekUi(snapshot.positionMs || 0, snapshot.durationMs || 0);
+  else
+    setBarFill(bar, bar.value, snapshot.durationMs || 0);
   bar.disabled = empty || !snapshot.durationMs;
   ["shuffle", "previous", "play", "next"].forEach(function (id) {
     document.getElementById(id).disabled = empty;
   });
+  document.getElementById("clear-playlist").disabled = empty;
   document.getElementById("repeat").disabled = true;
   document.getElementById("shuffle").style.color = snapshot.shuffle ? "#3B82F6" : "";
   document.getElementById("play").innerHTML = snapshot.state === "playing" ? pauseGlyph : playGlyph;
   document.getElementById("play").setAttribute("aria-label", snapshot.state === "playing" ? "Pause" : "Play");
   var slider = document.getElementById("volume");
-  if (document.activeElement !== slider && typeof snapshot.volume === "number") slider.value = String(snapshot.volume);
+  if (document.activeElement !== slider && typeof snapshot.volume === "number")
+    setVolumeUi(snapshot.volume);
+  drawLibraryTabs();
   drawRows();
+}
+
+function clearSession() {
+  token = "";
+  sessionStorage.removeItem(storageKey);
+  document.cookie = cookieName + "=; Path=/; Max-Age=0; SameSite=Strict";
+}
+
+function askForPin() {
+  reconnecting = false;
+  clearSession();
+  setOffline(true, true);
+  showPair(true);
+  clearPin();
+  focusPin();
 }
 
 function listen() {
   clearOfflineTimer();
+  reconnecting = false;
   if (stream) {
     stream.close();
     stream = null;
   }
+  token = resolveToken();
   if (!token) {
-    setOffline(true, true);
+    askForPin();
     return;
   }
   stream = new EventSource("/events");
@@ -426,34 +1556,69 @@ function listen() {
     apply(JSON.parse(event.data));
   };
   stream.onerror = function () {
-    if (stream && stream.readyState === EventSource.CLOSED)
-      armOffline(true);
-    else
-      armOffline(false);
+    // A closed stream is a network drop. Keep the cookie and let the warning retry.
+    armOffline(false);
   };
 }
 
 function reconnect() {
+  if (reconnecting) return;
   if (!navigator.onLine) {
     setOffline(true, false);
     return;
   }
+  reconnecting = true;
   clearOfflineTimer();
+  showPair(false);
+  document.getElementById("offline-text").textContent = copy.offline;
   fetch("/", { cache: "no-store", credentials: "same-origin" })
     .then(function (response) {
       if (!response.ok) throw new Error("offline");
-      listen();
+      token = resolveToken();
+      if (!token) {
+        reconnecting = false;
+        askForPin();
+        return null;
+      }
+      return fetch("/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ k: token }),
+        credentials: "same-origin"
+      });
+    })
+    .then(function (response) {
+      if (response === null) return;
+      if (!response) throw new Error("offline");
+      if (!response.ok) {
+        reconnecting = false;
+        askForPin();
+        return;
+      }
+      if (!remember()) {
+        reconnecting = false;
+        askForPin();
+        return;
+      }
+      // Reload so a newer phone.html from the host replaces this page.
+      location.replace(location.pathname + "?v=" + Date.now());
     })
     .catch(function () {
+      reconnecting = false;
       setOffline(true, false);
     });
 }
 
+window.addEventListener("resize", function () {
+  var title = document.getElementById("now-title-text");
+  if (!title) return;
+  title.dataset.title = "";
+  setNowTitle((snapshot.rows || []).length === 0 ? "" : (snapshot.title || ""));
+});
 apply(snapshot);
 if (!navigator.onLine) setOffline(true, false);
 else if (!token) setOffline(true, true);
-else if (fromQuery) listen();
-else submitToken(token);
+else listen();
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(function () { });
 }

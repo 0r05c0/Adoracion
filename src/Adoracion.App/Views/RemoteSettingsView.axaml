@@ -14,6 +14,7 @@
                     <TextBlock Classes="field" Text="{Binding PortLabel}"/>
                     <TextBox Text="{Binding Port, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left"/>
                 </StackPanel>
+                <ToggleButton Classes="pill" Content="{Binding MdnsLabel}" IsChecked="{Binding IsMdnsEnabled, Mode=TwoWay}"/>
             </StackPanel>
         </Border>
 

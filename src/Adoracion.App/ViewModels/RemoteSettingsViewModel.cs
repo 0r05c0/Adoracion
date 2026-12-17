@@ -33,6 +33,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private readonly IRemoteControlHost _host;
     private readonly IWirelessLink _link;
     private readonly IWirelessAccessPoint _accessPoint;
+    private readonly IRemoteMdns _mdns;
     private readonly IUiScheduler _ui;
     private readonly Func<DateTime> _utcNow;
     private readonly Translations? _translations;
@@ -40,8 +41,11 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private Timer? _pairTimer;
     private DateTime _pairPinExpiresUtc;
     private bool _enabled;
+    private bool _mdnsEnabled;
     private bool _listening;
     private string _port;
+    private string _token = string.Empty;
+    private string? _gateway;
     private bool _disposed;
 
     /// <summary>
@@ -54,6 +58,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
     /// <param name="ui">Posts the pairing countdown onto the operator thread. Tests omit it.</param>
     /// <param name="utcNow">The clock for the pairing countdown. Tests pass this.</param>
+    /// <param name="mdns">Advertises <c>adoracion-remote.local</c>. Tests omit it.</param>
     public RemoteSettingsViewModel(
         ISettingsStore settings,
         IRemoteControlHost host,
@@ -61,16 +66,20 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         IWirelessAccessPoint accessPoint,
         Translations? translations = null,
         IUiScheduler? ui = null,
-        Func<DateTime>? utcNow = null)
+        Func<DateTime>? utcNow = null,
+        IRemoteMdns? mdns = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _link = link ?? throw new ArgumentNullException(nameof(link));
         _accessPoint = accessPoint ?? throw new ArgumentNullException(nameof(accessPoint));
+        _mdns = mdns ?? new NullRemoteMdns();
         _translations = translations;
         _ui = ui ?? new ImmediateScheduler();
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _enabled = ReadFlag(SettingKeys.RemoteEnabled);
+        _mdnsEnabled = ReadFlag(SettingKeys.RemoteMdns, defaultValue: true);
+        _settings.SetSetting(SettingKeys.RemoteMdns, _mdnsEnabled ? "true" : "false");
         _port = RemoteCode.PortOrDefault(_settings.GetSetting(SettingKeys.RemotePort, "")).ToString();
         _settings.SetSetting(SettingKeys.RemotePort, _port);
         PublishPageText();
@@ -88,6 +97,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets the port label.</summary>
     public string PortLabel => Text("Label_RemotePort", "Port");
+
+    /// <summary>Gets the mDNS switch label.</summary>
+    public string MdnsLabel => Text("Label_RemoteMdns", "Use adoracion-remote.local");
 
     /// <summary>Gets the address label.</summary>
     public string AddressLabel => Text("Label_RemoteAddress", "Address");
@@ -138,6 +150,26 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
             _settings.SetSetting(SettingKeys.RemoteEnabled, _enabled ? "true" : "false");
             OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether the page QR prefers <c>adoracion-remote.local</c>.
+    /// A missing setting is on. Turning it off while listening keeps the HTTP host and uses an IP in the QR.
+    /// </summary>
+    public bool IsMdnsEnabled
+    {
+        get => _mdnsEnabled;
+        set
+        {
+            if (_mdnsEnabled == value)
+                return;
+
+            _mdnsEnabled = value;
+            _settings.SetSetting(SettingKeys.RemoteMdns, _mdnsEnabled ? "true" : "false");
+            OnPropertyChanged();
+            if (_listening)
+                PublishAddresses();
         }
     }
 
@@ -386,21 +418,15 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
         HostError = null;
         _listening = true;
+        _token = token;
+        _gateway = point?.Gateway;
         CreatePairPinCommand.NotifyCanExecuteChanged();
-        var primary = point?.Gateway ?? FirstPrivate() ?? "127.0.0.1";
-        // The QR still carries ?k= once. The phone stores it and clears it from the address bar.
-        UrlText = "http://" + primary + ":" + port.ToString() + "/?k=" + token;
-        AddressText = AddressLines(point?.Gateway, port);
-        QrPng = QrImages.Png(UrlText);
         if (point is not null)
         {
             SsidText = point.Ssid;
             PassphraseText = point.Passphrase;
             WifiPayload = RemoteCode.WifiPayload(point.Ssid, point.Passphrase);
             WifiQrPng = QrImages.Png(WifiPayload);
-            CaptiveText = _host.TryStartCaptive(UrlText)
-                ? string.Empty
-                : Text("Remote_Captive", "The browser will not open by itself. Scan the page code.");
         }
         else
         {
@@ -411,12 +437,15 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
             CaptiveText = string.Empty;
         }
 
+        PublishAddresses();
         return true;
     }
 
     private void Shutdown()
     {
         _listening = false;
+        _token = string.Empty;
+        _gateway = null;
         CreatePairPinCommand.NotifyCanExecuteChanged();
         ClearPairPinPresentation();
         try
@@ -437,6 +466,15 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
             // An access point that is already down stays down.
         }
 
+        try
+        {
+            _mdns.Stop();
+        }
+        catch (Exception)
+        {
+            // An advertiser that is already down stays down.
+        }
+
         ClearPresentation();
     }
 
@@ -451,6 +489,29 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         PassphraseText = string.Empty;
         CaptiveText = string.Empty;
         ClearPairPinPresentation();
+    }
+
+    private void PublishAddresses()
+    {
+        var port = RemoteCode.PortOrDefault(_port);
+        if (_mdnsEnabled)
+            _mdns.TryStart(port);
+        else
+            _mdns.Stop();
+
+        // The QR still carries ?k= once. The phone stores it and clears it from the address bar.
+        var primary = _mdnsEnabled
+            ? _mdns.HostName
+            : (_gateway ?? FirstPrivate() ?? "127.0.0.1");
+        UrlText = "http://" + primary + ":" + port.ToString() + "/?k=" + _token;
+        AddressText = AddressLines(_gateway, port, _mdnsEnabled ? _mdns.HostName : null);
+        QrPng = QrImages.Png(UrlText);
+        if (WifiPayload is not null)
+        {
+            CaptiveText = _host.TryStartCaptive(UrlText)
+                ? string.Empty
+                : Text("Remote_Captive", "The browser will not open by itself. Scan the page code.");
+        }
     }
 
     private void TickPairPin()
@@ -485,9 +546,12 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private static string FormatPairPin(string pin) =>
         pin.Length == 6 ? string.Concat(pin.AsSpan(0, 3), " ", pin.AsSpan(3)) : pin;
 
-    private string AddressLines(string? gateway, int port)
+    private string AddressLines(string? gateway, int port, string? localName)
     {
         var lines = new List<string>();
+        if (!string.IsNullOrEmpty(localName))
+            lines.Add(localName + ":" + port.ToString());
+
         if (!string.IsNullOrEmpty(gateway))
             lines.Add(gateway + ":" + port.ToString());
 
@@ -525,6 +589,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(SwitchLabel));
         OnPropertyChanged(nameof(PortLabel));
+        OnPropertyChanged(nameof(MdnsLabel));
         OnPropertyChanged(nameof(AddressLabel));
         OnPropertyChanged(nameof(SsidLabel));
         OnPropertyChanged(nameof(PassphraseLabel));
@@ -537,15 +602,22 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     private void PublishPageText() =>
         _host.SetPage(
-            Text("Remote_UpNext", "UP NEXT"),
+            Text("Remote_UpNext", "Playlist"),
             Text("Remote_Tracks", "{0} Tracks"),
             Text("Remote_Offline", "You're offline — Reconnect"),
             Text("Remote_TokenPrompt", "Enter the pairing code from Settings"),
             Text("Remote_TokenApply", "Connect"),
-            Text("Remote_TokenBad", "That code is not active. Create a new pairing code."));
+            Text("Remote_TokenBad", "That code is not active. Create a new pairing code."),
+            Text("Remote_ClearPlaylist", "Clear playlist"),
+            Text("Remote_ClearConfirm", "Clear the playlist?"),
+            Text("Remote_OpenPlaylist", "Open playlist"),
+            Text("Remote_Playlists", "PLAYLISTS"));
 
-    private bool ReadFlag(string key) =>
-        string.Equals(_settings.GetSetting(key, "false"), "true", StringComparison.OrdinalIgnoreCase);
+    private bool ReadFlag(string key, bool defaultValue = false) =>
+        string.Equals(
+            _settings.GetSetting(key, defaultValue ? "true" : "false"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 }

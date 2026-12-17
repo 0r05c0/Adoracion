@@ -48,7 +48,28 @@ public enum RemoteCommandKind
     PlayIndex,
 
     /// <summary>Gets a shuffle change. <see cref="RemoteCommand.Enabled"/> is the new flag.</summary>
-    Shuffle
+    Shuffle,
+
+    /// <summary>Gets a playlist reorder. <see cref="RemoteCommand.Index"/> is from, <see cref="RemoteCommand.ToIndex"/> is to.</summary>
+    Move,
+
+    /// <summary>Gets a request to play one library file. <see cref="RemoteCommand.TabId"/> and <see cref="RemoteCommand.Index"/> select it.</summary>
+    PlayLibrary,
+
+    /// <summary>Gets a request to enqueue one library file. <see cref="RemoteCommand.TabId"/> and <see cref="RemoteCommand.Index"/> select it.</summary>
+    EnqueueLibrary,
+
+    /// <summary>Gets a request to remove one playlist row. <see cref="RemoteCommand.Index"/> is zero-based.</summary>
+    Remove,
+
+    /// <summary>Gets a request to clear the playlist. Playing keeps the current row; stopped clears every row.</summary>
+    Clear,
+
+    /// <summary>Gets a request to replace the session with a saved playlist and play the first row. <see cref="RemoteCommand.Name"/> is the playlist name.</summary>
+    PlayPlaylist,
+
+    /// <summary>Gets a request to append a saved playlist. <see cref="RemoteCommand.Name"/> is the playlist name.</summary>
+    EnqueuePlaylist
 }
 
 /// <summary>
@@ -64,13 +85,27 @@ public sealed class RemoteCommand
     /// <param name="volume">The volume from 0 to 100.</param>
     /// <param name="index">The zero-based row.</param>
     /// <param name="enabled">The shuffle flag.</param>
-    public RemoteCommand(RemoteCommandKind kind, long positionMs = 0, int volume = 0, int index = 0, bool enabled = false)
+    /// <param name="toIndex">The destination row for <see cref="RemoteCommandKind.Move"/>.</param>
+    /// <param name="tabId">The library tab for <see cref="RemoteCommandKind.PlayLibrary"/>.</param>
+    /// <param name="name">The saved playlist name for <see cref="RemoteCommandKind.PlayPlaylist"/>.</param>
+    public RemoteCommand(
+        RemoteCommandKind kind,
+        long positionMs = 0,
+        int volume = 0,
+        int index = 0,
+        bool enabled = false,
+        int toIndex = 0,
+        string? tabId = null,
+        string? name = null)
     {
         Kind = kind;
         PositionMs = positionMs;
         Volume = volume;
         Index = index;
         Enabled = enabled;
+        ToIndex = toIndex;
+        TabId = tabId ?? string.Empty;
+        Name = name ?? string.Empty;
     }
 
     /// <summary>Gets which command the phone sent.</summary>
@@ -82,11 +117,20 @@ public sealed class RemoteCommand
     /// <summary>Gets the volume from 0 to 100.</summary>
     public int Volume { get; }
 
-    /// <summary>Gets the zero-based row for <see cref="RemoteCommandKind.PlayIndex"/>.</summary>
+    /// <summary>Gets the zero-based row for <see cref="RemoteCommandKind.PlayIndex"/> and the source for <see cref="RemoteCommandKind.Move"/>.</summary>
     public int Index { get; }
 
     /// <summary>Gets the shuffle flag for <see cref="RemoteCommandKind.Shuffle"/>.</summary>
     public bool Enabled { get; }
+
+    /// <summary>Gets the destination row for <see cref="RemoteCommandKind.Move"/>.</summary>
+    public int ToIndex { get; }
+
+    /// <summary>Gets the library tab id for <see cref="RemoteCommandKind.PlayLibrary"/>.</summary>
+    public string TabId { get; }
+
+    /// <summary>Gets the saved playlist name for <see cref="RemoteCommandKind.PlayPlaylist"/>.</summary>
+    public string Name { get; }
 }
 
 /// <summary>
@@ -128,6 +172,13 @@ public static class RemoteCommandReader
                 "setVolume" => Volume(body),
                 "playIndex" => Index(body),
                 "shuffle" => Shuffle(body),
+                "move" => Move(body),
+                "playLibrary" => PlayLibrary(body),
+                "enqueueLibrary" => EnqueueLibrary(body),
+                "remove" => Remove(body),
+                "clear" => new RemoteCommand(RemoteCommandKind.Clear),
+                "playPlaylist" => NamedPlaylist(body, RemoteCommandKind.PlayPlaylist),
+                "enqueuePlaylist" => NamedPlaylist(body, RemoteCommandKind.EnqueuePlaylist),
                 _ => null
             };
         }
@@ -170,6 +221,58 @@ public static class RemoteCommandReader
             return null;
 
         return new RemoteCommand(RemoteCommandKind.Shuffle, enabled: enabled.GetBoolean());
+    }
+
+    private static RemoteCommand? Move(JsonElement body)
+    {
+        if (!TryInt32(body, "from", out var from) || from < 0)
+            return null;
+
+        if (!TryInt32(body, "to", out var to) || to < 0)
+            return null;
+
+        return new RemoteCommand(RemoteCommandKind.Move, index: from, toIndex: to);
+    }
+
+    private static RemoteCommand? Remove(JsonElement body)
+    {
+        if (!TryInt32(body, "index", out var index) || index < 0)
+            return null;
+
+        return new RemoteCommand(RemoteCommandKind.Remove, index: index);
+    }
+
+    private static RemoteCommand? PlayLibrary(JsonElement body) =>
+        Library(body, RemoteCommandKind.PlayLibrary);
+
+    private static RemoteCommand? EnqueueLibrary(JsonElement body) =>
+        Library(body, RemoteCommandKind.EnqueueLibrary);
+
+    private static RemoteCommand? NamedPlaylist(JsonElement body, RemoteCommandKind kind)
+    {
+        if (!body.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
+            return null;
+
+        var value = name.GetString();
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return new RemoteCommand(kind, name: value);
+    }
+
+    private static RemoteCommand? Library(JsonElement body, RemoteCommandKind kind)
+    {
+        if (!body.TryGetProperty("tab", out var tab) || tab.ValueKind != JsonValueKind.String)
+            return null;
+
+        var tabId = tab.GetString();
+        if (string.IsNullOrWhiteSpace(tabId))
+            return null;
+
+        if (!TryInt32(body, "index", out var index) || index < 0)
+            return null;
+
+        return new RemoteCommand(kind, index: index, tabId: tabId);
     }
 
     private static bool TryInt32(JsonElement body, string name, out int value)

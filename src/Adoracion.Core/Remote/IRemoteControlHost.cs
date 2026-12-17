@@ -86,7 +86,21 @@ public interface IRemoteControlHost
     /// <param name="tokenPrompt">The label for entering a fresh code.</param>
     /// <param name="tokenApply">The connect button.</param>
     /// <param name="tokenBad">The message when the code is wrong or expired.</param>
-    void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad);
+    /// <param name="clearPlaylist">The overflow menu clear action.</param>
+    /// <param name="clearConfirm">The confirm text before clearing.</param>
+    /// <param name="openPlaylist">The overflow menu open-playlist action.</param>
+    /// <param name="playlists">The list heading while browsing saved playlists.</param>
+    void SetPage(
+        string upNext,
+        string trackFormat,
+        string offline,
+        string tokenPrompt,
+        string tokenApply,
+        string tokenBad,
+        string clearPlaylist,
+        string clearConfirm,
+        string openPlaylist,
+        string playlists);
 
     /// <summary>
     /// Starts a short-lived 6-digit pairing PIN. The phone trades it for the real token.

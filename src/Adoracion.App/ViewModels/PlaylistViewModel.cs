@@ -46,6 +46,7 @@ public partial class PlaylistViewModel : ObservableObject
     private readonly IFavoriteStore? _favorites;
     private readonly Crossfade? _crossfade;
     private readonly IPlaylistFilePrompt? _prompt;
+    private readonly IPlaylistStore? _store;
     private readonly Func<string?, bool> _fileExists;
     private readonly AudienceViewModel? _audience;
     private int _reloadDepth;
@@ -92,6 +93,7 @@ public partial class PlaylistViewModel : ObservableObject
         _favorites = favorites;
         _crossfade = crossfade;
         _prompt = prompt;
+        _store = store;
         _fileExists = fileExists ?? (path => !string.IsNullOrWhiteSpace(path) && File.Exists(path));
         _audience = audience;
         if (store is not null)
@@ -339,8 +341,61 @@ public partial class PlaylistViewModel : ObservableObject
         if (answer != DialogOutcome.Accept)
             return;
 
+        ClearPlaylist();
+    }
+
+    /// <summary>
+    /// Clears the playlist without a dialog. Playing keeps the current row; stopped clears every row.
+    /// </summary>
+    public void ClearPlaylist()
+    {
+        if (_session.Items.Count == 0)
+            return;
+
         _session.Clear();
         Reload();
+    }
+
+    /// <summary>
+    /// Returns the saved playlist names in store order.
+    /// </summary>
+    public IReadOnlyList<string> ListSavedPlaylists() =>
+        _store?.ListNames() ?? Array.Empty<string>();
+
+    /// <summary>
+    /// Replaces the session with a saved playlist and starts the first row.
+    /// </summary>
+    /// <param name="name">The playlist name.</param>
+    public async Task PlaySavedPlaylistAsync(string name)
+    {
+        if (_store is null || string.IsNullOrWhiteSpace(name) || !_store.Exists(name))
+            return;
+
+        ReplaceWith(_store.Load(name));
+        if (Items.Count == 0)
+            return;
+
+        await PlayRowAsync(Items[0]);
+    }
+
+    /// <summary>
+    /// Appends every row from a saved playlist.
+    /// </summary>
+    /// <param name="name">The playlist name.</param>
+    public void EnqueueSavedPlaylist(string name)
+    {
+        if (_store is null || string.IsNullOrWhiteSpace(name) || !_store.Exists(name))
+            return;
+
+        var added = false;
+        foreach (var file in _store.Load(name))
+        {
+            if (_session.AppendOnce(file, count => Random.Shared.Next(count)))
+                added = true;
+        }
+
+        if (added)
+            Reload();
     }
 
     /// <summary>

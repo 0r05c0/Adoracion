@@ -61,7 +61,9 @@ public sealed class RemotePace
         || left.DurationMs != right.DurationMs
         || left.Volume != right.Volume
         || left.Shuffle != right.Shuffle
-        || RowsDiffer(left, right);
+        || RowsDiffer(left, right)
+        || TabsDiffer(left, right)
+        || PlaylistsDiffer(left, right);
 
     private static bool RowsDiffer(RemoteSnapshot left, RemoteSnapshot right)
     {
@@ -73,6 +75,44 @@ public sealed class RemotePace
             var a = left.Rows[i];
             var b = right.Rows[i];
             if (a.Index != b.Index || a.Title != b.Title || a.DurationText != b.DurationText || a.Current != b.Current)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TabsDiffer(RemoteSnapshot left, RemoteSnapshot right)
+    {
+        if (left.Tabs.Count != right.Tabs.Count)
+            return true;
+
+        for (var i = 0; i < left.Tabs.Count; i++)
+        {
+            var a = left.Tabs[i];
+            var b = right.Tabs[i];
+            if (a.Id != b.Id || a.Title != b.Title || a.Files.Count != b.Files.Count)
+                return true;
+
+            for (var f = 0; f < a.Files.Count; f++)
+            {
+                var fa = a.Files[f];
+                var fb = b.Files[f];
+                if (fa.Index != fb.Index || fa.Title != fb.Title || fa.DurationText != fb.DurationText)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool PlaylistsDiffer(RemoteSnapshot left, RemoteSnapshot right)
+    {
+        if (left.Playlists.Count != right.Playlists.Count)
+            return true;
+
+        for (var i = 0; i < left.Playlists.Count; i++)
+        {
+            if (!string.Equals(left.Playlists[i], right.Playlists[i], StringComparison.Ordinal))
                 return true;
         }
 

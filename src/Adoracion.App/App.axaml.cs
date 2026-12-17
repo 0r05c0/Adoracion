@@ -67,6 +67,7 @@ namespace Adoracion.App
             var flatpak = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FLATPAK_ID"));
             services.AddSingleton<IRemoteControlHost, RemoteControlHost>();
             services.AddSingleton<IWirelessLink, NetworkWirelessLink>();
+            services.AddSingleton<IRemoteMdns, RemoteMdns>();
             services.AddSingleton<IWirelessAccessPoint>(_ =>
                 StartupSelection.AccessPoint(windows, linux, flatpak) switch
                 {
@@ -125,7 +126,8 @@ namespace Adoracion.App
                     provider.GetRequiredService<IWirelessLink>(),
                     provider.GetRequiredService<IWirelessAccessPoint>(),
                     provider.GetRequiredService<Translations>(),
-                    provider.GetRequiredService<IUiScheduler>());
+                    provider.GetRequiredService<IUiScheduler>(),
+                    mdns: provider.GetRequiredService<IRemoteMdns>());
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 EarlySplash.Report(SplashStartup.Settings);
@@ -261,7 +263,8 @@ namespace Adoracion.App
                             transport,
                             playlist,
                             provider.GetRequiredService<IRemoteControlHost>(),
-                            provider.GetRequiredService<IUiScheduler>());
+                            provider.GetRequiredService<IUiScheduler>(),
+                            library: operatorLibrary);
                         mainWindow.Closed += (_, _) =>
                         {
                             taskbar.Close();

@@ -96,6 +96,10 @@ public class RemoteControlTests
         Assert.Equal(0, RemoteCommandReader.Read("{\"command\":\"playIndex\",\"index\":0}")!.Index);
         Assert.True(RemoteCommandReader.Read("{\"command\":\"shuffle\",\"enabled\":true}")!.Enabled);
         Assert.False(RemoteCommandReader.Read("{\"command\":\"shuffle\",\"enabled\":false}")!.Enabled);
+        var moved = RemoteCommandReader.Read("{\"command\":\"move\",\"from\":2,\"to\":0}")!;
+        Assert.Equal(RemoteCommandKind.Move, moved.Kind);
+        Assert.Equal(2, moved.Index);
+        Assert.Equal(0, moved.ToIndex);
 
         Assert.Null(RemoteCommandReader.Read(null));
         Assert.Null(RemoteCommandReader.Read(""));
@@ -107,6 +111,10 @@ public class RemoteControlTests
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"playIndex\"}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"playIndex\",\"index\":-1}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"shuffle\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":0}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":-1,\"to\":0}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":0,\"to\":-1}"));
     }
 
     /// <summary>
@@ -207,6 +215,8 @@ public class RemoteControlTests
             Assert.Contains("id=\"token\"", page, StringComparison.Ordinal);
             Assert.Contains("class=\"pin-digit\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"pair-row\"", page, StringComparison.Ordinal);
+            Assert.Contains("className = \"grip\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"move\"", page, StringComparison.Ordinal);
             Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
             Assert.Contains("href=\"/favicon.ico\"", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
@@ -344,6 +354,11 @@ public class RemoteControlTests
         Assert.Equal(40, pair.Player.Volume);
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Shuffle, enabled: true));
         Assert.True(pair.Playlist.IsShuffleOn);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Move, index: 1, toIndex: 0));
+        Assert.Equal("Two", pair.Playlist.Items[0].Title);
+        Assert.Equal("One", pair.Playlist.Items[1].Title);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Move, index: 9, toIndex: 0));
+        Assert.Equal("Two", pair.Playlist.Items[0].Title);
 
         var beforeNext = pair.Playback.Calls.Count;
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Next));

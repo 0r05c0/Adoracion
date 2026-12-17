@@ -48,7 +48,10 @@ public enum RemoteCommandKind
     PlayIndex,
 
     /// <summary>Gets a shuffle change. <see cref="RemoteCommand.Enabled"/> is the new flag.</summary>
-    Shuffle
+    Shuffle,
+
+    /// <summary>Gets a playlist reorder. <see cref="RemoteCommand.Index"/> is from, <see cref="RemoteCommand.ToIndex"/> is to.</summary>
+    Move
 }
 
 /// <summary>
@@ -64,13 +67,21 @@ public sealed class RemoteCommand
     /// <param name="volume">The volume from 0 to 100.</param>
     /// <param name="index">The zero-based row.</param>
     /// <param name="enabled">The shuffle flag.</param>
-    public RemoteCommand(RemoteCommandKind kind, long positionMs = 0, int volume = 0, int index = 0, bool enabled = false)
+    /// <param name="toIndex">The destination row for <see cref="RemoteCommandKind.Move"/>.</param>
+    public RemoteCommand(
+        RemoteCommandKind kind,
+        long positionMs = 0,
+        int volume = 0,
+        int index = 0,
+        bool enabled = false,
+        int toIndex = 0)
     {
         Kind = kind;
         PositionMs = positionMs;
         Volume = volume;
         Index = index;
         Enabled = enabled;
+        ToIndex = toIndex;
     }
 
     /// <summary>Gets which command the phone sent.</summary>
@@ -82,11 +93,14 @@ public sealed class RemoteCommand
     /// <summary>Gets the volume from 0 to 100.</summary>
     public int Volume { get; }
 
-    /// <summary>Gets the zero-based row for <see cref="RemoteCommandKind.PlayIndex"/>.</summary>
+    /// <summary>Gets the zero-based row for <see cref="RemoteCommandKind.PlayIndex"/> and the source for <see cref="RemoteCommandKind.Move"/>.</summary>
     public int Index { get; }
 
     /// <summary>Gets the shuffle flag for <see cref="RemoteCommandKind.Shuffle"/>.</summary>
     public bool Enabled { get; }
+
+    /// <summary>Gets the destination row for <see cref="RemoteCommandKind.Move"/>.</summary>
+    public int ToIndex { get; }
 }
 
 /// <summary>
@@ -128,6 +142,7 @@ public static class RemoteCommandReader
                 "setVolume" => Volume(body),
                 "playIndex" => Index(body),
                 "shuffle" => Shuffle(body),
+                "move" => Move(body),
                 _ => null
             };
         }
@@ -170,6 +185,17 @@ public static class RemoteCommandReader
             return null;
 
         return new RemoteCommand(RemoteCommandKind.Shuffle, enabled: enabled.GetBoolean());
+    }
+
+    private static RemoteCommand? Move(JsonElement body)
+    {
+        if (!TryInt32(body, "from", out var from) || from < 0)
+            return null;
+
+        if (!TryInt32(body, "to", out var to) || to < 0)
+            return null;
+
+        return new RemoteCommand(RemoteCommandKind.Move, index: from, toIndex: to);
     }
 
     private static bool TryInt32(JsonElement body, string name, out int value)

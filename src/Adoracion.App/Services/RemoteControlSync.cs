@@ -169,6 +169,13 @@ public sealed class RemoteControlSync
             case RemoteCommandKind.Shuffle:
                 _playlist.IsShuffleOn = command.Enabled;
                 break;
+            case RemoteCommandKind.Move:
+                if (command.Index >= 0
+                    && command.Index < _playlist.Items.Count
+                    && command.ToIndex >= 0
+                    && command.ToIndex < _playlist.Items.Count)
+                    _playlist.Drop(command.Index, command.ToIndex);
+                break;
         }
     }
 

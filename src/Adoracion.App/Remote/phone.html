@@ -131,14 +131,66 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: transparent; color: inherit; text-align: left; width: 100%; border: 0; font: inherit; }
+  .row {
+    display: grid;
+    grid-template-columns: 36px 1fr auto 28px;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 8px 10px 12px;
+    border-radius: 16px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    width: 100%;
+    border: 0;
+    font: inherit;
+    position: relative;
+    touch-action: pan-y;
+  }
   .row.on { background: #3B82F6; }
+  .row.dragging {
+    opacity: 0.92;
+    z-index: 2;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    background: #1c2740;
+  }
+  .row.dragging.on { background: #3B82F6; }
+  .row.drop-before::before,
+  .row.drop-after::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: #3B82F6;
+    pointer-events: none;
+  }
+  .row.drop-before::before { top: 0; }
+  .row.drop-after::after { bottom: 0; }
   .row .num { color: #8b97a8; font-variant-numeric: tabular-nums; text-align: center; }
   .row.on .num { color: #fff; }
   .row .name { font-weight: 700; }
   .row .sub { color: #8b97a8; font-size: 13px; min-height: 1em; font-weight: 500; }
   .row.on .sub { color: rgba(255,255,255,0.82); }
   .row .len { color: #c5d0de; font-variant-numeric: tabular-nums; }
+  .row .grip {
+    width: 28px;
+    height: 36px;
+    border: 0;
+    padding: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #8b97a8;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    cursor: grab;
+  }
+  .row.on .grip { color: rgba(255,255,255,0.85); }
+  .row .grip:active { cursor: grabbing; }
+  .row .grip svg { width: 16px; height: 16px; fill: currentColor; }
+  .row .grip:disabled { opacity: 0.35; cursor: default; }
   .bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 16px; }
   .bars i { display: block; width: 3px; height: 14px; border-radius: 2px; background: #fff; transform-origin: center bottom; animation: bob 0.9s ease-in-out infinite; }
   .bars i:nth-child(2) { animation-delay: 0.15s; }
@@ -552,16 +604,100 @@ function clock(ms) {
   return hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0") : text;
 }
 
+var gripGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+var dragState = null;
+
+function clearDropMarks() {
+  document.querySelectorAll(".row.drop-before, .row.drop-after").forEach(function (row) {
+    row.classList.remove("drop-before");
+    row.classList.remove("drop-after");
+  });
+}
+
+function rowIndexOf(el) {
+  var index = Number(el && el.dataset ? el.dataset.index : NaN);
+  return Number.isFinite(index) ? index : -1;
+}
+
+function endDrag(commit) {
+  if (!dragState) return;
+  var from = dragState.from;
+  var to = dragState.to;
+  var el = dragState.el;
+  clearDropMarks();
+  el.classList.remove("dragging");
+  try { el.releasePointerCapture(dragState.pointerId); } catch (e) { }
+  dragState = null;
+  if (commit && from >= 0 && to >= 0 && from !== to)
+    send({ command: "move", from: from, to: to });
+  else
+    drawRows();
+}
+
+function onDragMove(event) {
+  if (!dragState || event.pointerId !== dragState.pointerId) return;
+  event.preventDefault();
+  var host = document.getElementById("rows");
+  var rows = Array.prototype.slice.call(host.querySelectorAll(".row"));
+  var y = event.clientY;
+  var target = null;
+  var after = false;
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (row === dragState.el) continue;
+    var box = row.getBoundingClientRect();
+    if (y < box.top + box.height / 2) {
+      target = row;
+      after = false;
+      break;
+    }
+    target = row;
+    after = true;
+  }
+  clearDropMarks();
+  if (!target) {
+    dragState.to = dragState.from;
+    return;
+  }
+  target.classList.add(after ? "drop-after" : "drop-before");
+  var targetIndex = rowIndexOf(target);
+  if (targetIndex < 0) {
+    dragState.to = dragState.from;
+    return;
+  }
+  if (!after && targetIndex > dragState.from)
+    dragState.to = targetIndex - 1;
+  else if (after && targetIndex < dragState.from)
+    dragState.to = targetIndex + 1;
+  else
+    dragState.to = targetIndex;
+}
+
+function startDrag(event, row) {
+  if (offline || query || dragState) return;
+  var from = rowIndexOf(row);
+  if (from < 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dragState = { from: from, to: from, el: row, pointerId: event.pointerId };
+  row.classList.add("dragging");
+  row.setPointerCapture(event.pointerId);
+}
+
 function drawRows() {
+  if (dragState) return;
   var host = document.getElementById("rows");
   host.textContent = "";
   var rows = snapshot.rows || [];
+  var canDrag = !offline && !query && rows.length > 1;
   rows.forEach(function (row) {
     if (query && String(row.title || "").toLowerCase().indexOf(query) < 0) return;
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = row.current ? "row on" : "row";
-    button.disabled = offline;
+    var item = document.createElement("div");
+    item.className = row.current ? "row on" : "row";
+    item.dataset.index = String(row.index);
+    item.setAttribute("role", "button");
+    item.tabIndex = offline ? -1 : 0;
+    if (offline) item.setAttribute("aria-disabled", "true");
     var mark = document.createElement("span");
     mark.className = "num";
     if (row.current) {
@@ -581,15 +717,48 @@ function drawRows() {
     var len = document.createElement("span");
     len.className = "len";
     len.textContent = row.durationText || "";
-    button.appendChild(mark);
-    button.appendChild(text);
-    button.appendChild(len);
-    button.addEventListener("click", function () {
+    var grip = document.createElement("button");
+    grip.type = "button";
+    grip.className = "grip";
+    grip.setAttribute("aria-label", "Reorder");
+    grip.innerHTML = gripGlyph;
+    grip.disabled = !canDrag;
+    grip.addEventListener("pointerdown", function (event) {
+      if (event.button !== 0) return;
+      startDrag(event, item);
+    });
+    grip.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    item.appendChild(mark);
+    item.appendChild(text);
+    item.appendChild(len);
+    item.appendChild(grip);
+    item.addEventListener("click", function () {
+      if (offline || dragState) return;
       send({ command: "playIndex", index: row.index });
     });
-    host.appendChild(button);
+    item.addEventListener("keydown", function (event) {
+      if (offline || dragState) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        send({ command: "playIndex", index: row.index });
+      }
+    });
+    host.appendChild(item);
   });
 }
+
+document.addEventListener("pointermove", onDragMove, { passive: false });
+document.addEventListener("pointerup", function (event) {
+  if (dragState && event.pointerId === dragState.pointerId)
+    endDrag(true);
+});
+document.addEventListener("pointercancel", function (event) {
+  if (dragState && event.pointerId === dragState.pointerId)
+    endDrag(false);
+});
 
 function setNowTitle(text) {
   var host = document.getElementById("now-title");

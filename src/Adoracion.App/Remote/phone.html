@@ -27,6 +27,10 @@
   .tools { margin-left: auto; display: flex; gap: 8px; }
   .tools button, .transport button { border: 0; background: #1c2433; color: #d5dbe6; border-radius: 14px; width: 42px; height: 42px; display: grid; place-items: center; }
   .tools button svg, .transport button svg { width: 18px; height: 18px; fill: currentColor; }
+  .tools button.on {
+    background: #3B82F6;
+    color: #fff;
+  }
   #search { display: none; width: 100%; margin-top: 14px; background: #141a24; color: #f4f7fb; border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; flex: none; }
   #menu {
     display: none;
@@ -40,16 +44,80 @@
     gap: 10px;
   }
   #menu.open { display: flex !important; }
-  #volume {
+  .volume-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 2px;
+  }
+  .volume-row .speaker {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    color: #94a3b8;
+  }
+  .volume-row .speaker svg { width: 100%; height: 100%; fill: currentColor; }
+  #volume-value {
+    min-width: 3.2em;
+    flex: none;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: right;
+  }
+  .bar {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1 1 auto;
     width: 100%;
+    height: 28px;
     margin: 0;
     background: transparent;
-    color: #f4f7fb;
     border: 0;
-    padding: 4px 2px;
-    font: inherit;
-    accent-color: #3B82F6;
+    padding: 0;
+    --fill: 0%;
   }
+  .bar:focus { outline: none; }
+  .bar:disabled { opacity: 0.45; }
+  .bar::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #3B82F6 0%, #3B82F6 var(--fill), rgba(148, 163, 184, 0.28) var(--fill), rgba(148, 163, 184, 0.28) 100%);
+  }
+  .bar::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #fff;
+    border: 0;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28), 0 2px 8px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .bar:disabled::-webkit-slider-thumb { cursor: default; }
+  .bar::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.28);
+  }
+  .bar::-moz-range-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: #3B82F6;
+  }
+  .bar::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    border: 0;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.28), 0 2px 8px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .bar:disabled::-moz-range-thumb { cursor: default; }
   #clear-playlist,
   #open-playlist {
     border: 0;
@@ -336,7 +404,6 @@
   }
   #now-line { color: #8b97a8; min-height: 1.2em; margin-top: 6px; }
   .times { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: #9aa6b8; font-variant-numeric: tabular-nums; font-size: 13px; }
-  #seek { flex: 1; accent-color: #3B82F6; height: 4px; }
   .transport { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 22px; }
   #play { width: 72px; height: 72px; border-radius: 50%; background: #3B82F6; color: #fff; box-shadow: 0 8px 28px rgba(59,130,246,0.45); }
   #play svg { width: 28px; height: 28px; }
@@ -352,10 +419,10 @@
     </div>
     <h1>Adoracion</h1>
     <div class="tools">
-      <button type="button" id="search-toggle" aria-label="Search">
+      <button type="button" id="search-toggle" aria-label="Search" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
       </button>
-      <button type="button" id="overflow" aria-label="More">
+      <button type="button" id="overflow" aria-label="More" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 .001-4.001A2 2 0 0 0 12 8zm0 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 12 10zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 12 16z"/></svg>
       </button>
     </div>
@@ -383,7 +450,13 @@
   <input id="search" type="search" placeholder="Search">
   <div id="library-tabs" role="tablist" aria-label="Library"></div>
   <div id="menu">
-    <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+    <div class="volume-row">
+      <span class="speaker" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+      </span>
+      <input id="volume" class="bar" type="range" min="0" max="100" value="80" aria-label="Volume">
+      <span id="volume-value">80%</span>
+    </div>
     <button type="button" id="open-playlist"></button>
     <button type="button" id="clear-playlist"></button>
   </div>
@@ -399,7 +472,7 @@
     <div id="now-line"></div>
     <div class="times">
       <span id="elapsed">0:00</span>
-      <input id="seek" type="range" min="0" max="0" value="0" disabled>
+      <input id="seek" class="bar" type="range" min="0" max="0" value="0" disabled>
       <span id="duration">0:00</span>
     </div>
     <div class="transport">
@@ -538,6 +611,14 @@ pinDigits.forEach(function (box, index) {
     box.select();
   });
 });
+function syncToolFocus() {
+  var menuOpen = document.getElementById("menu").classList.contains("open");
+  document.getElementById("search-toggle").classList.toggle("on", searchOpen);
+  document.getElementById("overflow").classList.toggle("on", menuOpen || playlistsOpen);
+  document.getElementById("search-toggle").setAttribute("aria-pressed", searchOpen ? "true" : "false");
+  document.getElementById("overflow").setAttribute("aria-pressed", menuOpen || playlistsOpen ? "true" : "false");
+}
+
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
   searchOpen = !searchOpen;
@@ -552,6 +633,7 @@ document.getElementById("search-toggle").addEventListener("click", function () {
     query = "";
     document.getElementById("search").value = "";
   }
+  syncToolFocus();
   drawLibraryTabs();
   drawRows();
 });
@@ -561,6 +643,7 @@ document.getElementById("overflow").addEventListener("click", function () {
   searchOpen = false;
   document.getElementById("search").classList.remove("open");
   document.getElementById("library-tabs").classList.remove("open");
+  syncToolFocus();
   drawRows();
 });
 document.getElementById("open-playlist").addEventListener("click", function () {
@@ -572,6 +655,7 @@ document.getElementById("open-playlist").addEventListener("click", function () {
   document.getElementById("search").classList.remove("open");
   document.getElementById("library-tabs").classList.remove("open");
   document.getElementById("menu").classList.remove("open");
+  syncToolFocus();
   drawRows();
 });
 document.getElementById("clear-playlist").addEventListener("click", function () {
@@ -580,24 +664,59 @@ document.getElementById("clear-playlist").addEventListener("click", function () 
   if (!rows.length) return;
   if (!window.confirm(copy.clearConfirm || "Clear the playlist?")) return;
   document.getElementById("menu").classList.remove("open");
+  syncToolFocus();
   send({ command: "clear" });
 });
 document.getElementById("search").addEventListener("input", function (event) {
   query = event.target.value.toLowerCase();
   drawRows();
 });
+function setBarFill(el, value, max) {
+  var n = Number(value) || 0;
+  var m = Number(max) || 0;
+  var pct = m > 0 ? Math.max(0, Math.min(100, (n / m) * 100)) : 0;
+  el.style.setProperty("--fill", pct + "%");
+}
+
+function setVolumeUi(value) {
+  var n = Math.max(0, Math.min(100, Number(value) || 0));
+  var slider = document.getElementById("volume");
+  slider.value = String(n);
+  setBarFill(slider, n, 100);
+  document.getElementById("volume-value").textContent = n + "%";
+}
+
+function setSeekUi(positionMs, durationMs) {
+  var bar = document.getElementById("seek");
+  var max = Number(durationMs) || 0;
+  var pos = Math.max(0, Math.min(max, Number(positionMs) || 0));
+  bar.max = String(max);
+  bar.value = String(pos);
+  setBarFill(bar, pos, max);
+  document.getElementById("elapsed").textContent = clock(pos);
+}
+
+document.getElementById("volume").addEventListener("input", function (event) {
+  setVolumeUi(event.target.value);
+});
 document.getElementById("volume").addEventListener("change", function (event) {
+  setVolumeUi(event.target.value);
   send({ command: "setVolume", volume: Number(event.target.value) });
 });
+setVolumeUi(80);
 var seek = document.getElementById("seek");
 seek.addEventListener("pointerdown", function () { dragging = true; });
+seek.addEventListener("input", function () {
+  setSeekUi(seek.value, seek.max);
+});
 seek.addEventListener("change", function () {
   dragging = false;
   var positionMs = Number(seek.value);
   snapshot.positionMs = positionMs;
-  document.getElementById("elapsed").textContent = clock(positionMs);
+  setSeekUi(positionMs, seek.max);
   send({ command: "seek", positionMs: positionMs });
 });
+setBarFill(seek, 0, 0);
 document.getElementById("shuffle").addEventListener("click", function () {
   send({ command: "shuffle", enabled: !snapshot.shuffle });
 });
@@ -667,11 +786,11 @@ function setOffline(value, askToken) {
   root.classList.toggle("is-offline", offline);
   if (offline) {
     searchOpen = false;
-    searchOpen = false;
     playlistsOpen = false;
     document.getElementById("search").classList.remove("open");
     document.getElementById("library-tabs").classList.remove("open");
     document.getElementById("menu").classList.remove("open");
+    syncToolFocus();
     showPair(needToken);
     if (needToken) {
       document.getElementById("offline-text").textContent = copy.tokenBad;
@@ -920,6 +1039,7 @@ function drawSavedPlaylistRows() {
       if (offline) return;
       send({ command: "enqueuePlaylist", name: name });
       playlistsOpen = false;
+      syncToolFocus();
       drawRows();
     });
     var play = document.createElement("button");
@@ -933,6 +1053,7 @@ function drawSavedPlaylistRows() {
       if (offline) return;
       send({ command: "playPlaylist", name: name });
       playlistsOpen = false;
+      syncToolFocus();
       drawRows();
     });
     item.appendChild(text);
@@ -1246,11 +1367,12 @@ function apply(next) {
   document.getElementById("open-playlist").disabled = offline || snapshot.playlists.length === 0;
   var empty = rows.length === 0 || offline;
   setNowTitle(rows.length === 0 ? "" : (snapshot.title || ""));
-  document.getElementById("elapsed").textContent = clock(snapshot.positionMs);
   document.getElementById("duration").textContent = clock(snapshot.durationMs);
   var bar = document.getElementById("seek");
-  bar.max = String(snapshot.durationMs || 0);
-  if (!dragging) bar.value = String(snapshot.positionMs || 0);
+  if (!dragging)
+    setSeekUi(snapshot.positionMs || 0, snapshot.durationMs || 0);
+  else
+    setBarFill(bar, bar.value, snapshot.durationMs || 0);
   bar.disabled = empty || !snapshot.durationMs;
   ["shuffle", "previous", "play", "next"].forEach(function (id) {
     document.getElementById(id).disabled = empty;
@@ -1261,7 +1383,8 @@ function apply(next) {
   document.getElementById("play").innerHTML = snapshot.state === "playing" ? pauseGlyph : playGlyph;
   document.getElementById("play").setAttribute("aria-label", snapshot.state === "playing" ? "Pause" : "Play");
   var slider = document.getElementById("volume");
-  if (document.activeElement !== slider && typeof snapshot.volume === "number") slider.value = String(snapshot.volume);
+  if (document.activeElement !== slider && typeof snapshot.volume === "number")
+    setVolumeUi(snapshot.volume);
   drawLibraryTabs();
   drawRows();
 }

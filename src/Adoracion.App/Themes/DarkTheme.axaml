@@ -880,43 +880,6 @@
             <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
         </Style>
     </ControlTheme>
-    <ControlTheme x:Key="SplashCardTheme" TargetType="controls:SplashCard">
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Border Classes="card"
-                        BorderBrush="{DynamicResource Primary}"
-                        BorderThickness="2"
-                        Padding="36"
-                        MinWidth="360"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        x:DataType="vm:SplashViewModel">
-                    <StackPanel Spacing="14" HorizontalAlignment="Center">
-                        <PathIcon Name="PART_Logo"
-                                  Data="{DynamicResource AppIcon}"
-                                  Width="72"
-                                  Height="72"
-                                  Foreground="{DynamicResource Primary}"/>
-                        <TextBlock Name="PART_Title"
-                                   Classes="title"
-                                   Text="Adoracion"
-                                   Foreground="{DynamicResource Primary}"
-                                   HorizontalAlignment="Center"/>
-                        <TextBlock Name="PART_Status"
-                                   Classes="muted"
-                                   Text="{Binding StatusText}"
-                                   HorizontalAlignment="Center"/>
-                        <ProgressBar Name="PART_Progress"
-                                     IsIndeterminate="{Binding IsBusy}"
-                                     Foreground="{DynamicResource Primary}"
-                                     Background="{DynamicResource BorderColor}"
-                                     Width="240"
-                                     Height="4"/>
-                    </StackPanel>
-                </Border>
-            </ControlTemplate>
-        </Setter>
-    </ControlTheme>
     <ControlTheme x:Key="OperatorLayoutTheme" TargetType="controls:OperatorLayout">
         <Setter Property="Template">
             <ControlTemplate>

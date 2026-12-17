@@ -33,7 +33,6 @@ public class AppIconTests
     private static readonly string[] WindowFiles =
     {
         "MainWindow.axaml",
-        "SplashWindow.axaml",
         "SettingsWindow.axaml",
         "MediaWindow.axaml",
         "DialogWindow.axaml",

@@ -15,41 +15,29 @@ using System;
 namespace Adoracion.App.Services;
 
 /// <summary>
-/// Shows a plain card before Avalonia finishes loading, then removes it once the themed splash is on screen.
+/// Shows the startup splash before Avalonia creates a window, then removes it when the operator window is up.
+/// The steps and the words live in <see cref="SplashStartup"/>. Win32 and X11 only paint that.
 /// </summary>
 internal static class EarlySplash
 {
-    /// <summary>Gets the card width in device-independent pixels. It matches the splash card.</summary>
-    internal const int CardWidth = 400;
+    /// <summary>Gets the card width in device-independent pixels.</summary>
+    internal const int CardWidth = 480;
 
-    /// <summary>Gets the card height in device-independent pixels. It matches the splash card.</summary>
-    internal const int CardHeight = 268;
+    /// <summary>Gets the card height in device-independent pixels.</summary>
+    internal const int CardHeight = 300;
 
-    /// <summary>Gets the corner radius in device-independent pixels. It matches <c>Radius_Card</c>.</summary>
-    internal const int CornerRadius = 12;
+    /// <summary>Gets the corner radius in device-independent pixels.</summary>
+    internal const int CornerRadius = 16;
 
-    /// <summary>Gets the border thickness in device-independent pixels.</summary>
-    internal const int BorderThickness = 2;
-
-    /// <summary>Gets the progress track width in device-independent pixels.</summary>
-    internal const int BarWidth = 240;
-
-    /// <summary>Gets the progress track height in device-independent pixels.</summary>
-    internal const int BarHeight = 4;
-
-    /// <summary>Gets the title drawn on the card. The themed splash uses the same word.</summary>
+    /// <summary>Gets the title drawn on the card.</summary>
     internal const string Title = "Adoracion";
 
-    // The default dark splash. Themes are not loaded yet, so the card cannot read DarkTheme.axaml.
-    internal const byte BackgroundRed = 0x1a;
-    internal const byte BackgroundGreen = 0x1f;
-    internal const byte BackgroundBlue = 0x2e;
-    internal const byte PrimaryRed = 0x1e;
-    internal const byte PrimaryGreen = 0x4d;
-    internal const byte PrimaryBlue = 0xdc;
-    internal const byte TrackRed = 0x2d;
-    internal const byte TrackGreen = 0x35;
-    internal const byte TrackBlue = 0x48;
+    /// <summary>
+    /// Gets whether a native splash window is on screen.
+    /// </summary>
+    internal static bool IsShown => OperatingSystem.IsWindows()
+        ? WindowsEarlySplash.IsShown
+        : OperatingSystem.IsLinux() && LinuxEarlySplash.IsShown;
 
     /// <summary>
     /// Shows the card. A failure leaves startup on the themed splash alone.
@@ -68,6 +56,18 @@ internal static class EarlySplash
             Close();
         }
     }
+
+    /// <summary>
+    /// Moves the shared bar and status line to <paramref name="step"/>. Both native windows read it on their next paint.
+    /// </summary>
+    /// <param name="step">A <see cref="SplashStartup"/> step.</param>
+    internal static void Report(int step) => SplashStartup.Report(step);
+
+    /// <summary>
+    /// Uses <paramref name="language"/> for the status line. Spanish codes start with es.
+    /// </summary>
+    /// <param name="language">The saved language code.</param>
+    internal static void UseLanguage(string? language) => SplashStartup.UseLanguage(language);
 
     /// <summary>
     /// Removes the card. Safe when <see cref="Show"/> did not open one.

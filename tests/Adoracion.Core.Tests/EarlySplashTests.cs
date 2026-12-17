@@ -39,9 +39,37 @@ public class EarlySplashTests
         Assert.Equal(1d, EarlySplash.ScaleOf(0));
         Assert.Equal(1d, EarlySplash.ScaleOf(96));
         Assert.Equal(2d, EarlySplash.ScaleOf(192));
-        Assert.Equal(400, EarlySplash.Scaled(EarlySplash.CardWidth, 1));
-        Assert.Equal(800, EarlySplash.Scaled(EarlySplash.CardWidth, 2));
+        Assert.Equal(480, EarlySplash.Scaled(EarlySplash.CardWidth, 1));
+        Assert.Equal(960, EarlySplash.Scaled(EarlySplash.CardWidth, 2));
         Assert.Equal(1, EarlySplash.Scaled(1, 0.1));
+    }
+
+    /// <summary>
+    /// Each startup step has a sentence in both languages, and the bar fills as the steps advance.
+    /// </summary>
+    [Fact]
+    public void Steps_name_what_is_loading()
+    {
+        Assert.Equal("Starting Avalonia...", SplashStartup.Text(SplashStartup.Avalonia, "en"));
+        Assert.Equal("Cargando configuración...", SplashStartup.Text(SplashStartup.Settings, "es"));
+        Assert.Equal("Applying theme...", SplashStartup.Text(SplashStartup.Theme, "en-US"));
+        Assert.Equal("Inicializando interfaz...", SplashStartup.Text(SplashStartup.Interface, "es-AR"));
+        Assert.Equal("Loading media...", SplashStartup.Text(SplashStartup.Media, "en"));
+        Assert.Equal("Preparando visualizador...", SplashStartup.Text(SplashStartup.Visualizer, "es"));
+        Assert.Equal("Initializing interface...", SplashStartup.TextForKey("Splash_InitUI"));
+        Assert.Equal("Loading hymn files...", SplashStartup.TextForKey("Splash_Hymns"));
+        Assert.Equal("Splash_Missing", SplashStartup.TextForKey("Splash_Missing"));
+        Assert.Equal(16, SplashStartup.PercentFor(SplashStartup.Avalonia));
+        Assert.Equal(100, SplashStartup.PercentFor(SplashStartup.Visualizer));
+
+        var start = SplashStartup.Place(480, 300, 16);
+        var done = SplashStartup.Place(480, 300, 100);
+        Assert.True(start.FillWidth > 0 && start.FillWidth < start.BarWidth);
+        Assert.Equal(start.BarWidth, done.FillWidth);
+        Assert.True(start.BarY > start.StatusCenter);
+        var top = SplashStartup.Gradient(0, 300);
+        var bottom = SplashStartup.Gradient(299, 300);
+        Assert.True(top.B > bottom.B);
     }
 
     /// <summary>
@@ -55,9 +83,10 @@ public class EarlySplashTests
         var program = File.ReadAllText(Path.Combine(root, "src", "Adoracion.App", "Program.cs"));
         var prepare = program.IndexOf("WindowsMediaIdentity.Prepare()", StringComparison.Ordinal);
         var show = program.IndexOf("EarlySplash.Show()", StringComparison.Ordinal);
+        var avalonia = program.IndexOf("EarlySplash.Report(SplashStartup.Avalonia)", StringComparison.Ordinal);
         var shortcut = program.IndexOf("WindowsMediaIdentity.EnsureShortcut()", StringComparison.Ordinal);
         var start = program.IndexOf("StartWithClassicDesktopLifetime", StringComparison.Ordinal);
-        Assert.True(prepare >= 0 && show > prepare && shortcut > show && start > shortcut);
+        Assert.True(prepare >= 0 && show > prepare && avalonia > show && shortcut > avalonia && start > shortcut);
     }
 
     private static string FindRepositoryRoot()

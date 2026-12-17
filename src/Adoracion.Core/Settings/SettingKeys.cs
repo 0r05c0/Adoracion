@@ -136,4 +136,9 @@ public static class SettingKeys
     /// Gets the phone-remote port. A missing value, or a value outside 1–65535, is 8765.
     /// </summary>
     public const string RemotePort = "RemotePort";
+
+    /// <summary>
+    /// Gets whether the phone remote advertises <c>adoracion-remote.local</c>. A missing value is on.
+    /// </summary>
+    public const string RemoteMdns = "RemoteMdns";
 }

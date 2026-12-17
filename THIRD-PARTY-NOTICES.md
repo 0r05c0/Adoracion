@@ -14,6 +14,7 @@ Adoracion is GPL-3.0-or-later. See [LICENSE](LICENSE). This file lists libraries
 - AvaloniaUI.DiagnosticsSupport 2.2.1 — https://github.com/AvaloniaUI/Avalonia
 - CommunityToolkit.Mvvm 8.2.0 — https://github.com/CommunityToolkit/dotnet
 - QRCoder 1.6.0 — https://github.com/codebude/QRCoder
+- Haukcode.Mdns 1.1.24 — https://github.com/HakanL/Haukcode.Mdns
 - Tmds.DBus.Protocol 0.92.0 — https://github.com/tmds/Tmds.DBus.Protocol
 - Microsoft.Data.Sqlite 10.0.0 — https://github.com/dotnet/runtime
 - Microsoft.Extensions.DependencyInjection 8.0.0 — https://github.com/dotnet/runtime

@@ -598,18 +598,27 @@ public class RemoteControlTests
         page.IsEnabled = true;
 
         Assert.True(page.IsEnabled);
+        Assert.True(page.IsMdnsEnabled);
         Assert.True(host.Listening);
         Assert.NotNull(page.QrPng);
+        Assert.Contains("adoracion-remote.local:8765", page.AddressText, StringComparison.Ordinal);
         Assert.Contains("192.168.1.42:8765", page.AddressText, StringComparison.Ordinal);
-        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Contains("adoracion-remote.local:8765", page.UrlText, StringComparison.Ordinal);
         Assert.Contains("?k=", page.UrlText, StringComparison.Ordinal);
         Assert.Null(page.WifiQrPng);
         Assert.Null(page.WifiPayload);
         Assert.Equal(0, point.Starts);
         Assert.Equal("true", store.GetSetting(SettingKeys.RemoteEnabled, "false"));
+        Assert.Equal("true", store.GetSetting(SettingKeys.RemoteMdns, "false"));
         var token = TokenOf(page.UrlText);
         Assert.DoesNotContain(token, store.GetSetting(SettingKeys.RemoteEnabled, ""), StringComparison.Ordinal);
         Assert.DoesNotContain(token, store.GetSetting(SettingKeys.RemotePort, ""), StringComparison.Ordinal);
+
+        page.IsMdnsEnabled = false;
+        Assert.Equal("false", store.GetSetting(SettingKeys.RemoteMdns, "true"));
+        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.DoesNotContain("adoracion-remote.local", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal(token, TokenOf(page.UrlText));
 
         page.IsEnabled = false;
 
@@ -685,7 +694,8 @@ public class RemoteControlTests
         Assert.Equal("WIFI:T:WPA;S:DIRECT-Adoracion-0042;P:abcdefghij;;", open.WifiPayload);
         Assert.NotNull(open.WifiQrPng);
         Assert.NotNull(open.QrPng);
-        Assert.Contains("10.42.0.1:8765", open.UrlText, StringComparison.Ordinal);
+        Assert.Contains("adoracion-remote.local:8765", open.UrlText, StringComparison.Ordinal);
+        Assert.Contains("10.42.0.1:8765", open.AddressText, StringComparison.Ordinal);
         Assert.Contains("192.168.0.20:8765", open.AddressText, StringComparison.Ordinal);
         Assert.Equal("The browser will not open by itself. Scan the page code.", open.CaptiveText);
         Assert.Equal("abcdefghij", open.PassphraseText);
@@ -829,6 +839,47 @@ public class RemoteControlTests
         {
             host.Stop();
         }
+    }
+
+    /// <summary>
+    /// mDNS is on by default. The QR uses adoracion-remote.local. Turning the toggle off keeps the token and uses an IP.
+    /// </summary>
+    [Fact]
+    public void Mdns_defaults_on_and_the_toggle_keeps_the_token()
+    {
+        var store = new FakeSettingsStore();
+        var host = new FakeHost();
+        var mdns = new FakeMdns();
+        var page = new RemoteSettingsViewModel(
+            store,
+            host,
+            new FakeLink { Associated = true, Addresses = ["192.168.1.42"] },
+            new FakePoint(),
+            mdns: mdns);
+
+        Assert.True(page.IsMdnsEnabled);
+        Assert.Equal("true", store.GetSetting(SettingKeys.RemoteMdns, "false"));
+        page.IsEnabled = true;
+
+        Assert.Equal(1, mdns.Starts);
+        Assert.True(mdns.Up);
+        Assert.Contains("adoracion-remote.local:8765", page.UrlText, StringComparison.Ordinal);
+        var token = TokenOf(page.UrlText);
+
+        page.IsMdnsEnabled = false;
+        Assert.False(mdns.Up);
+        Assert.Equal("false", store.GetSetting(SettingKeys.RemoteMdns, "true"));
+        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal(token, TokenOf(page.UrlText));
+
+        page.IsMdnsEnabled = true;
+        Assert.Equal(2, mdns.Starts);
+        Assert.True(mdns.Up);
+        Assert.Contains("adoracion-remote.local:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal(token, TokenOf(page.UrlText));
+
+        page.IsEnabled = false;
+        Assert.False(mdns.Up);
     }
 
     /// <summary>
@@ -1059,6 +1110,24 @@ public class RemoteControlTests
         public bool IsStationAssociated => Associated;
 
         public IReadOnlyList<string> PrivateAddresses => Addresses;
+    }
+
+    private sealed class FakeMdns : IRemoteMdns
+    {
+        public int Starts { get; private set; }
+
+        public bool Up { get; private set; }
+
+        public string HostName => RemoteMdnsNames.HostName;
+
+        public bool TryStart(int port)
+        {
+            Starts++;
+            Up = true;
+            return true;
+        }
+
+        public void Stop() => Up = false;
     }
 
     private sealed class FakePoint : IWirelessAccessPoint

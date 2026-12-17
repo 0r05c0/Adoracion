@@ -136,23 +136,30 @@ internal static partial class LinuxEarlySplash
         var titleFont = OpenFont(screen, EarlySplash.Scaled(28, scale), bold: true);
         var statusFont = OpenFont(screen, EarlySplash.Scaled(15, scale), bold: false);
         var signaled = false;
+        SplashStartup.Snapshot painted = default;
+        var hasPaint = false;
         while (Volatile.Read(ref _closing) == 0)
         {
-            Paint(screen, width, height, colormap, titleFont, statusFont);
-            if (!signaled)
+            DrainEvents();
+            var state = SplashStartup.Current;
+            // A full redraw every frame wipes the logo and the words, so only paint when the step changes.
+            if (!hasPaint || state.Step != painted.Step || state.Status != painted.Status)
             {
-                XSync(_display, 0);
-                _ready?.Set();
-                signaled = true;
-            }
-            else
-            {
-                XFlush(_display);
+                Paint(screen, width, height, colormap, titleFont, statusFont);
+                painted = state;
+                hasPaint = true;
+                if (!signaled)
+                {
+                    XSync(_display, 0);
+                    _ready?.Set();
+                    signaled = true;
+                }
+                else
+                {
+                    XFlush(_display);
+                }
             }
 
-            var ev = new XEvent();
-            while (XPending(_display) != 0)
-                XNextEvent(_display, ref ev);
             Thread.Sleep(16);
         }
 
@@ -189,6 +196,13 @@ internal static partial class LinuxEarlySplash
             Second = XInternAtom(_display, "_NET_WM_STATE_SKIP_TASKBAR", 0)
         };
         XChangeProperty(_display, _window, state, XaAtom, 32, PropModeReplace, in above, 2);
+    }
+
+    private static void DrainEvents()
+    {
+        var ev = new XEvent();
+        while (XPending(_display) != 0)
+            XNextEvent(_display, ref ev);
     }
 
     private static void WaitForExpose()

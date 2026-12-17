@@ -834,6 +834,7 @@ public class RemoteControlTests
             Assert.Contains("readCookie", page, StringComparison.Ordinal);
             Assert.Contains("isPairPin", page, StringComparison.Ordinal);
             Assert.Contains("adoracion_k", page, StringComparison.Ordinal);
+            Assert.Contains("popstate", page, StringComparison.Ordinal);
         }
         finally
         {

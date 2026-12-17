@@ -50,4 +50,7 @@
     <StreamGeometry x:Key="QuestionMarkIcon">M15.07 16.43c.71-.96 1.12-2.09 1.12-3.43 0-2.84-2.06-4.93-4.5-4.93-1.98 0-3.59 1.16-4.07 2.73L9 12.6c.4-.98 1.25-1.73 2.25-1.73 1.25 0 2.06.76 2.06 1.83 0 .76-.39 1.43-1.05 2.1L11 16h2.07l2-2.57zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-4h2v2h-2zm0-8h2v6h-2z</StreamGeometry>
     <StreamGeometry x:Key="ContrastIcon">M12,2 A10,10 0 0 0 12,22 L12,19 A7,7 0 0 1 12,5 Z M12,2 A10,10 0 0 1 12,22 Z</StreamGeometry>
     <StreamGeometry x:Key="ClapperboardIcon">m 67.2139 77.8843 v 30.2715 H 107.032 V 77.8843 Z m 0.376953 0.410156 h 5.57227 l -3.91797 6.81836 l 6.92773 0.03711 l 3.41406 -6.85547 h 6.12109 l -3.91797 6.81641 l 6.92578 0.03906 l 3.41602 -6.85547 h 6.24219 l -3.92383 6.82617 l 6.92773 0.03906 l 3.41797 -6.86524 h 1.90039 v 7.375 H 67.5909 Z m 14.7891 12.0586 l 10.9688 6.77734 l -10.9336 6.72852 z</StreamGeometry>
+    <StreamGeometry x:Key="CornerArrowIcon">M18,4 L12,7 L14.2,9.2 L7,16.4 L9.6,19 L16.8,11.8 L19,14 Z</StreamGeometry>
+    <StreamGeometry x:Key="ReturnArrowIcon">M6,20 L12,17 L9.8,14.8 L17,7.6 L14.4,5 L7.2,12.2 L5,10 Z</StreamGeometry>
+    <StreamGeometry x:Key="ShuffleIcon">M2,7 H8 L12,12 H16 V9 L21,13 L16,17 V14 H11 L7,9 H2 Z M2,17 H8 L12,12 H16 V15 L21,11 L16,7 V10 H11 L7,15 H2 Z</StreamGeometry>
 </ResourceDictionary>

@@ -268,6 +268,26 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// Opening and closing the mini player does not call the playback port.
+    /// </summary>
+    [Fact]
+    public void Mini_player_commands_do_not_call_playback()
+    {
+        using var playback = new FakePlaybackService();
+        using var player = Create(playback, new ManualPlaybackClock());
+        var calls = playback.Calls.Count;
+
+        Assert.False(player.IsMiniPlayerOpen);
+        player.ShowMiniPlayerCommand.Execute(null);
+        Assert.True(player.IsMiniPlayerOpen);
+        player.ShowOperatorCommand.Execute(null);
+        Assert.False(player.IsMiniPlayerOpen);
+
+        Assert.Equal(calls, playback.Calls.Count);
+        Assert.DoesNotContain(playback.Calls, call => call is "play" or "pause" or "stop" || call.StartsWith("seek:", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// The transport view model source does not reference Avalonia.
     /// </summary>
     [Fact]

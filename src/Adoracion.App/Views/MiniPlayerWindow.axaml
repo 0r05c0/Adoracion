@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Adoracion.App.Controls"
+        xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+        x:Class="Adoracion.App.Views.MiniPlayerWindow"
+        x:DataType="vm:PlayerViewModel"
+        Title="Adoracion"
+        Icon="avares://Adoracion.App/adoracion-icon.ico"
+        Width="{DynamicResource Size_MiniPlayerWidth}"
+        SizeToContent="Height"
+        CanResize="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        SystemDecorations="None"
+        WindowDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+    <controls:MiniPlayer x:Name="Card" Theme="{DynamicResource MiniPlayerTheme}"/>
+</Window>

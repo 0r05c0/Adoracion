@@ -30,7 +30,29 @@
   #search, #volume { display: none; width: 100%; margin-top: 14px; background: #141a24; color: #f4f7fb; border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; flex: none; }
   #volume { accent-color: #3B82F6; }
   .open { display: block !important; }
-  #offline, #pair { flex: none; }
+  #offline, #pair, #library-tabs { flex: none; }
+  #library-tabs {
+    display: none;
+    gap: 8px;
+    margin-top: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  #library-tabs.open { display: flex; }
+  .lib-tab {
+    border: 0;
+    background: #1c2433;
+    color: #c5d0de;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: none;
+  }
+  .lib-tab.on { background: #3B82F6; color: #fff; }
   #offline {
     display: none;
     align-items: center;
@@ -96,6 +118,7 @@
   main.is-offline #offline { display: flex; }
   main.is-offline .tools,
   main.is-offline #search,
+  main.is-offline #library-tabs,
   main.is-offline #volume,
   main.is-offline .card,
   main.is-offline .now { pointer-events: none; opacity: 0.45; }
@@ -191,6 +214,26 @@
   .row .grip:active { cursor: grabbing; }
   .row .grip svg { width: 16px; height: 16px; fill: currentColor; }
   .row .grip:disabled { opacity: 0.35; cursor: default; }
+  .row.library {
+    grid-template-columns: 1fr auto auto auto;
+    cursor: default;
+  }
+  .row.library .actions {
+    display: contents;
+  }
+  .row .lib-btn {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 12px;
+    background: #1c2433;
+    color: #d5dbe6;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .row .lib-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .row .lib-btn:disabled { opacity: 0.35; }
   .bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 16px; }
   .bars i { display: block; width: 3px; height: 14px; border-radius: 2px; background: #fff; transform-origin: center bottom; animation: bob 0.9s ease-in-out infinite; }
   .bars i:nth-child(2) { animation-delay: 0.15s; }
@@ -279,6 +322,7 @@
     </div>
   </form>
   <input id="search" type="search" placeholder="Search">
+  <div id="library-tabs" role="tablist" aria-label="Library"></div>
   <input id="volume" type="range" min="0" max="100" value="80">
   <section class="card">
     <div class="list-head">
@@ -321,8 +365,10 @@ var cookieName = "adoracion_k";
 var params = new URLSearchParams(location.search);
 var fromQuery = !!params.get("k");
 var token = "";
-var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [] };
+var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [], tabs: [] };
 var query = "";
+var searchOpen = false;
+var libraryTabId = "hymns";
 var dragging = false;
 var offline = false;
 var needToken = false;
@@ -428,13 +474,27 @@ pinDigits.forEach(function (box, index) {
 });
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
-  document.getElementById("search").classList.toggle("open");
+  searchOpen = !searchOpen;
+  document.getElementById("search").classList.toggle("open", searchOpen);
+  document.getElementById("library-tabs").classList.toggle("open", searchOpen);
   document.getElementById("volume").classList.remove("open");
+  if (searchOpen) {
+    if (!libraryTabId) libraryTabId = "hymns";
+    document.getElementById("search").focus();
+  } else {
+    query = "";
+    document.getElementById("search").value = "";
+  }
+  drawLibraryTabs();
+  drawRows();
 });
 document.getElementById("overflow").addEventListener("click", function () {
   if (offline) return;
   document.getElementById("volume").classList.toggle("open");
+  searchOpen = false;
   document.getElementById("search").classList.remove("open");
+  document.getElementById("library-tabs").classList.remove("open");
+  drawRows();
 });
 document.getElementById("search").addEventListener("input", function (event) {
   query = event.target.value.toLowerCase();
@@ -520,7 +580,9 @@ function setOffline(value, askToken) {
   needToken = !!askToken;
   root.classList.toggle("is-offline", offline);
   if (offline) {
+    searchOpen = false;
     document.getElementById("search").classList.remove("open");
+    document.getElementById("library-tabs").classList.remove("open");
     document.getElementById("volume").classList.remove("open");
     showPair(needToken);
     if (needToken) {
@@ -605,6 +667,8 @@ function clock(ms) {
 }
 
 var gripGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+var addGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>';
+var playSmallGlyph = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
 var dragState = null;
 
 function clearDropMarks() {
@@ -674,7 +738,7 @@ function onDragMove(event) {
 }
 
 function startDrag(event, row) {
-  if (offline || query || dragState) return;
+  if (offline || searchOpen || dragState) return;
   var from = rowIndexOf(row);
   if (from < 0) return;
   event.preventDefault();
@@ -684,14 +748,111 @@ function startDrag(event, row) {
   row.setPointerCapture(event.pointerId);
 }
 
+function selectedLibraryTab() {
+  var tabs = snapshot.tabs || [];
+  for (var i = 0; i < tabs.length; i++) {
+    if (tabs[i].id === libraryTabId) return tabs[i];
+  }
+  for (var j = 0; j < tabs.length; j++) {
+    if (tabs[j].id === "hymns") return tabs[j];
+  }
+  return tabs[0] || null;
+}
+
+function drawLibraryTabs() {
+  var host = document.getElementById("library-tabs");
+  host.textContent = "";
+  var tabs = snapshot.tabs || [];
+  if (!tabs.length) return;
+  if (!tabs.some(function (tab) { return tab.id === libraryTabId; }))
+    libraryTabId = (tabs.find(function (tab) { return tab.id === "hymns"; }) || tabs[0]).id;
+  tabs.forEach(function (tab) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = tab.id === libraryTabId ? "lib-tab on" : "lib-tab";
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", tab.id === libraryTabId ? "true" : "false");
+    button.textContent = tab.title || tab.id;
+    button.addEventListener("click", function () {
+      libraryTabId = tab.id;
+      drawLibraryTabs();
+      drawRows();
+    });
+    host.appendChild(button);
+  });
+}
+
 function drawRows() {
   if (dragState) return;
+  if (searchOpen) {
+    drawLibraryRows();
+    return;
+  }
+  drawPlaylistRows();
+}
+
+function drawLibraryRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var tab = selectedLibraryTab();
+  var files = tab && tab.files ? tab.files : [];
+  var shown = 0;
+  files.forEach(function (file) {
+    if (query && String(file.title || "").toLowerCase().indexOf(query) < 0) return;
+    shown++;
+    var item = document.createElement("div");
+    item.className = "row library";
+    var text = document.createElement("span");
+    var name = document.createElement("div");
+    name.className = "name";
+    name.textContent = file.title || "";
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    text.appendChild(name);
+    text.appendChild(sub);
+    var len = document.createElement("span");
+    len.className = "len";
+    len.textContent = file.durationText || "";
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "lib-btn";
+    add.setAttribute("aria-label", "Add to playlist");
+    add.innerHTML = addGlyph;
+    add.disabled = offline;
+    add.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "enqueueLibrary", tab: libraryTabId, index: file.index });
+    });
+    var play = document.createElement("button");
+    play.type = "button";
+    play.className = "lib-btn";
+    play.setAttribute("aria-label", "Play");
+    play.innerHTML = playSmallGlyph;
+    play.disabled = offline;
+    play.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "playLibrary", tab: libraryTabId, index: file.index });
+    });
+    item.appendChild(text);
+    item.appendChild(len);
+    item.appendChild(add);
+    item.appendChild(play);
+    host.appendChild(item);
+  });
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(shown));
+  document.getElementById("up-next").textContent = tab ? (tab.title || "") : copy.upNext;
+}
+
+function drawPlaylistRows() {
   var host = document.getElementById("rows");
   host.textContent = "";
   var rows = snapshot.rows || [];
-  var canDrag = !offline && !query && rows.length > 1;
+  document.getElementById("up-next").textContent = copy.upNext;
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(rows.length));
+  var canDrag = !offline && rows.length > 1;
   rows.forEach(function (row) {
-    if (query && String(row.title || "").toLowerCase().indexOf(query) < 0) return;
     var item = document.createElement("div");
     item.className = row.current ? "row on" : "row";
     item.dataset.index = String(row.index);
@@ -805,9 +966,10 @@ function setNowTitle(text) {
 
 function apply(next) {
   snapshot = next || snapshot;
-  var rows = snapshot.rows || [];
+  if (!snapshot.tabs) snapshot.tabs = [];
+  if (!snapshot.rows) snapshot.rows = [];
+  var rows = snapshot.rows;
   var empty = rows.length === 0 || offline;
-  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(rows.length));
   setNowTitle(rows.length === 0 ? "" : (snapshot.title || ""));
   document.getElementById("elapsed").textContent = clock(snapshot.positionMs);
   document.getElementById("duration").textContent = clock(snapshot.durationMs);
@@ -824,6 +986,7 @@ function apply(next) {
   document.getElementById("play").setAttribute("aria-label", snapshot.state === "playing" ? "Pause" : "Play");
   var slider = document.getElementById("volume");
   if (document.activeElement !== slider && typeof snapshot.volume === "number") slider.value = String(snapshot.volume);
+  drawLibraryTabs();
   drawRows();
 }
 

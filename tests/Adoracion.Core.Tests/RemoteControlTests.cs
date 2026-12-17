@@ -24,6 +24,7 @@ using System.Threading.Tasks;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Library;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Remote;
@@ -100,6 +101,14 @@ public class RemoteControlTests
         Assert.Equal(RemoteCommandKind.Move, moved.Kind);
         Assert.Equal(2, moved.Index);
         Assert.Equal(0, moved.ToIndex);
+        var library = RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\",\"index\":3}")!;
+        Assert.Equal(RemoteCommandKind.PlayLibrary, library.Kind);
+        Assert.Equal("hymns", library.TabId);
+        Assert.Equal(3, library.Index);
+        var queued = RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\",\"tab\":\"favorites\",\"index\":1}")!;
+        Assert.Equal(RemoteCommandKind.EnqueueLibrary, queued.Kind);
+        Assert.Equal("favorites", queued.TabId);
+        Assert.Equal(1, queued.Index);
 
         Assert.Null(RemoteCommandReader.Read(null));
         Assert.Null(RemoteCommandReader.Read(""));
@@ -115,6 +124,12 @@ public class RemoteControlTests
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":0}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":-1,\"to\":0}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"move\",\"from\":0,\"to\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"\",\"index\":0}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\",\"index\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\",\"tab\":\"hymns\"}"));
     }
 
     /// <summary>
@@ -163,6 +178,8 @@ public class RemoteControlTests
         Assert.Equal("Hymn", row.GetProperty("title").GetString());
         Assert.Equal("3:00", row.GetProperty("durationText").GetString());
         Assert.True(row.GetProperty("current").GetBoolean());
+        Assert.True(root.TryGetProperty("tabs", out var tabs));
+        Assert.Equal(JsonValueKind.Array, tabs.ValueKind);
         Assert.False(root.TryGetProperty("artist", out _));
         Assert.False(root.TryGetProperty("album", out _));
         Assert.DoesNotContain("artist", json, StringComparison.OrdinalIgnoreCase);
@@ -217,6 +234,10 @@ public class RemoteControlTests
             Assert.Contains("id=\"pair-row\"", page, StringComparison.Ordinal);
             Assert.Contains("className = \"grip\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"move\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"library-tabs\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"playLibrary\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"enqueueLibrary\"", page, StringComparison.Ordinal);
+            Assert.Contains("libraryTabId = \"hymns\"", page, StringComparison.Ordinal);
             Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
             Assert.Contains("href=\"/favicon.ico\"", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
@@ -378,6 +399,59 @@ public class RemoteControlTests
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Seek, positionMs: 9_000));
         Assert.Equal(stoppedAt, pair.Player.CurrentTimeMs);
         sync.Close();
+    }
+
+    /// <summary>
+    /// Phone search publishes library tabs. playLibrary starts that library file through the playlist.
+    /// </summary>
+    [Fact]
+    public async Task Sync_publishes_library_tabs_and_playLibrary_starts_a_file()
+    {
+        var recorded = new RecordingHost();
+        using var pair = Pair();
+        var root = Path.Combine(Path.GetTempPath(), "adoracion-remote-lib-" + Guid.NewGuid().ToString("N"));
+        var hymnsFolder = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
+        Directory.CreateDirectory(hymnsFolder);
+        await File.WriteAllBytesAsync(Path.Combine(hymnsFolder, "hymn.mp3"), [1]);
+        try
+        {
+            var library = new LibraryViewModel(
+                pair.Playback,
+                new FakeFavoriteStore(new MediaPathComparer(ignoreCase: true)),
+                new IdleReveal(),
+                pair.Dialogs,
+                new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true)),
+                root,
+                legacyFolder: null,
+                configuredFolders: Array.Empty<string>());
+            library.PlayInPlaylist = pair.Playlist.PlayFromLibraryAsync;
+            library.Enqueue = pair.Playlist.Add;
+            var sync = new RemoteControlSync(
+                pair.Player,
+                pair.Playlist,
+                recorded,
+                new ImmediateScheduler(),
+                library: library);
+
+            var published = Assert.Single(recorded.Updates);
+            var hymns = Assert.Single(published.Tabs, tab => tab.Id == "hymns");
+            Assert.Contains(published.Tabs, tab => tab.Id == "favorites");
+            Assert.Contains(hymns.Files, file => file.Title == "hymn.mp3");
+
+            recorded.Raise(new RemoteCommand(RemoteCommandKind.EnqueueLibrary, index: 0, tabId: "hymns"));
+            await WaitUntil(() => pair.Playlist.Items.Count == 1);
+            Assert.Equal("hymn.mp3", pair.Playlist.Items[0].Title);
+            Assert.False(pair.Playlist.Items[0].IsCurrent);
+
+            recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayLibrary, index: 0, tabId: "hymns"));
+            await WaitUntil(() => pair.Playlist.Items.Any(item => item.IsCurrent));
+            Assert.Contains(pair.Playlist.Items, item => item.Title == "hymn.mp3" && item.IsCurrent);
+            sync.Close();
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
     }
 
     /// <summary>
@@ -926,6 +1000,13 @@ public class RemoteControlTests
     private sealed class IdlePicker : IFilePickerService
     {
         public Task<string?> PickMediaFileAsync() => Task.FromResult<string?>(null);
+    }
+
+    private sealed class IdleReveal : IFileReveal
+    {
+        public void Reveal(string path)
+        {
+        }
     }
 
     private sealed class TickOnceClock : IPlaybackClock

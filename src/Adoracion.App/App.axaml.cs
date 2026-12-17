@@ -261,7 +261,8 @@ namespace Adoracion.App
                             transport,
                             playlist,
                             provider.GetRequiredService<IRemoteControlHost>(),
-                            provider.GetRequiredService<IUiScheduler>());
+                            provider.GetRequiredService<IUiScheduler>(),
+                            library: operatorLibrary);
                         mainWindow.Closed += (_, _) =>
                         {
                             taskbar.Close();

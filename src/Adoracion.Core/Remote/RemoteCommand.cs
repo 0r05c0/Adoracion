@@ -51,7 +51,13 @@ public enum RemoteCommandKind
     Shuffle,
 
     /// <summary>Gets a playlist reorder. <see cref="RemoteCommand.Index"/> is from, <see cref="RemoteCommand.ToIndex"/> is to.</summary>
-    Move
+    Move,
+
+    /// <summary>Gets a request to play one library file. <see cref="RemoteCommand.TabId"/> and <see cref="RemoteCommand.Index"/> select it.</summary>
+    PlayLibrary,
+
+    /// <summary>Gets a request to enqueue one library file. <see cref="RemoteCommand.TabId"/> and <see cref="RemoteCommand.Index"/> select it.</summary>
+    EnqueueLibrary
 }
 
 /// <summary>
@@ -68,13 +74,15 @@ public sealed class RemoteCommand
     /// <param name="index">The zero-based row.</param>
     /// <param name="enabled">The shuffle flag.</param>
     /// <param name="toIndex">The destination row for <see cref="RemoteCommandKind.Move"/>.</param>
+    /// <param name="tabId">The library tab for <see cref="RemoteCommandKind.PlayLibrary"/>.</param>
     public RemoteCommand(
         RemoteCommandKind kind,
         long positionMs = 0,
         int volume = 0,
         int index = 0,
         bool enabled = false,
-        int toIndex = 0)
+        int toIndex = 0,
+        string? tabId = null)
     {
         Kind = kind;
         PositionMs = positionMs;
@@ -82,6 +90,7 @@ public sealed class RemoteCommand
         Index = index;
         Enabled = enabled;
         ToIndex = toIndex;
+        TabId = tabId ?? string.Empty;
     }
 
     /// <summary>Gets which command the phone sent.</summary>
@@ -101,6 +110,9 @@ public sealed class RemoteCommand
 
     /// <summary>Gets the destination row for <see cref="RemoteCommandKind.Move"/>.</summary>
     public int ToIndex { get; }
+
+    /// <summary>Gets the library tab id for <see cref="RemoteCommandKind.PlayLibrary"/>.</summary>
+    public string TabId { get; }
 }
 
 /// <summary>
@@ -143,6 +155,8 @@ public static class RemoteCommandReader
                 "playIndex" => Index(body),
                 "shuffle" => Shuffle(body),
                 "move" => Move(body),
+                "playLibrary" => PlayLibrary(body),
+                "enqueueLibrary" => EnqueueLibrary(body),
                 _ => null
             };
         }
@@ -196,6 +210,27 @@ public static class RemoteCommandReader
             return null;
 
         return new RemoteCommand(RemoteCommandKind.Move, index: from, toIndex: to);
+    }
+
+    private static RemoteCommand? PlayLibrary(JsonElement body) =>
+        Library(body, RemoteCommandKind.PlayLibrary);
+
+    private static RemoteCommand? EnqueueLibrary(JsonElement body) =>
+        Library(body, RemoteCommandKind.EnqueueLibrary);
+
+    private static RemoteCommand? Library(JsonElement body, RemoteCommandKind kind)
+    {
+        if (!body.TryGetProperty("tab", out var tab) || tab.ValueKind != JsonValueKind.String)
+            return null;
+
+        var tabId = tab.GetString();
+        if (string.IsNullOrWhiteSpace(tabId))
+            return null;
+
+        if (!TryInt32(body, "index", out var index) || index < 0)
+            return null;
+
+        return new RemoteCommand(kind, index: index, tabId: tabId);
     }
 
     private static bool TryInt32(JsonElement body, string name, out int value)

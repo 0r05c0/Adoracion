@@ -28,11 +28,13 @@ public sealed class RemoteControlSync
 {
     private readonly PlayerViewModel _player;
     private readonly PlaylistViewModel _playlist;
+    private readonly LibraryViewModel? _library;
     private readonly IRemoteControlHost _host;
     private readonly IUiScheduler _scheduler;
     private readonly RemotePace _pace = new();
     private readonly Func<long> _clock;
     private readonly List<PlaylistItem> _watched = new();
+    private readonly List<LibraryTab> _watchedTabs = new();
     private bool _closed;
 
     /// <summary>
@@ -43,22 +45,32 @@ public sealed class RemoteControlSync
     /// <param name="host">The phone host.</param>
     /// <param name="scheduler">Posts a phone command onto the operator thread. Tests pass the inline scheduler.</param>
     /// <param name="clock">Milliseconds for the position pace. Tests pass this. The app uses the tick clock.</param>
+    /// <param name="library">The operator library. Phone search uses its tabs.</param>
     public RemoteControlSync(
         PlayerViewModel player,
         PlaylistViewModel playlist,
         IRemoteControlHost host,
         IUiScheduler scheduler,
-        Func<long>? clock = null)
+        Func<long>? clock = null,
+        LibraryViewModel? library = null)
     {
         _player = player ?? throw new ArgumentNullException(nameof(player));
         _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
+        _library = library;
         _clock = clock ?? (() => Environment.TickCount64);
         _player.PropertyChanged += OnPlayerChanged;
         _playlist.PropertyChanged += OnPlaylistChanged;
         _playlist.Items.CollectionChanged += OnItemsChanged;
         _host.CommandReceived += OnCommand;
+        if (_library is not null)
+        {
+            _library.Tabs.CollectionChanged += OnLibraryTabsChanged;
+            _library.LibraryChanged += OnLibraryContentsChanged;
+            WatchTabs();
+        }
+
         WatchItems();
         Publish();
     }
@@ -76,6 +88,13 @@ public sealed class RemoteControlSync
         _playlist.PropertyChanged -= OnPlaylistChanged;
         _playlist.Items.CollectionChanged -= OnItemsChanged;
         _host.CommandReceived -= OnCommand;
+        if (_library is not null)
+        {
+            _library.Tabs.CollectionChanged -= OnLibraryTabsChanged;
+            _library.LibraryChanged -= OnLibraryContentsChanged;
+        }
+
+        UnwatchTabs();
         Unwatch();
     }
 
@@ -100,6 +119,20 @@ public sealed class RemoteControlSync
         Publish();
     }
 
+    private void OnLibraryTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        WatchTabs();
+        Publish();
+    }
+
+    private void OnLibraryContentsChanged() => Publish();
+
+    private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LibraryTab.DisplayTitle))
+            Publish();
+    }
+
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PlaylistItem.DurationText))
@@ -122,6 +155,27 @@ public sealed class RemoteControlSync
             item.PropertyChanged -= OnItemChanged;
 
         _watched.Clear();
+    }
+
+    private void WatchTabs()
+    {
+        UnwatchTabs();
+        if (_library is null)
+            return;
+
+        foreach (var tab in _library.Tabs)
+        {
+            tab.PropertyChanged += OnTabChanged;
+            _watchedTabs.Add(tab);
+        }
+    }
+
+    private void UnwatchTabs()
+    {
+        foreach (var tab in _watchedTabs)
+            tab.PropertyChanged -= OnTabChanged;
+
+        _watchedTabs.Clear();
     }
 
     private void OnCommand(object? sender, RemoteCommand command) =>
@@ -176,7 +230,60 @@ public sealed class RemoteControlSync
                     && command.ToIndex < _playlist.Items.Count)
                     _playlist.Drop(command.Index, command.ToIndex);
                 break;
+            case RemoteCommandKind.PlayLibrary:
+                _ = PlayLibraryAsync(command.TabId, command.Index);
+                break;
+            case RemoteCommandKind.EnqueueLibrary:
+                EnqueueLibrary(command.TabId, command.Index);
+                break;
         }
+    }
+
+    private async System.Threading.Tasks.Task PlayLibraryAsync(string tabId, int index)
+    {
+        if (_library is null || string.IsNullOrWhiteSpace(tabId) || index < 0)
+            return;
+
+        var file = FindLibraryFile(tabId, index);
+        if (file is null)
+            return;
+
+        if (_library.PlayCommand.CanExecute(file))
+            await _library.PlayCommand.ExecuteAsync(file);
+    }
+
+    private void EnqueueLibrary(string tabId, int index)
+    {
+        if (_library is null || string.IsNullOrWhiteSpace(tabId) || index < 0)
+            return;
+
+        var file = FindLibraryFile(tabId, index);
+        if (file is null)
+            return;
+
+        if (_library.AddToPlaylistCommand.CanExecute(file))
+            _library.AddToPlaylistCommand.Execute(file);
+    }
+
+    private MediaFile? FindLibraryFile(string tabId, int index)
+    {
+        if (_library is null)
+            return null;
+
+        var folderIndex = 0;
+        foreach (var tab in _library.Tabs)
+        {
+            var id = TabId(tab, ref folderIndex);
+            if (!string.Equals(id, tabId, StringComparison.Ordinal))
+                continue;
+
+            if (index < 0 || index >= tab.Files.Count)
+                return null;
+
+            return tab.Files[index];
+        }
+
+        return null;
     }
 
     private bool IgnoreSeek()
@@ -204,14 +311,15 @@ public sealed class RemoteControlSync
     private RemoteSnapshot Build()
     {
         var rows = Rows();
+        var tabs = LibraryTabs();
         var volume = _player.Volume;
         var shuffle = _playlist.IsShuffleOn;
         if (_playlist.Items.Count == 0)
-            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, 0, 0, volume, shuffle, rows);
+            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, 0, 0, volume, shuffle, rows, tabs);
 
         var current = CurrentRow();
         if (current is null)
-            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows);
+            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs);
 
         if (IsImage(current))
         {
@@ -222,12 +330,13 @@ public sealed class RemoteControlSync
                 _player.DurationMs,
                 volume,
                 shuffle,
-                rows);
+                rows,
+                tabs);
         }
 
         var playing = _player.IsPlaying && IsAudioOrVideo(current);
         var state = playing ? RemotePlaybackState.Playing : RemotePlaybackState.Paused;
-        return new RemoteSnapshot(state, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows);
+        return new RemoteSnapshot(state, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs);
     }
 
     private List<RemoteRow> Rows()
@@ -243,6 +352,53 @@ public sealed class RemoteControlSync
         }
 
         return rows;
+    }
+
+    private List<RemoteLibraryTab> LibraryTabs()
+    {
+        if (_library is null)
+            return [];
+
+        var tabs = new List<RemoteLibraryTab>(_library.Tabs.Count);
+        var folderIndex = 0;
+        foreach (var tab in _library.Tabs)
+        {
+            var files = new List<RemoteLibraryFile>(tab.Files.Count);
+            for (var i = 0; i < tab.Files.Count; i++)
+            {
+                var file = tab.Files[i];
+                files.Add(new RemoteLibraryFile(i, file.Name ?? string.Empty, file.Duration ?? string.Empty));
+            }
+
+            tabs.Add(new RemoteLibraryTab(TabId(tab, ref folderIndex), TabTitle(tab), files));
+        }
+
+        return tabs;
+    }
+
+    private static string TabId(LibraryTab tab, ref int folderIndex)
+    {
+        if (tab.IsHymns)
+            return "hymns";
+        if (string.Equals(tab.Title, LibraryViewModel.FavoritesTitle, StringComparison.Ordinal))
+            return "favorites";
+        if (tab.IsUsb)
+            return "usb";
+
+        var id = "folder:" + folderIndex;
+        folderIndex++;
+        return id;
+    }
+
+    private static string TabTitle(LibraryTab tab)
+    {
+        if (!string.IsNullOrWhiteSpace(tab.DisplayTitle))
+            return tab.DisplayTitle;
+
+        if (tab.IsUsb)
+            return LibraryViewModel.UsbTitle;
+
+        return tab.Title;
     }
 
     private PlaylistItem? CurrentRow()

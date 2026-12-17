@@ -537,7 +537,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     private void PublishPageText() =>
         _host.SetPage(
-            Text("Remote_UpNext", "UP NEXT"),
+            Text("Remote_UpNext", "Playlist"),
             Text("Remote_Tracks", "{0} Tracks"),
             Text("Remote_Offline", "You're offline — Reconnect"),
             Text("Remote_TokenPrompt", "Enter the pairing code from Settings"),

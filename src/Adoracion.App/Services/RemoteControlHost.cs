@@ -55,7 +55,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private DateTime _pairPinExpiresUtc;
     private int _pairPinAttempts;
     private const string TokenCookie = "adoracion_k";
-    private string _upNext = "UP NEXT";
+    private string _upNext = "Playlist";
     private string _trackFormat = "{0} Tracks";
     private string _offline = "You're offline — Reconnect";
     private string _tokenPrompt = "Enter the pairing code from Settings";
@@ -202,7 +202,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
     {
         lock (_gate)
         {
-            _upNext = string.IsNullOrEmpty(upNext) ? "UP NEXT" : upNext;
+            _upNext = string.IsNullOrEmpty(upNext) ? "Playlist" : upNext;
             _trackFormat = string.IsNullOrEmpty(trackFormat) ? "{0} Tracks" : trackFormat;
             _offline = string.IsNullOrEmpty(offline) ? "You're offline — Reconnect" : offline;
             _tokenPrompt = string.IsNullOrEmpty(tokenPrompt) ? "Enter the pairing code from Settings" : tokenPrompt;

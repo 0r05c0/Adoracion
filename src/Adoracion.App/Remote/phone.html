@@ -511,6 +511,7 @@ var offline = false;
 var needToken = false;
 var stream = null;
 var offlineTimer = null;
+var reconnecting = false;
 var playGlyph = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 var pauseGlyph = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
 var root = document.querySelector("main");
@@ -559,11 +560,6 @@ document.getElementById("pair-label").textContent = copy.tokenPrompt;
 document.getElementById("clear-playlist").textContent = copy.clearPlaylist || "Clear playlist";
 document.getElementById("open-playlist").textContent = copy.openPlaylist || "Open playlist";
 document.getElementById("offline").addEventListener("click", function () {
-  if (needToken) {
-    showPair(true);
-    focusPin();
-    return;
-  }
   reconnect();
 });
 pair.addEventListener("submit", function (event) {
@@ -736,6 +732,7 @@ function armOffline(askToken) {
   if (offline || offlineTimer) return;
   offlineTimer = setTimeout(function () {
     offlineTimer = null;
+    reconnecting = false;
     if (!navigator.onLine || !stream || stream.readyState !== EventSource.OPEN)
       setOffline(true, !!askToken);
   }, 2000);
@@ -1389,15 +1386,31 @@ function apply(next) {
   drawRows();
 }
 
+function clearSession() {
+  token = "";
+  sessionStorage.removeItem(storageKey);
+  document.cookie = cookieName + "=; Path=/; Max-Age=0; SameSite=Strict";
+}
+
+function askForPin() {
+  reconnecting = false;
+  clearSession();
+  setOffline(true, true);
+  showPair(true);
+  clearPin();
+  focusPin();
+}
+
 function listen() {
   clearOfflineTimer();
+  reconnecting = false;
   if (stream) {
     stream.close();
     stream = null;
   }
   token = resolveToken();
   if (!token) {
-    setOffline(true, true);
+    askForPin();
     return;
   }
   stream = new EventSource("/events");
@@ -1411,30 +1424,55 @@ function listen() {
     apply(JSON.parse(event.data));
   };
   stream.onerror = function () {
-    if (stream && stream.readyState === EventSource.CLOSED)
-      armOffline(true);
-    else
-      armOffline(false);
+    // A closed stream is a network drop. Keep the cookie and let the warning retry.
+    armOffline(false);
   };
 }
 
 function reconnect() {
+  if (reconnecting) return;
   if (!navigator.onLine) {
     setOffline(true, false);
     return;
   }
+  reconnecting = true;
   clearOfflineTimer();
+  showPair(false);
+  document.getElementById("offline-text").textContent = copy.offline;
   fetch("/", { cache: "no-store", credentials: "same-origin" })
     .then(function (response) {
       if (!response.ok) throw new Error("offline");
       token = resolveToken();
       if (!token) {
-        setOffline(true, true);
+        reconnecting = false;
+        askForPin();
+        return null;
+      }
+      return fetch("/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ k: token }),
+        credentials: "same-origin"
+      });
+    })
+    .then(function (response) {
+      if (response === null) return;
+      if (!response) throw new Error("offline");
+      if (!response.ok) {
+        reconnecting = false;
+        askForPin();
         return;
       }
+      if (!remember()) {
+        reconnecting = false;
+        askForPin();
+        return;
+      }
+      setOffline(false, false);
       listen();
     })
     .catch(function () {
+      reconnecting = false;
       setOffline(true, false);
     });
 }

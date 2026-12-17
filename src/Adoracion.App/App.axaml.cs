@@ -115,7 +115,8 @@ namespace Adoracion.App
                 var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
                 var splash = new SplashWindow { DataContext = splashModel };
                 splash.Show();
-                // Background runs after Render, so the splash can paint before the next step.
+                // Background runs after Render, so the themed splash is on screen before the plain card goes away.
+                Dispatcher.UIThread.Post(EarlySplash.Close, DispatcherPriority.Background);
                 Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background);
 
                 void BuildOperatorShell()

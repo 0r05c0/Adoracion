@@ -185,6 +185,78 @@ public class PlaylistFileDialogTests
     }
 
     /// <summary>
+    /// The corner button, Cancel, and Escape dismiss the dialog and leave the store unchanged.
+    /// </summary>
+    [AvaloniaFact]
+    public void Close_cancel_and_escape_dismiss_without_saving()
+    {
+        var store = new MemoryPlaylists();
+        var files = new PlaylistFileViewModel(store, new IdleDialog());
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        files.Name = "Evening";
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+
+        Click(window, Find<Button>(window, "PART_Close"));
+        Assert.False(window.IsVisible);
+        Assert.False(store.Exists("Evening"));
+
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        files.Name = "Evening";
+        window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        Click(window, Find<Button>(window, "PART_Cancel"));
+        Assert.False(window.IsVisible);
+        Assert.False(store.Exists("Evening"));
+
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        files.Name = "Evening";
+        window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        window.KeyPress(Key.Escape, RawInputModifiers.None, default, "");
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.IsVisible);
+        Assert.False(store.Exists("Evening"));
+    }
+
+    /// <summary>
+    /// Save writes the preview under the typed name and closes. Open accepts the selected playlist.
+    /// </summary>
+    [AvaloniaFact]
+    public void Save_and_open_buttons_accept_and_close()
+    {
+        var store = new MemoryPlaylists();
+        var files = new PlaylistFileViewModel(store, new IdleDialog());
+        files.BeginSave(new[] { new MediaFile { Name = "Holy", FilePath = "holy.mp3", Type = MediaType.Audio } });
+        var window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+
+        var name = Find<TextBox>(window, "PART_Name");
+        name.Focus();
+        foreach (var letter in "Evening")
+            window.KeyTextInput(letter.ToString());
+        Dispatcher.UIThread.RunJobs();
+
+        var accept = Find<Button>(window, "PART_Accept");
+        Assert.NotNull(accept.Command);
+        Assert.True(accept.IsEnabled);
+        Click(window, accept);
+
+        Assert.False(window.IsVisible);
+        Assert.Equal(new[] { "Holy" }, store.Load("Evening").Select(item => item.Name).ToArray());
+
+        files.BeginOpen();
+        window = new PlaylistFileWindow { DataContext = files };
+        window.Show();
+        files.SelectedName = "Evening";
+        Dispatcher.UIThread.RunJobs();
+        accept = Find<Button>(window, "PART_Accept");
+        Click(window, accept);
+        Assert.False(window.IsVisible);
+        Assert.Equal(new[] { "Holy" }, files.AcceptedItems?.Select(item => item.Name).ToArray());
+    }
+
+    /// <summary>
     /// Keyboard focus still opens the saved-name list.
     /// </summary>
     [AvaloniaFact]

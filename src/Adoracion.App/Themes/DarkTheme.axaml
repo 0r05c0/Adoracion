@@ -1023,7 +1023,7 @@
                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" x:DataType="vm:PlaylistFileViewModel">
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
                             <TextBlock Name="PART_Title" Classes="title" Text="{Binding TitleText}" Foreground="{DynamicResource Primary}" VerticalAlignment="Center"/>
-                            <Button Name="PART_Close" Grid.Column="1" Classes="icon danger" Width="32" Height="32" IsCancel="True" HorizontalAlignment="Right">
+                            <Button Name="PART_Close" Grid.Column="1" Classes="icon danger" Width="32" Height="32" Command="{Binding CancelCommand}" IsCancel="True" HorizontalAlignment="Right">
                                 <PathIcon Data="{DynamicResource CloseIcon}" Width="12" Height="12"/>
                             </Button>
                         </Grid>
@@ -1057,7 +1057,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                            <Button Name="PART_Cancel" Classes="pill" Content="{Binding CancelText}" MinWidth="100" IsCancel="True"/>
+                            <Button Name="PART_Cancel" Classes="pill" Content="{Binding CancelText}" Command="{Binding CancelCommand}" MinWidth="100" IsCancel="True"/>
                             <Button Name="PART_Accept" Classes="primary" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}" IsEnabled="{Binding CanAccept}" MinWidth="100"/>
                         </StackPanel>
                     </Grid>

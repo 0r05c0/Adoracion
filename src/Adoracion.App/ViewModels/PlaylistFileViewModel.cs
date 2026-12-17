@@ -37,6 +37,7 @@ public partial class PlaylistFileViewModel : ObservableObject
     private bool _suppress;
     private bool _applyingFilter;
     private bool _filterQueued;
+    private bool _finished;
 
     /// <summary>
     /// Creates the dialog.
@@ -160,6 +161,7 @@ public partial class PlaylistFileViewModel : ObservableObject
     public void BeginSave(IReadOnlyList<MediaFile> items)
     {
         ArgumentNullException.ThrowIfNull(items);
+        _finished = false;
         IsSaveMode = true;
         IsOpenMode = false;
         AcceptedItems = null;
@@ -179,6 +181,7 @@ public partial class PlaylistFileViewModel : ObservableObject
     /// </summary>
     public void BeginOpen()
     {
+        _finished = false;
         IsSaveMode = false;
         IsOpenMode = true;
         AcceptedItems = null;
@@ -269,8 +272,14 @@ public partial class PlaylistFileViewModel : ObservableObject
         if (!await TryAcceptAsync())
             return;
 
-        Completed?.Invoke(true);
+        Finish(true);
     }
+
+    /// <summary>
+    /// Dismisses the dialog. Nothing is saved and an open selection is left unused.
+    /// </summary>
+    [RelayCommand]
+    private void Cancel() => Finish(false);
 
     /// <summary>
     /// Runs the accept command and returns whether the dialog closed.
@@ -281,8 +290,18 @@ public partial class PlaylistFileViewModel : ObservableObject
         if (!await TryAcceptAsync())
             return false;
 
-        Completed?.Invoke(true);
+        Finish(true);
         return true;
+    }
+
+    private void Finish(bool accepted)
+    {
+        // Escape clicks every cancel button. The first one closes the window.
+        if (_finished)
+            return;
+
+        _finished = true;
+        Completed?.Invoke(accepted);
     }
 
     private async Task<bool> TryAcceptAsync()

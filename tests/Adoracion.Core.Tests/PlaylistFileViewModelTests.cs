@@ -92,6 +92,31 @@ public class PlaylistFileViewModelTests
     }
 
     /// <summary>
+    /// Cancel writes nothing. A later save of that same dialog still stores the name.
+    /// </summary>
+    [Fact]
+    public async Task Cancel_writes_nothing_and_a_later_save_still_stores()
+    {
+        var store = new FakePlaylistStore();
+        var files = new PlaylistFileViewModel(store, new ScriptedDialogs(DialogOutcome.Accept));
+        files.BeginSave(new[] { Item("Holy") });
+        files.Name = "Evening";
+        bool? result = null;
+        files.Completed += accepted => result = accepted;
+
+        files.CancelCommand.Execute(null);
+        files.CancelCommand.Execute(null);
+
+        Assert.False(result);
+        Assert.False(store.Exists("Evening"));
+
+        files.BeginSave(new[] { Item("Holy") });
+        files.Name = "Evening";
+        Assert.True(await files.AcceptAsync());
+        Assert.Equal(new[] { "Holy" }, Names(store.Load("Evening")));
+    }
+
+    /// <summary>
     /// An empty playlist does not open the save dialog. Ctrl+S still counts as handled.
     /// </summary>
     [Fact]

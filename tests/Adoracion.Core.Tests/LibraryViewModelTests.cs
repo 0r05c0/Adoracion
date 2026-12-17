@@ -45,23 +45,67 @@ public class LibraryViewModelTests
     }
 
     /// <summary>
-    /// An extra folder saved in settings is included in the hymns scan. The add-tab list is separate.
+    /// An extra folder saved in settings opens its own tab. The hymns tab keeps only the hymns folder.
     /// </summary>
     [Fact]
-    public void Saved_media_folder_is_included_in_the_hymns_scan()
+    public void Saved_media_folder_stays_off_the_hymns_tab()
     {
         using var library = TempLibrary.Create(includeSavedFolder: true);
 
-        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
-        Assert.Equal(3, library.ViewModel.Visible.Count);
+        Assert.Equal(2, library.ViewModel.Visible.Count);
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
         var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
         Assert.Equal("Choir", tab.Title);
         Assert.True(tab.CanClose);
+        Assert.Contains(tab.Files, row => row.Name == "choir.mp3");
         Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
     }
 
     /// <summary>
-    /// Adding a media folder opens its tab and selects it. Removing that folder closes the tab and drops its files from hymns.
+    /// A saved folder inside the hymns directory is listed on its tab. Closing that tab returns the files to hymns.
+    /// </summary>
+    [Fact]
+    public void A_saved_folder_inside_hymns_stays_off_the_hymns_tab()
+    {
+        using var library = TempLibrary.Create(includeSavedFolder: true, nestSavedFolder: true);
+
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
+        var tab = library.ViewModel.Tabs.Single(candidate => candidate.CanClose);
+        Assert.Equal("Season", tab.Title);
+        Assert.Contains(tab.Files, row => row.Name == "choir.mp3");
+
+        library.ViewModel.HideMediaFolder(library.ExtraFolder);
+        library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
+    }
+
+    /// <summary>
+    /// Opening a folder that already sits inside the hymns directory moves its files onto that tab.
+    /// </summary>
+    [Fact]
+    public void Showing_a_folder_inside_hymns_removes_its_files_from_the_hymns_tab()
+    {
+        using var library = TempLibrary.Create(nestSavedFolder: true);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+
+        library.ViewModel.ShowMediaFolder(library.ExtraFolder);
+
+        var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
+        Assert.Contains(tab.Files, row => row.Name == "choir.mp3");
+        library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
+
+        library.ViewModel.HideMediaFolder(library.ExtraFolder);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+    }
+
+    /// <summary>
+    /// Adding a media folder opens its tab and selects it. The hymns tab does not gain those files.
     /// </summary>
     [Fact]
     public void Adding_a_media_folder_opens_and_selects_its_tab()
@@ -78,7 +122,8 @@ public class LibraryViewModelTests
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
 
         library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
-        Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
 
         library.ViewModel.ShowMediaFolder(Path.Combine(library.Root, "missing"));
         Assert.Single(library.ViewModel.Tabs, candidate => candidate.CanClose);
@@ -488,11 +533,11 @@ public class LibraryViewModelTests
 
         public string HymnsFolder { get; }
 
-        public static TempLibrary Create(bool includeSavedFolder = false, bool connectDrive = false, Translations? translations = null)
+        public static TempLibrary Create(bool includeSavedFolder = false, bool connectDrive = false, Translations? translations = null, bool nestSavedFolder = false)
         {
             var root = Path.Combine(Path.GetTempPath(), "adoracion-library-" + Guid.NewGuid().ToString("N"));
             var hymns = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
-            var extra = Path.Combine(root, "Choir");
+            var extra = nestSavedFolder ? Path.Combine(hymns, "Season") : Path.Combine(root, "Choir");
             var stick = Path.Combine(root, "stick");
             Directory.CreateDirectory(hymns);
             Directory.CreateDirectory(extra);

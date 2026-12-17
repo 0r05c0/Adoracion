@@ -29,7 +29,7 @@ using Adoracion.Core.Media;
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. Each saved media folder is its own tab. It does not reference Avalonia.
+/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. The hymns tab lists the hymns folder. Each saved media folder is its own tab. It does not reference Avalonia.
 /// </summary>
 public partial class LibraryViewModel : ObservableObject
 {
@@ -57,7 +57,6 @@ public partial class LibraryViewModel : ObservableObject
     private readonly string _musicRoot;
     private readonly string? _legacyFolder;
     private readonly IReadOnlyList<string> _configuredFolders;
-    private readonly List<string> _extraFolders = new();
     private readonly LibraryTab _favoritesTab;
     private readonly Translations? _translations;
     private readonly DriveList? _drives;
@@ -77,7 +76,7 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="legacyFolder">The legacy Hymns folder, or null.</param>
     /// <param name="configuredFolders">Folders the add-tab button can open.</param>
     /// <param name="translations">Tab and search text. Tests omit it.</param>
-    /// <param name="mediaFolders">Extra folders from settings. They are scanned with the hymns folder, and each one that exists opens a tab.</param>
+    /// <param name="mediaFolders">Extra folders from settings. Each one that exists opens its own tab. Those files stay off the hymns tab.</param>
     /// <param name="drives">External volumes. Tests pass a snapshot. Null leaves the USB tab hidden.</param>
     public LibraryViewModel(
         IPlaybackService playback,
@@ -105,23 +104,8 @@ public partial class LibraryViewModel : ObservableObject
         _drives = drives is null ? null : new DriveList(drives);
 
         var hymnsPath = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
-        var roots = new List<string> { hymnsPath };
-        if (mediaFolders is not null)
-        {
-            foreach (var folder in mediaFolders)
-            {
-                if (string.IsNullOrWhiteSpace(folder) || _paths.Equals(folder, hymnsPath))
-                    continue;
-
-                if (_extraFolders.Any(existing => _paths.Equals(existing, folder)))
-                    continue;
-
-                _extraFolders.Add(folder);
-                roots.Add(folder);
-            }
-        }
-
-        var hymns = MarkFavorites(_scanner.Scan(roots));
+        var customFolders = DistinctCustomFolders(mediaFolders, hymnsPath);
+        var hymns = MarkFavorites(ListHymns(hymnsPath, customFolders));
         Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, hymns, canClose: false)
         {
             DisplayTitle = Text("Tab_Hymns", HymnsTitle)
@@ -132,7 +116,7 @@ public partial class LibraryViewModel : ObservableObject
         };
         Tabs.Add(_favoritesTab);
         ApplyDrive(ReadVolume(), selectOnArrival: false);
-        foreach (var folder in _extraFolders)
+        foreach (var folder in customFolders)
         {
             if (DirectoryExists(folder))
                 OpenFolderTab(folder, refreshFavorites: false);
@@ -238,7 +222,7 @@ public partial class LibraryViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Opens a tab for an extra media folder and selects it. The hymns list includes that folder.
+    /// Opens a tab for an extra media folder and selects it. Files in that folder stay off the hymns tab.
     /// </summary>
     /// <param name="folder">The folder the operator just added.</param>
     public void ShowMediaFolder(string folder)
@@ -253,28 +237,24 @@ public partial class LibraryViewModel : ObservableObject
             return;
         }
 
-        if (!_extraFolders.Any(existing => _paths.Equals(existing, folder)))
-        {
-            _extraFolders.Add(folder);
+        var tab = OpenFolderTab(folder, refreshFavorites: false);
+        if (IsNestedUnderHymns(folder))
             RescanHymns();
-        }
+        else
+            RebuildFavorites();
 
-        var tab = OpenFolderTab(folder, refreshFavorites: true);
         if (tab is not null)
             SelectedTab = tab;
     }
 
     /// <summary>
-    /// Closes the tab for an extra media folder and leaves that folder out of the hymns list.
+    /// Closes the tab for an extra media folder. A folder inside the hymns directory returns to the hymns list.
     /// </summary>
     /// <param name="folder">The folder the operator just removed.</param>
     public void HideMediaFolder(string folder)
     {
         if (string.IsNullOrWhiteSpace(folder))
             return;
-
-        if (_extraFolders.RemoveAll(existing => _paths.Equals(existing, folder)) > 0)
-            RescanHymns();
 
         var tab = Tabs.FirstOrDefault(candidate =>
             candidate.CanClose && candidate.Folder is not null && _paths.Equals(candidate.Folder, folder));
@@ -292,11 +272,16 @@ public partial class LibraryViewModel : ObservableObject
         if (tab is null || !tab.CanClose)
             return;
 
+        var nested = tab.Folder is not null && IsNestedUnderHymns(tab.Folder);
         if (ReferenceEquals(SelectedTab, tab))
             SelectedTab = Tabs[0];
 
         Tabs.Remove(tab);
-        RebuildFavorites();
+        if (nested)
+            RescanHymns();
+        else
+            RebuildFavorites();
+
         RefreshVisible();
     }
 
@@ -540,14 +525,105 @@ public partial class LibraryViewModel : ObservableObject
         return tab;
     }
 
+    private List<string> DistinctCustomFolders(IReadOnlyList<string>? mediaFolders, string hymnsPath)
+    {
+        var customFolders = new List<string>();
+        if (mediaFolders is null)
+            return customFolders;
+
+        foreach (var folder in mediaFolders)
+        {
+            if (string.IsNullOrWhiteSpace(folder) || _paths.Equals(folder, hymnsPath))
+                continue;
+
+            if (customFolders.Any(existing => _paths.Equals(existing, folder)))
+                continue;
+
+            customFolders.Add(folder);
+        }
+
+        return customFolders;
+    }
+
+    private List<MediaFile> ListHymns(string hymnsPath, IEnumerable<string> customFolders)
+    {
+        var custom = customFolders as IReadOnlyCollection<string> ?? customFolders.ToArray();
+        var files = _scanner.Scan(new[] { hymnsPath });
+        if (custom.Count == 0)
+            return files.ToList();
+
+        var kept = new List<MediaFile>(files.Count);
+        foreach (var file in files)
+        {
+            if (file.FilePath is not null && BelongsToCustomFolder(file.FilePath, hymnsPath, custom))
+                continue;
+
+            kept.Add(file);
+        }
+
+        return kept;
+    }
+
+    private bool BelongsToCustomFolder(string filePath, string hymnsPath, IEnumerable<string> customFolders)
+    {
+        foreach (var folder in customFolders)
+        {
+            // The recursive hymns scan also finds files in a custom folder that sits inside it.
+            if (!IsUnder(Path.Combine(folder, "item"), hymnsPath))
+                continue;
+
+            if (IsUnder(filePath, folder))
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool IsNestedUnderHymns(string folder)
+    {
+        var hymns = Tabs.First(tab => tab.IsHymns).Folder;
+        if (string.IsNullOrWhiteSpace(hymns) || _paths.Equals(folder, hymns))
+            return false;
+
+        return IsUnder(Path.Combine(folder, "item"), hymns);
+    }
+
+    private bool IsUnder(string filePath, string folder)
+    {
+        var directory = Path.GetDirectoryName(filePath);
+        var root = TrimDirectory(folder);
+        while (!string.IsNullOrEmpty(directory))
+        {
+            if (_paths.Equals(TrimDirectory(directory), root))
+                return true;
+
+            var parent = Path.GetDirectoryName(directory);
+            if (string.IsNullOrEmpty(parent) || _paths.Equals(parent, directory))
+                return false;
+
+            directory = parent;
+        }
+
+        return false;
+    }
+
+    private static string TrimDirectory(string path) =>
+        path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
     private void RescanHymns()
     {
         var hymns = Tabs.First(tab => tab.IsHymns);
-        var roots = new List<string>();
-        if (!string.IsNullOrWhiteSpace(hymns.Folder))
-            roots.Add(hymns.Folder);
-        roots.AddRange(_extraFolders);
-        var files = MarkFavorites(_scanner.Scan(roots));
+        if (string.IsNullOrWhiteSpace(hymns.Folder))
+            return;
+
+        var custom = new List<string>();
+        foreach (var tab in Tabs)
+        {
+            if (tab.CanClose && tab.Folder is not null)
+                custom.Add(tab.Folder);
+        }
+
+        var files = MarkFavorites(ListHymns(hymns.Folder, custom));
         hymns.Files.Clear();
         hymns.Files.AddRange(files);
         RebuildFavorites();

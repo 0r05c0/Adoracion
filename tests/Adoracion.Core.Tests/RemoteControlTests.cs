@@ -222,20 +222,6 @@ public class RemoteControlTests
     }
 
     /// <summary>
-    /// Windows reports error 5 when http.sys has no reservation. Other failures are not that refusal.
-    /// Off Windows, reserving a port does nothing.
-    /// </summary>
-    [Fact]
-    public void Windows_listen_refusal_is_access_denied()
-    {
-        Assert.True(WindowsUrlReservation.IsAccessDenied(new HttpListenerException(5)));
-        Assert.False(WindowsUrlReservation.IsAccessDenied(new HttpListenerException(32)));
-        Assert.True(WindowsUrlReservation.IsAccessDenied(new InvalidOperationException("Access is denied.")));
-        if (!OperatingSystem.IsWindows())
-            Assert.False(WindowsUrlReservation.TryAdd(RemoteCode.DefaultPort));
-    }
-
-    /// <summary>
     /// Playing, paused, stopped, and a held image publish the session, including the rows.
     /// A playing position inside the same second is not published again.
     /// </summary>

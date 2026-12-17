@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -25,8 +26,9 @@ using Adoracion.Core.Remote;
 namespace Adoracion.App.Services;
 
 /// <summary>
-/// Serves the phone page on loopback and private IPv4. One <see cref="HttpListener"/> lives here.
-/// A request without the token is refused. The token is not logged.
+/// Serves the phone page on loopback and private IPv4.
+/// Uses sockets so Windows does not need an http.sys reservation. A request without the token is refused.
+/// The token is not logged.
 /// </summary>
 public sealed class RemoteControlHost : IRemoteControlHost
 {
@@ -41,9 +43,9 @@ public sealed class RemoteControlHost : IRemoteControlHost
     ];
 
     private readonly object _gate = new();
-    private readonly List<Stream> _events = new();
-    private HttpListener? _listener;
-    private HttpListener? _captive;
+    private readonly List<NetworkStream> _events = new();
+    private readonly List<TcpListener> _listeners = new();
+    private readonly List<TcpListener> _captives = new();
     private int _generation;
     private int _captiveGeneration;
     private string _token = string.Empty;
@@ -52,6 +54,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private string? _page;
     private RemoteSnapshot? _snapshot;
     private List<string> _addresses = new();
+    private string? _captiveUrl;
 
     /// <inheritdoc />
     public event EventHandler<RemoteCommand>? CommandReceived;
@@ -68,80 +71,43 @@ public sealed class RemoteControlHost : IRemoteControlHost
         if (addresses.Count == 0)
             return RemoteListenResult.Failed("The remote could not listen.");
 
-        // An excluded Windows port refuses a socket. Reserving it with http.sys would not help.
-        if (OperatingSystem.IsWindows() && !LoopbackCanBind(port))
-            return RemoteListenResult.Failed("Windows is using this port. Choose another.");
-
-        var reserved = false;
-        for (var attempt = 0; attempt < 2; attempt++)
-        {
-            var listener = new HttpListener();
-            try
-            {
-                foreach (var address in addresses)
-                    listener.Prefixes.Add("http://" + address + ":" + port.ToString() + "/");
-
-                listener.Start();
-                var generation = Interlocked.Increment(ref _generation);
-                lock (_gate)
-                {
-                    _listener = listener;
-                    _token = token;
-                    _addresses = addresses;
-                }
-
-                _ = Task.Run(() => AcceptLoop(listener, generation, captive: false));
-                return RemoteListenResult.Ok();
-            }
-            catch (Exception ex)
-            {
-                try
-                {
-                    listener.Close();
-                }
-                catch (Exception)
-                {
-                    // The failed listener has nothing left to close.
-                }
-
-                if (!reserved && WindowsUrlReservation.IsAccessDenied(ex) && WindowsUrlReservation.TryAdd(port))
-                {
-                    reserved = true;
-                    continue;
-                }
-
-                var message = string.IsNullOrWhiteSpace(ex.Message) ? "The remote could not listen." : ex.Message;
-                return RemoteListenResult.Failed(message);
-            }
-        }
-
-        return RemoteListenResult.Failed("The remote could not listen.");
-    }
-
-    private static bool LoopbackCanBind(int port)
-    {
-        TcpListener? tcp = null;
+        var opened = new List<TcpListener>();
         try
         {
-            tcp = new TcpListener(IPAddress.Loopback, port);
-            tcp.Start();
-            return true;
-        }
-        catch (SocketException)
-        {
-            return false;
-        }
-        finally
-        {
-            try
+            foreach (var address in addresses)
             {
-                tcp?.Stop();
-            }
-            catch (Exception)
-            {
-                // The probe is finished. The phone listener binds next.
+                if (!IPAddress.TryParse(address, out var ip))
+                    continue;
+
+                var listener = new TcpListener(ip, port);
+                listener.Start();
+                opened.Add(listener);
             }
         }
+        catch (Exception ex)
+        {
+            foreach (var listener in opened)
+                Close(listener);
+
+            var message = string.IsNullOrWhiteSpace(ex.Message) ? "The remote could not listen." : ex.Message;
+            return RemoteListenResult.Failed(message);
+        }
+
+        if (opened.Count == 0)
+            return RemoteListenResult.Failed("The remote could not listen.");
+
+        var generation = Interlocked.Increment(ref _generation);
+        lock (_gate)
+        {
+            _listeners.AddRange(opened);
+            _token = token;
+            _addresses = addresses;
+        }
+
+        foreach (var listener in opened)
+            _ = Task.Run(() => AcceptLoop(listener, generation, captive: false));
+
+        return RemoteListenResult.Ok();
     }
 
     /// <inheritdoc />
@@ -149,22 +115,25 @@ public sealed class RemoteControlHost : IRemoteControlHost
     {
         Interlocked.Increment(ref _generation);
         Interlocked.Increment(ref _captiveGeneration);
-        HttpListener? listener;
-        HttpListener? captive;
-        List<Stream> streams;
+        List<TcpListener> listeners;
+        List<TcpListener> captives;
+        List<NetworkStream> streams;
         lock (_gate)
         {
-            listener = _listener;
-            _listener = null;
-            captive = _captive;
-            _captive = null;
+            listeners = new List<TcpListener>(_listeners);
+            _listeners.Clear();
+            captives = new List<TcpListener>(_captives);
+            _captives.Clear();
             _token = string.Empty;
-            streams = new List<Stream>(_events);
+            _captiveUrl = null;
+            streams = new List<NetworkStream>(_events);
             _events.Clear();
         }
 
-        Close(listener);
-        Close(captive);
+        foreach (var listener in listeners)
+            Close(listener);
+        foreach (var listener in captives)
+            Close(listener);
         foreach (var stream in streams)
             Close(stream);
     }
@@ -174,11 +143,11 @@ public sealed class RemoteControlHost : IRemoteControlHost
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var bytes = Encoding.UTF8.GetBytes("data: " + snapshot.ToJson() + "\n\n");
-        List<Stream> streams;
+        List<NetworkStream> streams;
         lock (_gate)
         {
             _snapshot = snapshot;
-            streams = new List<Stream>(_events);
+            streams = new List<NetworkStream>(_events);
         }
 
         foreach (var stream in streams)
@@ -219,65 +188,69 @@ public sealed class RemoteControlHost : IRemoteControlHost
         if (addresses.Count == 0)
             return false;
 
-        var listener = new HttpListener();
+        var opened = new List<TcpListener>();
         try
         {
             foreach (var address in addresses)
-                listener.Prefixes.Add("http://" + address + ":80/");
+            {
+                if (!IPAddress.TryParse(address, out var ip))
+                    continue;
 
-            listener.Start();
+                var listener = new TcpListener(ip, 80);
+                listener.Start();
+                opened.Add(listener);
+            }
         }
         catch (Exception)
         {
-            try
-            {
-                listener.Close();
-            }
-            catch (Exception)
-            {
-                // Port 80 is often taken. The QR codes still work.
-            }
+            foreach (var listener in opened)
+                Close(listener);
 
+            // Port 80 is often taken. The QR codes still work.
             return false;
         }
+
+        if (opened.Count == 0)
+            return false;
 
         var generation = Interlocked.Increment(ref _captiveGeneration);
         lock (_gate)
         {
-            _captive = listener;
+            _captives.AddRange(opened);
             _captiveUrl = phoneUrl;
         }
 
-        _ = Task.Run(() => AcceptLoop(listener, generation, captive: true));
+        foreach (var listener in opened)
+            _ = Task.Run(() => AcceptLoop(listener, generation, captive: true));
+
         return true;
     }
-
-    private string? _captiveUrl;
 
     private void StopCaptive()
     {
         Interlocked.Increment(ref _captiveGeneration);
-        HttpListener? captive;
+        List<TcpListener> captives;
         lock (_gate)
         {
-            captive = _captive;
-            _captive = null;
+            captives = new List<TcpListener>(_captives);
+            _captives.Clear();
             _captiveUrl = null;
         }
 
-        Close(captive);
+        foreach (var listener in captives)
+            Close(listener);
     }
 
-    private async Task AcceptLoop(HttpListener listener, int generation, bool captive)
+    private async Task AcceptLoop(TcpListener listener, int generation, bool captive)
     {
         try
         {
             while (Current(captive) == generation)
             {
-                HttpListenerContext context;
+                TcpClient client;
                 try
                 {
-                    context = await listener.GetContextAsync().ConfigureAwait(false);
+                    client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
                 }
                 catch (Exception)
                 {
@@ -285,28 +258,27 @@ public sealed class RemoteControlHost : IRemoteControlHost
                 }
 
                 if (Current(captive) != generation)
+                {
+                    client.Dispose();
                     break;
+                }
 
                 _ = Task.Run(() =>
                 {
                     try
                     {
-                        if (captive)
-                            HandleCaptive(context);
-                        else
-                            Handle(context);
+                        using (client)
+                        using (var stream = client.GetStream())
+                        {
+                            if (captive)
+                                HandleCaptive(stream);
+                            else
+                                Handle(stream);
+                        }
                     }
                     catch (Exception)
                     {
-                        try
-                        {
-                            context.Response.StatusCode = 500;
-                            context.Response.Close();
-                        }
-                        catch (Exception)
-                        {
-                            // The phone already went away.
-                        }
+                        // The phone already went away.
                     }
                 });
             }
@@ -319,12 +291,19 @@ public sealed class RemoteControlHost : IRemoteControlHost
 
     private int Current(bool captive) => captive ? Volatile.Read(ref _captiveGeneration) : Volatile.Read(ref _generation);
 
-    private void Handle(HttpListenerContext context)
+    private void Handle(NetworkStream stream)
     {
-        var path = context.Request.Url?.AbsolutePath ?? "/";
+        if (!TryReadRequest(stream, out var method, out var target, out var body))
+        {
+            WriteStatus(stream, 400, "text/plain", Array.Empty<byte>(), keepAlive: false);
+            return;
+        }
+
+        var path = PathOf(target);
+        var query = QueryOf(target);
         if (IsCaptivePath(path))
         {
-            Refuse(context);
+            Refuse(stream);
             return;
         }
 
@@ -332,52 +311,62 @@ public sealed class RemoteControlHost : IRemoteControlHost
         lock (_gate)
             token = _token;
 
-        if (!TokenMatches(context.Request, token))
+        if (!TokenMatches(query, token))
         {
-            Refuse(context);
+            Refuse(stream);
             return;
         }
 
-        if (context.Request.HttpMethod == "GET" && path == "/")
+        if (method == "GET" && path == "/")
         {
-            WritePage(context);
+            WritePage(stream);
             return;
         }
 
-        if (context.Request.HttpMethod == "GET" && path == "/events")
+        if (method == "GET" && path == "/events")
         {
-            WriteEvents(context);
+            WriteEvents(stream);
             return;
         }
 
-        if (context.Request.HttpMethod == "POST" && path == "/command")
+        if (method == "POST" && path == "/command")
         {
-            WriteCommand(context);
+            WriteCommand(stream, body);
             return;
         }
 
-        Refuse(context);
+        Refuse(stream);
     }
 
-    private void HandleCaptive(HttpListenerContext context)
+    private void HandleCaptive(NetworkStream stream)
     {
-        var path = context.Request.Url?.AbsolutePath ?? "/";
+        if (!TryReadRequest(stream, out _, out var target, out _))
+        {
+            WriteStatus(stream, 400, "text/plain", Array.Empty<byte>(), keepAlive: false);
+            return;
+        }
+
+        var path = PathOf(target);
         string? url;
         lock (_gate)
             url = _captiveUrl;
 
         if (url is null || !IsCaptivePath(path))
         {
-            Refuse(context);
+            Refuse(stream);
             return;
         }
 
-        context.Response.StatusCode = 302;
-        context.Response.RedirectLocation = url;
-        context.Response.Close();
+        var headers =
+            "HTTP/1.1 302 Found\r\n" +
+            "Location: " + url + "\r\n" +
+            "Content-Length: 0\r\n" +
+            "Connection: close\r\n\r\n";
+        var bytes = Encoding.ASCII.GetBytes(headers);
+        stream.Write(bytes, 0, bytes.Length);
     }
 
-    private void WritePage(HttpListenerContext context)
+    private void WritePage(NetworkStream stream)
     {
         string upNext;
         string tracks;
@@ -390,21 +379,19 @@ public sealed class RemoteControlHost : IRemoteControlHost
         var html = PageTemplate()
             .Replace("__UP_NEXT__", JsonSerializer.Serialize(upNext), StringComparison.Ordinal)
             .Replace("__TRACKS__", JsonSerializer.Serialize(tracks), StringComparison.Ordinal);
-        var bytes = Encoding.UTF8.GetBytes(html);
-        context.Response.StatusCode = 200;
-        context.Response.ContentType = "text/html; charset=utf-8";
-        context.Response.ContentLength64 = bytes.Length;
-        context.Response.OutputStream.Write(bytes, 0, bytes.Length);
-        context.Response.Close();
+        WriteStatus(stream, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), keepAlive: false);
     }
 
-    private void WriteEvents(HttpListenerContext context)
+    private void WriteEvents(NetworkStream stream)
     {
-        context.Response.StatusCode = 200;
-        context.Response.ContentType = "text/event-stream";
-        context.Response.Headers["Cache-Control"] = "no-cache";
-        context.Response.SendChunked = true;
-        var stream = context.Response.OutputStream;
+        var header = Encoding.ASCII.GetBytes(
+            "HTTP/1.1 200 OK\r\n" +
+            "Content-Type: text/event-stream\r\n" +
+            "Cache-Control: no-cache\r\n" +
+            "Connection: keep-alive\r\n\r\n");
+        stream.Write(header, 0, header.Length);
+        stream.Flush();
+
         byte[]? pending = null;
         lock (_gate)
         {
@@ -414,12 +401,17 @@ public sealed class RemoteControlHost : IRemoteControlHost
         }
 
         if (pending is null)
+        {
+            // Keep this connection open for Publish. The accept task owns the client until Stop.
+            HoldEvents(stream);
             return;
+        }
 
         try
         {
             stream.Write(pending, 0, pending.Length);
             stream.Flush();
+            HoldEvents(stream);
         }
         catch (Exception)
         {
@@ -427,23 +419,36 @@ public sealed class RemoteControlHost : IRemoteControlHost
         }
     }
 
-    private void WriteCommand(HttpListenerContext context)
+    private void HoldEvents(NetworkStream stream)
     {
-        string body;
-        using (var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true))
+        try
         {
-            var buffer = new char[8192];
-            var read = reader.Read(buffer, 0, buffer.Length);
-            body = read <= 0 ? string.Empty : new string(buffer, 0, read);
+            // Block until the phone disconnects or Stop closes the socket.
+            var buffer = new byte[1];
+            while (true)
+            {
+                var read = stream.Read(buffer, 0, 1);
+                if (read <= 0)
+                    break;
+            }
         }
+        catch (Exception)
+        {
+            // The phone closed the event stream.
+        }
+        finally
+        {
+            Drop(stream);
+        }
+    }
 
+    private void WriteCommand(NetworkStream stream, string body)
+    {
         var command = RemoteCommandReader.Read(body);
         if (command is not null)
             CommandReceived?.Invoke(this, command);
 
-        context.Response.StatusCode = 204;
-        context.Response.ContentLength64 = 0;
-        context.Response.Close();
+        WriteStatus(stream, 204, "text/plain", Array.Empty<byte>(), keepAlive: false);
     }
 
     private string PageTemplate()
@@ -462,16 +467,74 @@ public sealed class RemoteControlHost : IRemoteControlHost
         return cached;
     }
 
-    private static bool TokenMatches(HttpListenerRequest request, string token)
+    private static bool TryReadRequest(NetworkStream stream, out string method, out string target, out string body)
     {
-        if (token.Length == 0)
+        method = string.Empty;
+        target = string.Empty;
+        body = string.Empty;
+        stream.ReadTimeout = 5000;
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
+        var requestLine = reader.ReadLine();
+        if (string.IsNullOrEmpty(requestLine))
             return false;
 
-        var query = request.Url?.Query;
-        if (string.IsNullOrEmpty(query) || query.Length < 3)
+        var parts = requestLine.Split(' ');
+        if (parts.Length < 2)
             return false;
 
-        var parts = query.TrimStart('?').Split('&');
+        method = parts[0].ToUpperInvariant();
+        target = parts[1];
+        var contentLength = 0;
+        while (true)
+        {
+            var line = reader.ReadLine();
+            if (line is null)
+                return false;
+            if (line.Length == 0)
+                break;
+
+            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(line.AsSpan(15).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var length))
+                contentLength = Math.Clamp(length, 0, 8192);
+        }
+
+        if (contentLength <= 0)
+            return true;
+
+        var buffer = new char[contentLength];
+        var read = 0;
+        while (read < contentLength)
+        {
+            var next = reader.Read(buffer, read, contentLength - read);
+            if (next <= 0)
+                break;
+
+            read += next;
+        }
+
+        body = new string(buffer, 0, read);
+        return true;
+    }
+
+    private static string PathOf(string target)
+    {
+        var query = target.IndexOf('?', StringComparison.Ordinal);
+        var path = query < 0 ? target : target[..query];
+        return string.IsNullOrEmpty(path) ? "/" : path;
+    }
+
+    private static string QueryOf(string target)
+    {
+        var query = target.IndexOf('?', StringComparison.Ordinal);
+        return query < 0 ? string.Empty : target[(query + 1)..];
+    }
+
+    private static bool TokenMatches(string query, string token)
+    {
+        if (token.Length == 0 || query.Length == 0)
+            return false;
+
+        var parts = query.Split('&');
         foreach (var part in parts)
         {
             var split = part.Split('=', 2);
@@ -509,14 +572,33 @@ public sealed class RemoteControlHost : IRemoteControlHost
         return addresses;
     }
 
-    private static void Refuse(HttpListenerContext context)
+    private static void Refuse(NetworkStream stream) =>
+        WriteStatus(stream, 404, "text/plain", Array.Empty<byte>(), keepAlive: false);
+
+    private static void WriteStatus(NetworkStream stream, int status, string contentType, byte[] body, bool keepAlive)
     {
-        context.Response.StatusCode = 404;
-        context.Response.ContentLength64 = 0;
-        context.Response.Close();
+        var reason = status switch
+        {
+            200 => "OK",
+            204 => "No Content",
+            302 => "Found",
+            400 => "Bad Request",
+            404 => "Not Found",
+            _ => "Error"
+        };
+        var header =
+            "HTTP/1.1 " + status.ToString(CultureInfo.InvariantCulture) + " " + reason + "\r\n" +
+            "Content-Type: " + contentType + "\r\n" +
+            "Content-Length: " + body.Length.ToString(CultureInfo.InvariantCulture) + "\r\n" +
+            "Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n";
+        var preamble = Encoding.ASCII.GetBytes(header);
+        stream.Write(preamble, 0, preamble.Length);
+        if (body.Length > 0)
+            stream.Write(body, 0, body.Length);
+        stream.Flush();
     }
 
-    private void Drop(Stream stream)
+    private void Drop(NetworkStream stream)
     {
         lock (_gate)
             _events.Remove(stream);
@@ -524,14 +606,14 @@ public sealed class RemoteControlHost : IRemoteControlHost
         Close(stream);
     }
 
-    private static void Close(HttpListener? listener)
+    private static void Close(TcpListener? listener)
     {
         if (listener is null)
             return;
 
         try
         {
-            listener.Close();
+            listener.Stop();
         }
         catch (Exception)
         {
@@ -539,7 +621,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
         }
     }
 
-    private static void Close(Stream stream)
+    private static void Close(NetworkStream stream)
     {
         try
         {

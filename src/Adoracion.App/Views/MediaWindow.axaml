@@ -7,11 +7,12 @@
         x:DataType="vm:AudienceViewModel"
         Width="800" Height="600"
         Title="Media Window"
-        Icon="avares://Adoracion.App/adoracion-icon.ico">
-  <Grid>
+        Icon="avares://Adoracion.App/adoracion-icon.ico"
+        Background="{DynamicResource AudienceBackground}">
+  <Grid Background="{DynamicResource AudienceBackground}">
     <local:ImageViewer x:Name="IdleImage" IsVisible="False"/>
     <controls:AudienceCaption x:Name="OverlayText"/>
-    <controls:VideoSurface x:Name="VideoSurfaceControl" IsVisible="{Binding IsVideoVisible}" Opacity="{Binding VideoOpacity}"/>
+    <controls:VideoSurface x:Name="VideoSurfaceControl" Background="{DynamicResource AudienceBackground}" IsVisible="{Binding IsVideoVisible}" Opacity="{Binding VideoOpacity}"/>
     <Image x:Name="HoldFrame" Stretch="Uniform" IsHitTestVisible="False" IsVisible="{Binding IsHoldVisible}" Opacity="{Binding HoldOpacity}"/>
     <local:ImageViewer x:Name="ImgViewer" IsVisible="{Binding IsImageVisible}" Opacity="{Binding ImageOpacity}"/>
     <local:ImageViewer x:Name="IncomingImage" IsVisible="{Binding IsIncomingVisible}" Opacity="{Binding IncomingOpacity}"/>

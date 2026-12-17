@@ -83,4 +83,23 @@ public class AudioMeterTests
         var muted = AudioMeter.ToSigned16(AudioMeter.ScaleForSpeakers(floats, 0));
         Assert.All(muted, sample => Assert.Equal((short)0, sample));
     }
+
+    /// <summary>
+    /// Speaker volume scales the 16-bit block in place. Full volume keeps every sample.
+    /// </summary>
+    [Fact]
+    public void Volume_scales_signed_samples_in_place()
+    {
+        short[] full = [1000, -2000];
+        AudioMeter.ApplyVolume(full, 100);
+        Assert.Equal([(short)1000, (short)-2000], full);
+
+        short[] half = [10000, -10000];
+        AudioMeter.ApplyVolume(half, 50);
+        Assert.Equal([(short)5000, (short)-5000], half);
+
+        short[] silent = [1000, -2000];
+        AudioMeter.ApplyVolume(silent, 0);
+        Assert.Equal([(short)0, (short)0], silent);
+    }
 }

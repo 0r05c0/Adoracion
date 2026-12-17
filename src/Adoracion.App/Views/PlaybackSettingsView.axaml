@@ -11,6 +11,23 @@
             <StackPanel Spacing="14">
                 <ToggleSwitch Content="{Binding LoggingLabel}" IsChecked="{Binding Logging, Mode=TwoWay}"/>
                 <ToggleSwitch Content="{Binding CrossfadeLabel}" IsChecked="{Binding Crossfade, Mode=TwoWay}"/>
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="field" Text="{Binding CrossfadeForwardLabel}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Slider x:Name="CrossfadeForwardSlider"
+                                Classes="flat"
+                                Width="280"
+                                Minimum="0"
+                                Maximum="10000"
+                                SmallChange="100"
+                                LargeChange="1000"
+                                TickFrequency="100"
+                                IsSnapToTickEnabled="True"
+                                Value="{Binding CrossfadeForwardMs, Mode=TwoWay}"
+                                VerticalAlignment="Center"/>
+                        <TextBlock Classes="muted" MinWidth="72" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding CrossfadeForwardText}"/>
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
         </Border>
 

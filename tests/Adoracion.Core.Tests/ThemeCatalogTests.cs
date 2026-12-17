@@ -156,7 +156,7 @@ public class ThemeCatalogTests
         "Palette_Primary", "Palette_OnPrimary", "Palette_Background", "Palette_Surface", "Palette_Hover",
         "Palette_Border", "Palette_TextStrong", "Palette_TextSoft", "Palette_TextFaint", "Palette_Danger",
         "Palette_MissingBackground", "Palette_MissingForeground",
-        "AppBackground", "SettingsPageBackground", "PanelBackground", "ItemBackground", "HoverBackground", "Primary", "OnPrimary",
+        "AppBackground", "AudienceBackground", "SettingsPageBackground", "PanelBackground", "ItemBackground", "HoverBackground", "Primary", "OnPrimary",
         "TextPrimary", "TextSecondary", "TextMuted", "BorderColor", "Danger", "MissingBackground",
         "MissingForeground", "DisplayInfoBackground", "PrimaryColor", "OnPrimaryColor", "TextSecondaryColor",
         "Size_PlayerControl", "Size_LargeButton", "Size_MiniButton", "Size_PillButton_Height", "Size_PlayIcon",

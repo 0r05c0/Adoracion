@@ -19,6 +19,7 @@ using CommunityToolkit.Mvvm.Input;
 using Adoracion.Core.Input;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
+using PlaybackCrossfade = Adoracion.Core.Playback.Crossfade;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.ViewModels;
@@ -113,7 +114,7 @@ public sealed class ShortcutHint
 }
 
 /// <summary>
-/// Language, logging, crossfade, the media engine, and the operator shortcuts. A change is stored immediately, as in v1.
+/// Language, logging, crossfade, the forward skip on next, the media engine, and the operator shortcuts. A change is stored immediately, as in v1.
 /// </summary>
 public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 {
@@ -190,6 +191,13 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     /// <summary>Gets the crossfade switch label.</summary>
     public string CrossfadeLabel => Text("Checkbox_Crossfade", "Crossfade");
 
+    /// <summary>Gets the label for the forward skip on next, in milliseconds.</summary>
+    public string CrossfadeForwardLabel => Text("Label_CrossfadeForward", "Crossfade forward on next (ms)");
+
+    /// <summary>Gets the forward skip as milliseconds, for the value beside the slider.</summary>
+    public string CrossfadeForwardText =>
+        ((long)Math.Round(CrossfadeForwardMs)).ToString(CultureInfo.InvariantCulture) + " ms";
+
     /// <summary>Gets the engine field label.</summary>
     public string EngineLabel => Text("Label_MediaEngine", "Media engine");
 
@@ -265,6 +273,13 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _crossfade;
 
+    /// <summary>
+    /// Gets or sets how far Next seeks into the new item when crossfade is on, in milliseconds.
+    /// The slider runs from <see cref="PlaybackCrossfade.ForwardMinimumMs"/> to <see cref="PlaybackCrossfade.ForwardMaximumMs"/>.
+    /// </summary>
+    [ObservableProperty]
+    private double _crossfadeForwardMs = PlaybackCrossfade.OpeningSkipMs;
+
     /// <summary>Gets or sets the engine row. A disabled row is ignored, and a change is stored.</summary>
     [ObservableProperty]
     private EngineOption? _selectedEngine;
@@ -279,6 +294,19 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     partial void OnLoggingChanged(bool value) => PersistFlag(SettingKeys.Logging, value, "false");
 
     partial void OnCrossfadeChanged(bool value) => PersistFlag(SettingKeys.Crossfade, value, "false");
+
+    partial void OnCrossfadeForwardMsChanged(double value)
+    {
+        var clamped = ClampForward(value);
+        if (Math.Abs(clamped - value) > 0.0001)
+        {
+            CrossfadeForwardMs = clamped;
+            return;
+        }
+
+        OnPropertyChanged(nameof(CrossfadeForwardText));
+        PersistForward(clamped);
+    }
 
     partial void OnSelectedEngineChanged(EngineOption? value)
     {
@@ -295,7 +323,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Writes language, logging, crossfade, and the engine. A fallback Native display does not erase a saved LibVLC choice.
+    /// Writes language, logging, crossfade, the forward skip, and the engine. A fallback Native display does not erase a saved LibVLC choice.
     /// </summary>
     [RelayCommand]
     private void Save()
@@ -303,6 +331,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         PersistLanguage(Language);
         PersistFlag(SettingKeys.Logging, Logging, "false");
         PersistFlag(SettingKeys.Crossfade, Crossfade, "false");
+        PersistForward(CrossfadeForwardMs);
         PersistEngine(SelectedEngine?.Value ?? EngineChoice.NativeSetting);
     }
 
@@ -321,6 +350,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 
         Logging = string.Equals(_settings.GetSetting(SettingKeys.Logging, "false"), "true", StringComparison.OrdinalIgnoreCase);
         Crossfade = string.Equals(_settings.GetSetting(SettingKeys.Crossfade, "false"), "true", StringComparison.OrdinalIgnoreCase);
+        CrossfadeForwardMs = PlaybackCrossfade.ReadForwardMs(_settings);
 
         var saved = _settings.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting);
         var showNative = !_libVlcAvailable && string.Equals(saved, EngineChoice.LibVlcSetting, StringComparison.Ordinal);
@@ -359,6 +389,34 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         _settings.SetSetting(key, text);
     }
 
+    private void PersistForward(double milliseconds)
+    {
+        if (_loading)
+            return;
+
+        var text = ((long)Math.Round(milliseconds)).ToString(CultureInfo.InvariantCulture);
+        var fallback = PlaybackCrossfade.OpeningSkipMs.ToString(CultureInfo.InvariantCulture);
+        var saved = _settings.GetSetting(SettingKeys.CrossfadeForward, fallback);
+        if (string.Equals(saved, text, StringComparison.Ordinal))
+            return;
+
+        _settings.SetSetting(SettingKeys.CrossfadeForward, text);
+    }
+
+    private static double ClampForward(double value)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+            return PlaybackCrossfade.OpeningSkipMs;
+
+        var rounded = Math.Round(value);
+        if (rounded < PlaybackCrossfade.ForwardMinimumMs)
+            return PlaybackCrossfade.ForwardMinimumMs;
+        if (rounded > PlaybackCrossfade.ForwardMaximumMs)
+            return PlaybackCrossfade.ForwardMaximumMs;
+
+        return rounded;
+    }
+
     private void PersistEngine(string selected)
     {
         if (_loading)
@@ -390,6 +448,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(LanguageLabel));
         OnPropertyChanged(nameof(LoggingLabel));
         OnPropertyChanged(nameof(CrossfadeLabel));
+        OnPropertyChanged(nameof(CrossfadeForwardLabel));
         OnPropertyChanged(nameof(EngineLabel));
         OnPropertyChanged(nameof(SaveText));
         OnPropertyChanged(nameof(CancelText));

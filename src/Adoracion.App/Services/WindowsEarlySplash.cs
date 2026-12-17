@@ -52,6 +52,8 @@ internal static partial class WindowsEarlySplash
     private static int _height;
     private static int _shown;
     private static int _closing;
+    private static int _paintedStep = -1;
+    private static string? _paintedStatus;
     private static double _scale = 1;
     private static Thread? _thread;
     private static ManualResetEventSlim? _ready;
@@ -220,7 +222,10 @@ internal static partial class WindowsEarlySplash
 
         if (message == WmTimer)
         {
-            InvalidateRect(hwnd, 0, 0);
+            var state = SplashStartup.Current;
+            if (state.Step != _paintedStep || state.Status != _paintedStatus)
+                InvalidateRect(hwnd, 0, 0);
+
             return 0;
         }
 
@@ -243,6 +248,8 @@ internal static partial class WindowsEarlySplash
     private static void Draw(nint hdc)
     {
         var state = SplashStartup.Current;
+        _paintedStep = state.Step;
+        _paintedStatus = state.Status;
         var place = SplashStartup.Place(_width, _height, state.Percent);
         FillGradient(hdc);
         PaintLogo(hdc, place);

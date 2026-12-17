@@ -30,6 +30,7 @@ public class VideoSurface : UserControl
     private readonly Image _image = new() { Stretch = Avalonia.Media.Stretch.Uniform };
     private readonly StillImageLoader _stills = new();
     private Bitmap? _leased;
+    private byte[] _opaqueRow = [];
     private bool _showingStill;
 
     /// <summary>
@@ -62,17 +63,25 @@ public class VideoSurface : UserControl
     public void Present(VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        // RV32 and RGB32 leave the alpha byte unused, often zero. Premultiplied compositing then adds the picture to the destination, which turns the frame white on a light fill.
         var bitmap = new WriteableBitmap(
             new PixelSize(frame.Width, frame.Height),
             new Vector(96, 96),
             PixelFormat.Bgra8888,
-            AlphaFormat.Premul);
+            AlphaFormat.Opaque);
         using (var buffer = bitmap.Lock())
         {
             var rowBytes = Math.Min(frame.Stride, buffer.RowBytes);
+            if (_opaqueRow.Length < rowBytes)
+                _opaqueRow = new byte[rowBytes];
+
             for (var row = 0; row < frame.Height; row++)
             {
-                Marshal.Copy(frame.Bgra, row * frame.Stride, buffer.Address + (row * buffer.RowBytes), rowBytes);
+                Buffer.BlockCopy(frame.Bgra, row * frame.Stride, _opaqueRow, 0, rowBytes);
+                for (var column = 3; column < rowBytes; column += 4)
+                    _opaqueRow[column] = 255;
+
+                Marshal.Copy(_opaqueRow, 0, buffer.Address + (row * buffer.RowBytes), rowBytes);
             }
         }
 

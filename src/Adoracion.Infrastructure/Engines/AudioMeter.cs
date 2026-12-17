@@ -100,6 +100,30 @@ internal static class AudioMeter
     }
 
     /// <summary>
+    /// Scales <paramref name="samples"/> in place for the speaker volume. Full volume leaves the block unchanged.
+    /// </summary>
+    /// <param name="samples">Signed 16-bit PCM about to be written.</param>
+    /// <param name="volume">The playback volume from 0 to 100.</param>
+    public static void ApplyVolume(Span<short> samples, int volume)
+    {
+        if (samples.IsEmpty || volume >= 100)
+            return;
+
+        if (volume <= 0)
+        {
+            samples.Clear();
+            return;
+        }
+
+        var gain = volume / 100f;
+        for (var index = 0; index < samples.Length; index++)
+        {
+            var value = Math.Clamp(samples[index] * gain, short.MinValue, short.MaxValue);
+            samples[index] = (short)MathF.Round(value);
+        }
+    }
+
+    /// <summary>
     /// Turns signed 16-bit PCM into float samples from -1 to 1. LibVLC's memory output delivers this integer layout.
     /// </summary>
     /// <param name="samples">Interleaved native-endian shorts from the audio callback.</param>

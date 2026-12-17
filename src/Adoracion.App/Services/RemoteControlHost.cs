@@ -473,10 +473,10 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private void WriteCommand(NetworkStream stream, string body)
     {
         var command = RemoteCommandReader.Read(body);
+        // Answer first so a slow transport update cannot make the phone think the host is down.
+        WriteStatus(stream, 204, "text/plain", Array.Empty<byte>(), keepAlive: false);
         if (command is not null)
             CommandReceived?.Invoke(this, command);
-
-        WriteStatus(stream, 204, "text/plain", Array.Empty<byte>(), keepAlive: false);
     }
 
     private string PageTemplate()

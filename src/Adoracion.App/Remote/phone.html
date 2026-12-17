@@ -136,6 +136,7 @@ var query = "";
 var dragging = false;
 var offline = false;
 var stream = null;
+var offlineTimer = null;
 var playGlyph = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 var pauseGlyph = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
 var root = document.querySelector("main");
@@ -164,7 +165,10 @@ var seek = document.getElementById("seek");
 seek.addEventListener("pointerdown", function () { dragging = true; });
 seek.addEventListener("change", function () {
   dragging = false;
-  send({ command: "seek", positionMs: Number(seek.value) });
+  var positionMs = Number(seek.value);
+  snapshot.positionMs = positionMs;
+  document.getElementById("elapsed").textContent = clock(positionMs);
+  send({ command: "seek", positionMs: positionMs });
 });
 document.getElementById("shuffle").addEventListener("click", function () {
   send({ command: "shuffle", enabled: !snapshot.shuffle });
@@ -175,19 +179,44 @@ document.getElementById("next").addEventListener("click", function () { send({ c
 window.addEventListener("offline", function () { setOffline(true); });
 window.addEventListener("online", function () { reconnect(); });
 
+function clearOfflineTimer() {
+  if (!offlineTimer) return;
+  clearTimeout(offlineTimer);
+  offlineTimer = null;
+}
+
+function armOffline() {
+  if (offline || offlineTimer) return;
+  // EventSource fires error while it retries. Wait before showing the banner.
+  offlineTimer = setTimeout(function () {
+    offlineTimer = null;
+    if (!navigator.onLine || !stream || stream.readyState !== EventSource.OPEN)
+      setOffline(true);
+  }, 2000);
+}
+
 function setOffline(value) {
   offline = !!value;
   root.classList.toggle("is-offline", offline);
+  if (offline) {
+    document.getElementById("search").classList.remove("open");
+    document.getElementById("volume").classList.remove("open");
+  }
   apply(snapshot);
 }
 
 function send(body) {
   if (offline) return;
-  fetch("command?k=" + encodeURIComponent(token), {
+  fetch("/command?k=" + encodeURIComponent(token), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
-  }).catch(function () { setOffline(true); });
+  }).then(function (response) {
+    if (response.ok) return;
+    armOffline();
+  }).catch(function () {
+    armOffline();
+  });
 }
 
 function clock(ms) {
@@ -264,17 +293,22 @@ function apply(next) {
 }
 
 function listen() {
+  clearOfflineTimer();
   if (stream) {
     stream.close();
     stream = null;
   }
-  stream = new EventSource("events?k=" + encodeURIComponent(token));
-  stream.onopen = function () { setOffline(false); };
+  stream = new EventSource("/events?k=" + encodeURIComponent(token));
+  stream.onopen = function () {
+    clearOfflineTimer();
+    setOffline(false);
+  };
   stream.onmessage = function (event) {
+    clearOfflineTimer();
     setOffline(false);
     apply(JSON.parse(event.data));
   };
-  stream.onerror = function () { setOffline(true); };
+  stream.onerror = function () { armOffline(); };
 }
 
 function reconnect() {
@@ -282,7 +316,8 @@ function reconnect() {
     setOffline(true);
     return;
   }
-  fetch("?k=" + encodeURIComponent(token), { cache: "no-store" })
+  clearOfflineTimer();
+  fetch("/?k=" + encodeURIComponent(token), { cache: "no-store" })
     .then(function (response) {
       if (!response.ok) throw new Error("offline");
       listen();

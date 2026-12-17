@@ -259,6 +259,8 @@ public class RemoteControlTests
             Assert.Contains("command: \"remove\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"clear-playlist\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"open-playlist\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"remote-language\"", page, StringComparison.Ordinal);
+            Assert.Contains("remoteI18n", page, StringComparison.Ordinal);
             Assert.Contains("id=\"menu\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"clear\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"playPlaylist\"", page, StringComparison.Ordinal);

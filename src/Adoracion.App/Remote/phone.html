@@ -119,7 +119,8 @@
   }
   .bar:disabled::-moz-range-thumb { cursor: default; }
   #clear-playlist,
-  #open-playlist {
+  #open-playlist,
+  #remote-language {
     border: 0;
     background: #1c2433;
     color: #f4f7fb;
@@ -131,6 +132,8 @@
   }
   #clear-playlist:disabled,
   #open-playlist:disabled { opacity: 0.35; }
+  .row.lang-pick { grid-template-columns: 1fr auto; cursor: pointer; }
+  .row.lang-pick .check { color: #3B82F6; font-weight: 700; font-size: 18px; padding-right: 6px; }
   .open { display: block !important; }
   #offline, #pair, #library-tabs { flex: none; }
   #library-tabs {
@@ -458,6 +461,7 @@
       <span id="volume-value">80%</span>
     </div>
     <button type="button" id="open-playlist"></button>
+    <button type="button" id="remote-language"></button>
     <button type="button" id="clear-playlist"></button>
   </div>
   <section class="card">
@@ -495,7 +499,42 @@
   </section>
 </main>
 <script>
-var copy = __COPY__;
+var serverCopy = __COPY__;
+var remoteLangKey = "adoracion_remote_lang";
+var remoteI18n = {
+  en: {
+    name: "English",
+    upNext: "Playlist",
+    tracks: "{0} Tracks",
+    offline: "You're offline — Reconnect",
+    tokenPrompt: "Enter the pairing code from Settings",
+    tokenApply: "Connect",
+    tokenBad: "That code is not active. Create a new pairing code.",
+    clearPlaylist: "Clear playlist",
+    clearConfirm: "Clear the playlist?",
+    openPlaylist: "Open playlist",
+    playlists: "PLAYLISTS",
+    language: "Language",
+    languages: "LANGUAGE"
+  },
+  es: {
+    name: "Español",
+    upNext: "Lista",
+    tracks: "{0} pistas",
+    offline: "Sin conexión — Reconectar",
+    tokenPrompt: "Ingrese el código de emparejamiento de Configuración",
+    tokenApply: "Conectar",
+    tokenBad: "Ese código no está activo. Cree un código de emparejamiento nuevo.",
+    clearPlaylist: "Limpiar lista",
+    clearConfirm: "¿Limpiar la lista?",
+    openPlaylist: "Abrir lista",
+    playlists: "LISTAS",
+    language: "Idioma",
+    languages: "IDIOMA"
+  }
+};
+var remoteLang = localStorage.getItem(remoteLangKey) || "";
+var copy = {};
 var storageKey = "adoracion_remote_k";
 var cookieName = "adoracion_k";
 var params = new URLSearchParams(location.search);
@@ -505,6 +544,7 @@ var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volu
 var query = "";
 var searchOpen = false;
 var playlistsOpen = false;
+var languageOpen = false;
 var libraryTabId = "hymns";
 var dragging = false;
 var offline = false;
@@ -519,6 +559,28 @@ var pair = document.getElementById("pair");
 var pairError = document.getElementById("pair-error");
 var tokenBox = document.getElementById("token");
 var pinDigits = Array.prototype.slice.call(document.querySelectorAll(".pin-digit"));
+
+function resolveCopy() {
+  if (remoteLang && remoteI18n[remoteLang])
+    return Object.assign({}, remoteI18n[remoteLang]);
+  return Object.assign({}, remoteI18n.en, serverCopy, {
+    language: (serverCopy && serverCopy.language) || remoteI18n.en.language,
+    languages: (serverCopy && serverCopy.languages) || remoteI18n.en.languages,
+    name: (remoteI18n.en && remoteI18n.en.name) || "English"
+  });
+}
+
+function applyLabels() {
+  copy = resolveCopy();
+  document.documentElement.lang = remoteLang || document.documentElement.lang || "en";
+  document.getElementById("offline-text").textContent = needToken ? (copy.tokenBad || copy.offline) : copy.offline;
+  document.getElementById("pair-label").textContent = copy.tokenPrompt;
+  document.getElementById("clear-playlist").textContent = copy.clearPlaylist || "Clear playlist";
+  document.getElementById("open-playlist").textContent = copy.openPlaylist || "Open playlist";
+  document.getElementById("remote-language").textContent = copy.language || "Language";
+  if (!searchOpen && !playlistsOpen && !languageOpen)
+    document.getElementById("up-next").textContent = copy.upNext;
+}
 
 function readCookie(name) {
   var parts = document.cookie.split(";");
@@ -554,11 +616,7 @@ if (fromQuery) {
   sessionStorage.removeItem(storageKey);
 }
 
-document.getElementById("up-next").textContent = copy.upNext;
-document.getElementById("offline-text").textContent = copy.offline;
-document.getElementById("pair-label").textContent = copy.tokenPrompt;
-document.getElementById("clear-playlist").textContent = copy.clearPlaylist || "Clear playlist";
-document.getElementById("open-playlist").textContent = copy.openPlaylist || "Open playlist";
+applyLabels();
 document.getElementById("offline").addEventListener("click", function () {
   reconnect();
 });
@@ -610,15 +668,16 @@ pinDigits.forEach(function (box, index) {
 function syncToolFocus() {
   var menuOpen = document.getElementById("menu").classList.contains("open");
   document.getElementById("search-toggle").classList.toggle("on", searchOpen);
-  document.getElementById("overflow").classList.toggle("on", menuOpen || playlistsOpen);
+  document.getElementById("overflow").classList.toggle("on", menuOpen || playlistsOpen || languageOpen);
   document.getElementById("search-toggle").setAttribute("aria-pressed", searchOpen ? "true" : "false");
-  document.getElementById("overflow").setAttribute("aria-pressed", menuOpen || playlistsOpen ? "true" : "false");
+  document.getElementById("overflow").setAttribute("aria-pressed", menuOpen || playlistsOpen || languageOpen ? "true" : "false");
 }
 
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
   searchOpen = !searchOpen;
   playlistsOpen = false;
+  languageOpen = false;
   document.getElementById("search").classList.toggle("open", searchOpen);
   document.getElementById("library-tabs").classList.toggle("open", searchOpen);
   document.getElementById("menu").classList.remove("open");
@@ -645,6 +704,19 @@ document.getElementById("overflow").addEventListener("click", function () {
 document.getElementById("open-playlist").addEventListener("click", function () {
   if (offline) return;
   playlistsOpen = true;
+  languageOpen = false;
+  searchOpen = false;
+  query = "";
+  document.getElementById("search").value = "";
+  document.getElementById("search").classList.remove("open");
+  document.getElementById("library-tabs").classList.remove("open");
+  document.getElementById("menu").classList.remove("open");
+  syncToolFocus();
+  drawRows();
+});
+document.getElementById("remote-language").addEventListener("click", function () {
+  languageOpen = true;
+  playlistsOpen = false;
   searchOpen = false;
   query = "";
   document.getElementById("search").value = "";
@@ -784,6 +856,7 @@ function setOffline(value, askToken) {
   if (offline) {
     searchOpen = false;
     playlistsOpen = false;
+    languageOpen = false;
     document.getElementById("search").classList.remove("open");
     document.getElementById("library-tabs").classList.remove("open");
     document.getElementById("menu").classList.remove("open");
@@ -946,7 +1019,7 @@ function onDragMove(event) {
 }
 
 function startDrag(event, row) {
-  if (offline || searchOpen || playlistsOpen || dragState) return;
+  if (offline || searchOpen || playlistsOpen || languageOpen || dragState) return;
   var from = rowIndexOf(row);
   if (from < 0) return;
   event.preventDefault();
@@ -994,6 +1067,10 @@ function drawLibraryTabs() {
 
 function drawRows() {
   if (dragState) return;
+  if (languageOpen) {
+    drawLanguageRows();
+    return;
+  }
   if (playlistsOpen) {
     drawSavedPlaylistRows();
     return;
@@ -1003,6 +1080,53 @@ function drawRows() {
     return;
   }
   drawPlaylistRows();
+}
+
+function currentRemoteLang() {
+  if (remoteLang && remoteI18n[remoteLang])
+    return remoteLang;
+  for (var code in remoteI18n) {
+    if (remoteI18n[code].upNext === (copy.upNext || ""))
+      return code;
+  }
+  return "en";
+}
+
+function drawLanguageRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var selected = currentRemoteLang();
+  var codes = Object.keys(remoteI18n);
+  codes.forEach(function (code) {
+    var pack = remoteI18n[code];
+    var item = document.createElement("div");
+    item.className = selected === code ? "row library lang-pick on" : "row library lang-pick";
+    item.setAttribute("role", "button");
+    item.tabIndex = 0;
+    var text = document.createElement("span");
+    var title = document.createElement("div");
+    title.className = "name";
+    title.textContent = pack.name || code;
+    text.appendChild(title);
+    item.appendChild(text);
+    if (selected === code) {
+      var mark = document.createElement("span");
+      mark.className = "check";
+      mark.textContent = "✓";
+      item.appendChild(mark);
+    }
+    item.addEventListener("click", function () {
+      remoteLang = code;
+      localStorage.setItem(remoteLangKey, code);
+      languageOpen = false;
+      applyLabels();
+      syncToolFocus();
+      drawRows();
+    });
+    host.appendChild(item);
+  });
+  document.getElementById("track-count").textContent = String(codes.length);
+  document.getElementById("up-next").textContent = copy.languages || "LANGUAGE";
 }
 
 function drawSavedPlaylistRows() {
@@ -1140,7 +1264,7 @@ function setSwipeOffset(row, offset, animate) {
 }
 
 function startSwipe(event, row) {
-  if (offline || searchOpen || playlistsOpen || dragState || swipeState) return;
+  if (offline || searchOpen || playlistsOpen || languageOpen || dragState || swipeState) return;
   if (event.button !== 0) return;
   if (event.target.closest(".grip")) return;
   swipeState = {

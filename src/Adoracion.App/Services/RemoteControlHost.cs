@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -67,38 +68,80 @@ public sealed class RemoteControlHost : IRemoteControlHost
         if (addresses.Count == 0)
             return RemoteListenResult.Failed("The remote could not listen.");
 
-        var listener = new HttpListener();
+        // An excluded Windows port refuses a socket. Reserving it with http.sys would not help.
+        if (OperatingSystem.IsWindows() && !LoopbackCanBind(port))
+            return RemoteListenResult.Failed("Windows is using this port. Choose another.");
+
+        var reserved = false;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var listener = new HttpListener();
+            try
+            {
+                foreach (var address in addresses)
+                    listener.Prefixes.Add("http://" + address + ":" + port.ToString() + "/");
+
+                listener.Start();
+                var generation = Interlocked.Increment(ref _generation);
+                lock (_gate)
+                {
+                    _listener = listener;
+                    _token = token;
+                    _addresses = addresses;
+                }
+
+                _ = Task.Run(() => AcceptLoop(listener, generation, captive: false));
+                return RemoteListenResult.Ok();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    listener.Close();
+                }
+                catch (Exception)
+                {
+                    // The failed listener has nothing left to close.
+                }
+
+                if (!reserved && WindowsUrlReservation.IsAccessDenied(ex) && WindowsUrlReservation.TryAdd(port))
+                {
+                    reserved = true;
+                    continue;
+                }
+
+                var message = string.IsNullOrWhiteSpace(ex.Message) ? "The remote could not listen." : ex.Message;
+                return RemoteListenResult.Failed(message);
+            }
+        }
+
+        return RemoteListenResult.Failed("The remote could not listen.");
+    }
+
+    private static bool LoopbackCanBind(int port)
+    {
+        TcpListener? tcp = null;
         try
         {
-            foreach (var address in addresses)
-                listener.Prefixes.Add("http://" + address + ":" + port.ToString() + "/");
-
-            listener.Start();
+            tcp = new TcpListener(IPAddress.Loopback, port);
+            tcp.Start();
+            return true;
         }
-        catch (Exception ex)
+        catch (SocketException)
+        {
+            return false;
+        }
+        finally
         {
             try
             {
-                listener.Close();
+                tcp?.Stop();
             }
             catch (Exception)
             {
-                // The failed listener has nothing left to close.
+                // The probe is finished. The phone listener binds next.
             }
-
-            return RemoteListenResult.Failed(ex.Message);
         }
-
-        var generation = Interlocked.Increment(ref _generation);
-        lock (_gate)
-        {
-            _listener = listener;
-            _token = token;
-            _addresses = addresses;
-        }
-
-        _ = Task.Run(() => AcceptLoop(listener, generation, captive: false));
-        return RemoteListenResult.Ok();
     }
 
     /// <inheritdoc />

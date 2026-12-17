@@ -136,6 +136,7 @@ public sealed class RemoteSnapshot
     /// <param name="shuffle">True when the session plays in shuffle order.</param>
     /// <param name="rows">The playlist rows. The list is empty when the session is empty.</param>
     /// <param name="tabs">The library tabs for phone search. Empty when the library is not wired.</param>
+    /// <param name="playlists">Saved playlist names for the phone open-playlist list.</param>
     public RemoteSnapshot(
         RemotePlaybackState state,
         string title,
@@ -144,7 +145,8 @@ public sealed class RemoteSnapshot
         int volume,
         bool shuffle,
         IReadOnlyList<RemoteRow> rows,
-        IReadOnlyList<RemoteLibraryTab>? tabs = null)
+        IReadOnlyList<RemoteLibraryTab>? tabs = null,
+        IReadOnlyList<string>? playlists = null)
     {
         State = state;
         Title = title ?? string.Empty;
@@ -154,6 +156,7 @@ public sealed class RemoteSnapshot
         Shuffle = shuffle;
         Rows = rows ?? Array.Empty<RemoteRow>();
         Tabs = tabs ?? Array.Empty<RemoteLibraryTab>();
+        Playlists = playlists ?? Array.Empty<string>();
     }
 
     /// <summary>Gets the playback state.</summary>
@@ -179,6 +182,9 @@ public sealed class RemoteSnapshot
 
     /// <summary>Gets the library tabs for phone search.</summary>
     public IReadOnlyList<RemoteLibraryTab> Tabs { get; }
+
+    /// <summary>Gets the saved playlist names for the phone open-playlist list.</summary>
+    public IReadOnlyList<string> Playlists { get; }
 
     /// <summary>
     /// Writes this snapshot as one JSON object. The object has no artist and no album.
@@ -223,6 +229,10 @@ public sealed class RemoteSnapshot
             };
         }
 
+        var playlists = new string[Playlists.Count];
+        for (var i = 0; i < Playlists.Count; i++)
+            playlists[i] = Playlists[i];
+
         var document = new Dictionary<string, object?>
         {
             ["state"] = StateText(State),
@@ -232,7 +242,8 @@ public sealed class RemoteSnapshot
             ["volume"] = Volume,
             ["shuffle"] = Shuffle,
             ["rows"] = rows,
-            ["tabs"] = tabs
+            ["tabs"] = tabs,
+            ["playlists"] = playlists
         };
         return JsonSerializer.Serialize(document);
     }

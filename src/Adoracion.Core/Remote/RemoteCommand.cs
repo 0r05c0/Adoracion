@@ -63,7 +63,13 @@ public enum RemoteCommandKind
     Remove,
 
     /// <summary>Gets a request to clear the playlist. Playing keeps the current row; stopped clears every row.</summary>
-    Clear
+    Clear,
+
+    /// <summary>Gets a request to replace the session with a saved playlist and play the first row. <see cref="RemoteCommand.Name"/> is the playlist name.</summary>
+    PlayPlaylist,
+
+    /// <summary>Gets a request to append a saved playlist. <see cref="RemoteCommand.Name"/> is the playlist name.</summary>
+    EnqueuePlaylist
 }
 
 /// <summary>
@@ -81,6 +87,7 @@ public sealed class RemoteCommand
     /// <param name="enabled">The shuffle flag.</param>
     /// <param name="toIndex">The destination row for <see cref="RemoteCommandKind.Move"/>.</param>
     /// <param name="tabId">The library tab for <see cref="RemoteCommandKind.PlayLibrary"/>.</param>
+    /// <param name="name">The saved playlist name for <see cref="RemoteCommandKind.PlayPlaylist"/>.</param>
     public RemoteCommand(
         RemoteCommandKind kind,
         long positionMs = 0,
@@ -88,7 +95,8 @@ public sealed class RemoteCommand
         int index = 0,
         bool enabled = false,
         int toIndex = 0,
-        string? tabId = null)
+        string? tabId = null,
+        string? name = null)
     {
         Kind = kind;
         PositionMs = positionMs;
@@ -97,6 +105,7 @@ public sealed class RemoteCommand
         Enabled = enabled;
         ToIndex = toIndex;
         TabId = tabId ?? string.Empty;
+        Name = name ?? string.Empty;
     }
 
     /// <summary>Gets which command the phone sent.</summary>
@@ -119,6 +128,9 @@ public sealed class RemoteCommand
 
     /// <summary>Gets the library tab id for <see cref="RemoteCommandKind.PlayLibrary"/>.</summary>
     public string TabId { get; }
+
+    /// <summary>Gets the saved playlist name for <see cref="RemoteCommandKind.PlayPlaylist"/>.</summary>
+    public string Name { get; }
 }
 
 /// <summary>
@@ -165,6 +177,8 @@ public static class RemoteCommandReader
                 "enqueueLibrary" => EnqueueLibrary(body),
                 "remove" => Remove(body),
                 "clear" => new RemoteCommand(RemoteCommandKind.Clear),
+                "playPlaylist" => NamedPlaylist(body, RemoteCommandKind.PlayPlaylist),
+                "enqueuePlaylist" => NamedPlaylist(body, RemoteCommandKind.EnqueuePlaylist),
                 _ => null
             };
         }
@@ -233,6 +247,18 @@ public static class RemoteCommandReader
 
     private static RemoteCommand? EnqueueLibrary(JsonElement body) =>
         Library(body, RemoteCommandKind.EnqueueLibrary);
+
+    private static RemoteCommand? NamedPlaylist(JsonElement body, RemoteCommandKind kind)
+    {
+        if (!body.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
+            return null;
+
+        var value = name.GetString();
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return new RemoteCommand(kind, name: value);
+    }
 
     private static RemoteCommand? Library(JsonElement body, RemoteCommandKind kind)
     {

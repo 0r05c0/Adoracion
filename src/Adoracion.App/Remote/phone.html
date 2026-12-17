@@ -50,7 +50,8 @@
     font: inherit;
     accent-color: #3B82F6;
   }
-  #clear-playlist {
+  #clear-playlist,
+  #open-playlist {
     border: 0;
     background: #1c2433;
     color: #f4f7fb;
@@ -60,7 +61,8 @@
     font-weight: 700;
     text-align: left;
   }
-  #clear-playlist:disabled { opacity: 0.35; }
+  #clear-playlist:disabled,
+  #open-playlist:disabled { opacity: 0.35; }
   .open { display: block !important; }
   #offline, #pair, #library-tabs { flex: none; }
   #library-tabs {
@@ -382,6 +384,7 @@
   <div id="library-tabs" role="tablist" aria-label="Library"></div>
   <div id="menu">
     <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+    <button type="button" id="open-playlist"></button>
     <button type="button" id="clear-playlist"></button>
   </div>
   <section class="card">
@@ -425,9 +428,10 @@ var cookieName = "adoracion_k";
 var params = new URLSearchParams(location.search);
 var fromQuery = !!params.get("k");
 var token = "";
-var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [], tabs: [] };
+var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [], tabs: [], playlists: [] };
 var query = "";
 var searchOpen = false;
+var playlistsOpen = false;
 var libraryTabId = "hymns";
 var dragging = false;
 var offline = false;
@@ -480,6 +484,7 @@ document.getElementById("up-next").textContent = copy.upNext;
 document.getElementById("offline-text").textContent = copy.offline;
 document.getElementById("pair-label").textContent = copy.tokenPrompt;
 document.getElementById("clear-playlist").textContent = copy.clearPlaylist || "Clear playlist";
+document.getElementById("open-playlist").textContent = copy.openPlaylist || "Open playlist";
 document.getElementById("offline").addEventListener("click", function () {
   if (needToken) {
     showPair(true);
@@ -536,6 +541,7 @@ pinDigits.forEach(function (box, index) {
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
   searchOpen = !searchOpen;
+  playlistsOpen = false;
   document.getElementById("search").classList.toggle("open", searchOpen);
   document.getElementById("library-tabs").classList.toggle("open", searchOpen);
   document.getElementById("menu").classList.remove("open");
@@ -555,6 +561,17 @@ document.getElementById("overflow").addEventListener("click", function () {
   searchOpen = false;
   document.getElementById("search").classList.remove("open");
   document.getElementById("library-tabs").classList.remove("open");
+  drawRows();
+});
+document.getElementById("open-playlist").addEventListener("click", function () {
+  if (offline) return;
+  playlistsOpen = true;
+  searchOpen = false;
+  query = "";
+  document.getElementById("search").value = "";
+  document.getElementById("search").classList.remove("open");
+  document.getElementById("library-tabs").classList.remove("open");
+  document.getElementById("menu").classList.remove("open");
   drawRows();
 });
 document.getElementById("clear-playlist").addEventListener("click", function () {
@@ -650,6 +667,8 @@ function setOffline(value, askToken) {
   root.classList.toggle("is-offline", offline);
   if (offline) {
     searchOpen = false;
+    searchOpen = false;
+    playlistsOpen = false;
     document.getElementById("search").classList.remove("open");
     document.getElementById("library-tabs").classList.remove("open");
     document.getElementById("menu").classList.remove("open");
@@ -811,7 +830,7 @@ function onDragMove(event) {
 }
 
 function startDrag(event, row) {
-  if (offline || searchOpen || dragState) return;
+  if (offline || searchOpen || playlistsOpen || dragState) return;
   var from = rowIndexOf(row);
   if (from < 0) return;
   event.preventDefault();
@@ -859,11 +878,71 @@ function drawLibraryTabs() {
 
 function drawRows() {
   if (dragState) return;
+  if (playlistsOpen) {
+    drawSavedPlaylistRows();
+    return;
+  }
   if (searchOpen) {
     drawLibraryRows();
     return;
   }
   drawPlaylistRows();
+}
+
+function drawSavedPlaylistRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var names = snapshot.playlists || [];
+  var shown = 0;
+  names.forEach(function (name) {
+    if (query && String(name || "").toLowerCase().indexOf(query) < 0) return;
+    shown++;
+    var item = document.createElement("div");
+    item.className = "row library";
+    var text = document.createElement("span");
+    var title = document.createElement("div");
+    title.className = "name";
+    title.textContent = name || "";
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    text.appendChild(title);
+    text.appendChild(sub);
+    var len = document.createElement("span");
+    len.className = "len";
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "lib-btn";
+    add.setAttribute("aria-label", "Add playlist");
+    add.innerHTML = addGlyph;
+    add.disabled = offline;
+    add.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "enqueuePlaylist", name: name });
+      playlistsOpen = false;
+      drawRows();
+    });
+    var play = document.createElement("button");
+    play.type = "button";
+    play.className = "lib-btn";
+    play.setAttribute("aria-label", "Open playlist");
+    play.innerHTML = playSmallGlyph;
+    play.disabled = offline;
+    play.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (offline) return;
+      send({ command: "playPlaylist", name: name });
+      playlistsOpen = false;
+      drawRows();
+    });
+    item.appendChild(text);
+    item.appendChild(len);
+    item.appendChild(add);
+    item.appendChild(play);
+    host.appendChild(item);
+  });
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(shown));
+  document.getElementById("up-next").textContent = copy.playlists || "PLAYLISTS";
 }
 
 function drawLibraryRows() {
@@ -943,7 +1022,7 @@ function setSwipeOffset(row, offset, animate) {
 }
 
 function startSwipe(event, row) {
-  if (offline || searchOpen || dragState || swipeState) return;
+  if (offline || searchOpen || playlistsOpen || dragState || swipeState) return;
   if (event.button !== 0) return;
   if (event.target.closest(".grip")) return;
   swipeState = {
@@ -1162,7 +1241,9 @@ function apply(next) {
   snapshot = next || snapshot;
   if (!snapshot.tabs) snapshot.tabs = [];
   if (!snapshot.rows) snapshot.rows = [];
+  if (!snapshot.playlists) snapshot.playlists = [];
   var rows = snapshot.rows;
+  document.getElementById("open-playlist").disabled = offline || snapshot.playlists.length === 0;
   var empty = rows.length === 0 || offline;
   setNowTitle(rows.length === 0 ? "" : (snapshot.title || ""));
   document.getElementById("elapsed").textContent = clock(snapshot.positionMs);

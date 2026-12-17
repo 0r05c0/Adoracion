@@ -113,6 +113,12 @@ public class RemoteControlTests
         Assert.Equal(RemoteCommandKind.Remove, removed.Kind);
         Assert.Equal(2, removed.Index);
         Assert.Equal(RemoteCommandKind.Clear, RemoteCommandReader.Read("{\"command\":\"clear\"}")!.Kind);
+        var opened = RemoteCommandReader.Read("{\"command\":\"playPlaylist\",\"name\":\"Sunday\"}")!;
+        Assert.Equal(RemoteCommandKind.PlayPlaylist, opened.Kind);
+        Assert.Equal("Sunday", opened.Name);
+        var queuedList = RemoteCommandReader.Read("{\"command\":\"enqueuePlaylist\",\"name\":\"Choir\"}")!;
+        Assert.Equal(RemoteCommandKind.EnqueuePlaylist, queuedList.Kind);
+        Assert.Equal("Choir", queuedList.Name);
 
         Assert.Null(RemoteCommandReader.Read(null));
         Assert.Null(RemoteCommandReader.Read(""));
@@ -136,6 +142,10 @@ public class RemoteControlTests
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\",\"tab\":\"hymns\"}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"remove\"}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"remove\",\"index\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playPlaylist\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playPlaylist\",\"name\":\"\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueuePlaylist\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueuePlaylist\",\"name\":\"\"}"));
     }
 
     /// <summary>
@@ -186,6 +196,8 @@ public class RemoteControlTests
         Assert.True(row.GetProperty("current").GetBoolean());
         Assert.True(root.TryGetProperty("tabs", out var tabs));
         Assert.Equal(JsonValueKind.Array, tabs.ValueKind);
+        Assert.True(root.TryGetProperty("playlists", out var playlists));
+        Assert.Equal(JsonValueKind.Array, playlists.ValueKind);
         Assert.False(root.TryGetProperty("artist", out _));
         Assert.False(root.TryGetProperty("album", out _));
         Assert.DoesNotContain("artist", json, StringComparison.OrdinalIgnoreCase);
@@ -244,8 +256,11 @@ public class RemoteControlTests
             Assert.Contains("className = \"swipe-delete\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"remove\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"clear-playlist\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"open-playlist\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"menu\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"clear\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"playPlaylist\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"enqueuePlaylist\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"library-tabs\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"playLibrary\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"enqueueLibrary\"", page, StringComparison.Ordinal);
@@ -475,6 +490,40 @@ public class RemoteControlTests
         {
             try { Directory.Delete(root, recursive: true); } catch { }
         }
+    }
+
+    /// <summary>
+    /// Saved playlist names are published. playPlaylist replaces and starts. enqueuePlaylist appends.
+    /// </summary>
+    [Fact]
+    public async Task Sync_publishes_saved_playlists_and_open_commands_load_them()
+    {
+        var store = new FakePlaylistStore();
+        store.Save("Sunday", [Audio("Alpha"), Audio("Beta")]);
+        store.Save("Choir", [Audio("Gamma")]);
+        var playback = new FakePlaybackService();
+        var session = new PlaylistSession();
+        var dialogs = new CountingDialogs();
+        var playlist = new PlaylistViewModel(session, playback, dialogs, store: store, fileExists: _ => true);
+        var player = new PlayerViewModel(playback, new IdlePicker(), new ImmediateScheduler(), new TickOnceClock(), session);
+        var recorded = new RecordingHost();
+        var sync = new RemoteControlSync(player, playlist, recorded, new ImmediateScheduler());
+
+        var published = Assert.Single(recorded.Updates);
+        Assert.Equal(new[] { "Choir", "Sunday" }, published.Playlists);
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.EnqueuePlaylist, name: "Choir"));
+        await WaitUntil(() => playlist.Items.Count == 1);
+        Assert.Equal("Gamma", playlist.Items[0].Title);
+        Assert.False(playlist.Items[0].IsCurrent);
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayPlaylist, name: "Sunday"));
+        await WaitUntil(() => playlist.Items.Count == 2 && playlist.Items.Any(item => item.IsCurrent));
+        Assert.Equal("Alpha", playlist.Items[0].Title);
+        Assert.Equal("Beta", playlist.Items[1].Title);
+        Assert.True(playlist.Items[0].IsCurrent);
+        sync.Close();
+        player.Dispose();
     }
 
     /// <summary>
@@ -912,7 +961,9 @@ public class RemoteControlTests
             string tokenApply,
             string tokenBad,
             string clearPlaylist,
-            string clearConfirm)
+            string clearConfirm,
+            string openPlaylist,
+            string playlists)
         {
         }
 
@@ -974,7 +1025,9 @@ public class RemoteControlTests
             string tokenApply,
             string tokenBad,
             string clearPlaylist,
-            string clearConfirm)
+            string clearConfirm,
+            string openPlaylist,
+            string playlists)
         {
         }
 

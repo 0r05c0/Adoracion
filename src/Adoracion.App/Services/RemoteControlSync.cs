@@ -243,7 +243,21 @@ public sealed class RemoteControlSync
             case RemoteCommandKind.Clear:
                 _playlist.ClearPlaylist();
                 break;
+            case RemoteCommandKind.PlayPlaylist:
+                _ = PlaySavedPlaylistAsync(command.Name);
+                break;
+            case RemoteCommandKind.EnqueuePlaylist:
+                _playlist.EnqueueSavedPlaylist(command.Name);
+                break;
         }
+    }
+
+    private async System.Threading.Tasks.Task PlaySavedPlaylistAsync(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+
+        await _playlist.PlaySavedPlaylistAsync(name);
     }
 
     private async System.Threading.Tasks.Task PlayLibraryAsync(string tabId, int index)
@@ -319,14 +333,15 @@ public sealed class RemoteControlSync
     {
         var rows = Rows();
         var tabs = LibraryTabs();
+        var playlists = _playlist.ListSavedPlaylists();
         var volume = _player.Volume;
         var shuffle = _playlist.IsShuffleOn;
         if (_playlist.Items.Count == 0)
-            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, 0, 0, volume, shuffle, rows, tabs);
+            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, 0, 0, volume, shuffle, rows, tabs, playlists);
 
         var current = CurrentRow();
         if (current is null)
-            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs);
+            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs, playlists);
 
         if (IsImage(current))
         {
@@ -338,12 +353,13 @@ public sealed class RemoteControlSync
                 volume,
                 shuffle,
                 rows,
-                tabs);
+                tabs,
+                playlists);
         }
 
         var playing = _player.IsPlaying && IsAudioOrVideo(current);
         var state = playing ? RemotePlaybackState.Playing : RemotePlaybackState.Paused;
-        return new RemoteSnapshot(state, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs);
+        return new RemoteSnapshot(state, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs, playlists);
     }
 
     private List<RemoteRow> Rows()

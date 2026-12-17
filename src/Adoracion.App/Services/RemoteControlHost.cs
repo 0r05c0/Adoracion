@@ -63,6 +63,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private string _tokenBad = "That code is not active. Create a new pairing code.";
     private string _clearPlaylist = "Clear playlist";
     private string _clearConfirm = "Clear the playlist?";
+    private string _openPlaylist = "Open playlist";
+    private string _playlists = "PLAYLISTS";
     private string? _page;
     private byte[]? _favicon;
     private RemoteSnapshot? _snapshot;
@@ -194,7 +196,9 @@ public sealed class RemoteControlHost : IRemoteControlHost
         string tokenApply,
         string tokenBad,
         string clearPlaylist,
-        string clearConfirm)
+        string clearConfirm,
+        string openPlaylist,
+        string playlists)
     {
         lock (_gate)
         {
@@ -208,6 +212,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
                 : tokenBad;
             _clearPlaylist = string.IsNullOrEmpty(clearPlaylist) ? "Clear playlist" : clearPlaylist;
             _clearConfirm = string.IsNullOrEmpty(clearConfirm) ? "Clear the playlist?" : clearConfirm;
+            _openPlaylist = string.IsNullOrEmpty(openPlaylist) ? "Open playlist" : openPlaylist;
+            _playlists = string.IsNullOrEmpty(playlists) ? "PLAYLISTS" : playlists;
         }
     }
 
@@ -455,6 +461,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
         string tokenBad;
         string clearPlaylist;
         string clearConfirm;
+        string openPlaylist;
+        string playlistsLabel;
         lock (_gate)
         {
             upNext = _upNext;
@@ -465,6 +473,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
             tokenBad = _tokenBad;
             clearPlaylist = _clearPlaylist;
             clearConfirm = _clearConfirm;
+            openPlaylist = _openPlaylist;
+            playlistsLabel = _playlists;
         }
 
         var copy = JsonSerializer.Serialize(new Dictionary<string, string>
@@ -476,7 +486,9 @@ public sealed class RemoteControlHost : IRemoteControlHost
             ["tokenApply"] = tokenApply,
             ["tokenBad"] = tokenBad,
             ["clearPlaylist"] = clearPlaylist,
-            ["clearConfirm"] = clearConfirm
+            ["clearConfirm"] = clearConfirm,
+            ["openPlaylist"] = openPlaylist,
+            ["playlists"] = playlistsLabel
         });
         var html = PageTemplate().Replace("__COPY__", copy, StringComparison.Ordinal);
         WriteStatus(

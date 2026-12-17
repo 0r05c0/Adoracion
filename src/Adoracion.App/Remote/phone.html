@@ -294,10 +294,11 @@ function submitToken(value) {
     pairError.classList.add("open");
     return;
   }
+  var payload = /^\d{6}$/.test(value) ? { pin: value } : { k: value };
   fetch("/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ k: value }),
+    body: JSON.stringify(payload),
     credentials: "same-origin"
   }).then(function (response) {
     if (!response.ok) throw new Error("bad");

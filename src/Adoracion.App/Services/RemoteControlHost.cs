@@ -43,23 +43,34 @@ public sealed class RemoteControlHost : IRemoteControlHost
     ];
 
     private readonly object _gate = new();
+    private readonly Func<DateTime> _utcNow;
     private readonly List<NetworkStream> _events = new();
     private readonly List<TcpListener> _listeners = new();
     private readonly List<TcpListener> _captives = new();
     private int _generation;
     private int _captiveGeneration;
     private string _token = string.Empty;
+    private string _pairPin = string.Empty;
+    private DateTime _pairPinExpiresUtc;
+    private int _pairPinAttempts;
     private const string TokenCookie = "adoracion_k";
     private string _upNext = "UP NEXT";
     private string _trackFormat = "{0} Tracks";
     private string _offline = "You're offline — Reconnect";
-    private string _tokenPrompt = "Enter the code from Settings";
+    private string _tokenPrompt = "Enter the pairing code from Settings";
     private string _tokenApply = "Connect";
-    private string _tokenBad = "That code is not active. Scan the QR again or enter a new one.";
+    private string _tokenBad = "That code is not active. Create a new pairing code.";
     private string? _page;
     private RemoteSnapshot? _snapshot;
     private List<string> _addresses = new();
     private string? _captiveUrl;
+
+    /// <summary>
+    /// Creates the host.
+    /// </summary>
+    /// <param name="utcNow">The clock for pairing PIN expiry. Tests pass this.</param>
+    public RemoteControlHost(Func<DateTime>? utcNow = null) =>
+        _utcNow = utcNow ?? (() => DateTime.UtcNow);
 
     /// <inheritdoc />
     public event EventHandler<RemoteCommand>? CommandReceived;
@@ -130,6 +141,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
             captives = new List<TcpListener>(_captives);
             _captives.Clear();
             _token = string.Empty;
+            ClearPairPinLocked();
             _captiveUrl = null;
             streams = new List<NetworkStream>(_events);
             _events.Clear();
@@ -177,12 +189,34 @@ public sealed class RemoteControlHost : IRemoteControlHost
             _upNext = string.IsNullOrEmpty(upNext) ? "UP NEXT" : upNext;
             _trackFormat = string.IsNullOrEmpty(trackFormat) ? "{0} Tracks" : trackFormat;
             _offline = string.IsNullOrEmpty(offline) ? "You're offline — Reconnect" : offline;
-            _tokenPrompt = string.IsNullOrEmpty(tokenPrompt) ? "Enter the code from Settings" : tokenPrompt;
+            _tokenPrompt = string.IsNullOrEmpty(tokenPrompt) ? "Enter the pairing code from Settings" : tokenPrompt;
             _tokenApply = string.IsNullOrEmpty(tokenApply) ? "Connect" : tokenApply;
             _tokenBad = string.IsNullOrEmpty(tokenBad)
-                ? "That code is not active. Scan the QR again or enter a new one."
+                ? "That code is not active. Create a new pairing code."
                 : tokenBad;
         }
+    }
+
+    /// <inheritdoc />
+    public string BeginPairPin()
+    {
+        lock (_gate)
+        {
+            if (_token.Length == 0)
+                return string.Empty;
+
+            _pairPin = RemoteCode.PairPin();
+            _pairPinExpiresUtc = _utcNow().Add(RemoteCode.PairPinLifetime);
+            _pairPinAttempts = 0;
+            return _pairPin;
+        }
+    }
+
+    /// <inheritdoc />
+    public void ClearPairPin()
+    {
+        lock (_gate)
+            ClearPairPinLocked();
     }
 
     /// <inheritdoc />
@@ -430,8 +464,19 @@ public sealed class RemoteControlHost : IRemoteControlHost
 
     private void WriteSession(NetworkStream stream, string body, string token)
     {
-        var offered = ReadSessionToken(body);
-        if (offered is null || !TokenEquals(offered, token))
+        var session = ReadSession(body);
+        string? grant = null;
+        if (session.Pin is not null)
+        {
+            lock (_gate)
+                grant = RedeemPairPinLocked(session.Pin, token);
+        }
+        else if (session.Token is not null && TokenEquals(session.Token, token))
+        {
+            grant = token;
+        }
+
+        if (grant is null)
         {
             WriteStatus(stream, 403, "application/json", null, Encoding.UTF8.GetBytes("{\"ok\":false}"), keepAlive: false);
             return;
@@ -441,9 +486,40 @@ public sealed class RemoteControlHost : IRemoteControlHost
             stream,
             204,
             "text/plain",
-            TokenCookie + "=" + Uri.EscapeDataString(offered) + "; Path=/; SameSite=Strict",
+            TokenCookie + "=" + Uri.EscapeDataString(grant) + "; Path=/; SameSite=Strict",
             Array.Empty<byte>(),
             keepAlive: false);
+    }
+
+    private string? RedeemPairPinLocked(string pin, string token)
+    {
+        if (_pairPin.Length == 0 || token.Length == 0)
+            return null;
+
+        if (_utcNow() >= _pairPinExpiresUtc)
+        {
+            ClearPairPinLocked();
+            return null;
+        }
+
+        if (!TokenEquals(pin, _pairPin))
+        {
+            _pairPinAttempts++;
+            if (_pairPinAttempts >= RemoteCode.PairPinMaxAttempts)
+                ClearPairPinLocked();
+
+            return null;
+        }
+
+        ClearPairPinLocked();
+        return token;
+    }
+
+    private void ClearPairPinLocked()
+    {
+        _pairPin = string.Empty;
+        _pairPinExpiresUtc = default;
+        _pairPinAttempts = 0;
     }
 
     private static void WriteServiceWorker(NetworkStream stream)
@@ -668,22 +744,26 @@ public sealed class RemoteControlHost : IRemoteControlHost
         return null;
     }
 
-    private static string? ReadSessionToken(string body)
+    private static (string? Token, string? Pin) ReadSession(string body)
     {
         if (string.IsNullOrWhiteSpace(body))
-            return null;
+            return (null, null);
 
         try
         {
             using var document = JsonDocument.Parse(body);
-            if (!document.RootElement.TryGetProperty("k", out var value))
-                return null;
+            string? token = null;
+            string? pin = null;
+            if (document.RootElement.TryGetProperty("k", out var tokenValue))
+                token = tokenValue.GetString();
+            if (document.RootElement.TryGetProperty("pin", out var pinValue))
+                pin = pinValue.GetString();
 
-            return value.GetString();
+            return (token, pin);
         }
         catch (JsonException)
         {
-            return null;
+            return (null, null);
         }
     }
 

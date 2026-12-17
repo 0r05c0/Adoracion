@@ -50,6 +50,9 @@ public class RemoteControlTests
 
         Assert.Equal(8, token.Length);
         Assert.Equal(10, passphrase.Length);
+        Assert.Matches(@"^\d{6}$", RemoteCode.PairPin(random));
+        Assert.Equal(TimeSpan.FromSeconds(30), RemoteCode.PairPinLifetime);
+        Assert.Equal(5, RemoteCode.PairPinMaxAttempts);
         Assert.All(token, character => Assert.Contains(character, RemoteCode.Alphabet));
         Assert.All(passphrase, character => Assert.Contains(character, RemoteCode.Alphabet));
         Assert.DoesNotContain('0', RemoteCode.Alphabet);
@@ -548,6 +551,101 @@ public class RemoteControlTests
         Assert.Equal("false", store.GetSetting(SettingKeys.RemoteEnabled, "true"));
     }
 
+    /// <summary>
+    /// A pairing PIN grants the session cookie once. A wrong PIN, an expired PIN, and a fifth miss refuse.
+    /// </summary>
+    [Fact]
+    public async Task Host_redeems_a_pairing_pin_once()
+    {
+        var now = new DateTime(2026, 4, 1, 12, 0, 0, DateTimeKind.Utc);
+        var host = new RemoteControlHost(() => now);
+        var port = FreePort();
+        try
+        {
+            Assert.Equal(string.Empty, host.BeginPairPin());
+            Assert.True(host.Start(port, ["127.0.0.1"], "abcd2345").Listening);
+            var pin = host.BeginPairPin();
+            Assert.Matches(@"^\d{6}$", pin);
+            var wrong = pin == "000000" ? "999999" : "000000";
+
+            using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + wrong + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            using var jar = new HttpClientHandler { UseCookies = true, CookieContainer = new CookieContainer() };
+            using var authed = new HttpClient(jar) { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
+            var granted = await authed.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + pin + "\"}", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.NoContent, granted.StatusCode);
+            Assert.True(granted.Headers.TryGetValues("Set-Cookie", out var cookies));
+            Assert.Contains(cookies, value => value.StartsWith("adoracion_k=abcd2345", StringComparison.Ordinal));
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + pin + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            var second = host.BeginPairPin();
+            now = now.AddSeconds(31);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + second + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            var third = host.BeginPairPin();
+            now = now.AddSeconds(-31);
+            var miss = third == "111111" ? "222222" : "111111";
+            for (var i = 0; i < RemoteCode.PairPinMaxAttempts; i++)
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                    "/session",
+                    new StringContent("{\"pin\":\"" + miss + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+            }
+
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + third + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+        }
+        finally
+        {
+            host.Stop();
+        }
+    }
+
+    /// <summary>
+    /// The pairing button shows a short PIN while listening. Turning the switch off clears it. The PIN is not stored.
+    /// </summary>
+    [Fact]
+    public void Pairing_pin_shows_while_listening_and_clears_when_off()
+    {
+        var store = new FakeSettingsStore();
+        var host = new FakeHost();
+        var page = new RemoteSettingsViewModel(
+            store,
+            host,
+            new FakeLink { Associated = true, Addresses = ["192.168.1.42"] },
+            new FakePoint());
+
+        Assert.False(page.CreatePairPinCommand.CanExecute(null));
+        page.IsEnabled = true;
+        Assert.True(page.CreatePairPinCommand.CanExecute(null));
+        Assert.False(page.ShowPairPin);
+
+        page.CreatePairPinCommand.Execute(null);
+
+        Assert.Equal("123456", page.PairPinText);
+        Assert.Equal("123456", host.PairPin);
+        Assert.True(page.ShowPairPin);
+        Assert.Equal(30, page.PairPinSecondsLeft);
+        Assert.DoesNotContain("123456", store.GetSetting(SettingKeys.RemoteEnabled, ""), StringComparison.Ordinal);
+        Assert.DoesNotContain("123456", store.GetSetting(SettingKeys.RemotePort, ""), StringComparison.Ordinal);
+
+        page.IsEnabled = false;
+        Assert.Equal(string.Empty, page.PairPinText);
+        Assert.Equal(string.Empty, host.PairPin);
+        Assert.False(page.ShowPairPin);
+        Assert.False(page.CreatePairPinCommand.CanExecute(null));
+    }
+
     private static async Task WaitUntil(Func<bool> ready)
     {
         var until = DateTime.UtcNow.AddSeconds(2);
@@ -644,6 +742,12 @@ public class RemoteControlTests
         {
         }
 
+        public string BeginPairPin() => string.Empty;
+
+        public void ClearPairPin()
+        {
+        }
+
         public bool TryStartCaptive(string phoneUrl) => false;
 
         public void Raise(RemoteCommand command) => CommandReceived?.Invoke(this, command);
@@ -656,6 +760,8 @@ public class RemoteControlTests
         public bool Listening { get; private set; }
 
         public string Token { get; private set; } = string.Empty;
+
+        public string PairPin { get; private set; } = string.Empty;
 
         public bool Captive { get; set; } = true;
 
@@ -679,6 +785,7 @@ public class RemoteControlTests
         {
             Listening = false;
             Token = string.Empty;
+            PairPin = string.Empty;
         }
 
         public void Publish(RemoteSnapshot snapshot)
@@ -688,6 +795,17 @@ public class RemoteControlTests
         public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
         {
         }
+
+        public string BeginPairPin()
+        {
+            if (Token.Length == 0)
+                return string.Empty;
+
+            PairPin = "123456";
+            return PairPin;
+        }
+
+        public void ClearPairPin() => PairPin = string.Empty;
 
         public bool TryStartCaptive(string phoneUrl) => Captive;
     }

@@ -89,6 +89,18 @@ public interface IRemoteControlHost
     void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad);
 
     /// <summary>
+    /// Starts a short-lived 6-digit pairing PIN. The phone trades it for the real token.
+    /// Empty when the host is not listening.
+    /// </summary>
+    /// <returns>The PIN, or an empty string.</returns>
+    string BeginPairPin();
+
+    /// <summary>
+    /// Clears any active pairing PIN.
+    /// </summary>
+    void ClearPairPin();
+
+    /// <summary>
     /// Listens on port 80 and redirects captive-portal probes to <paramref name="phoneUrl"/>.
     /// A failed bind returns false and does not throw. Those paths are not served on the remote port.
     /// </summary>

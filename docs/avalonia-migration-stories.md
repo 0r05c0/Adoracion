@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars from the playback port. The playing row shows an animated mark. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. Story 46 publishes now playing to the Windows media flyout and to Linux desktop shells, and accepts play, pause, stop, next, previous, and seek from those shells. Story 47 serves a phone remote on the local network while a Remote Control switch in Settings is on, and that page shows a QR code for the phone. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars from the playback port. The playing row shows an animated mark. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. Story 46 publishes now playing to the Windows media flyout and to Linux desktop shells, and accepts play, pause, stop, next, previous, and seek from those shells. Story 47 serves a phone remote on the local network while a Remote Control switch in Settings is on, and that page shows a QR code for the phone. Story 48 replaces the operator window with an always-on-top mini player. An arrow the other way brings the operator window back. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -251,12 +251,14 @@ A skinnable control is a lookless `TemplatedControl`. It owns no layout. The `Co
 | `TransportBar` | 27b | `PlayerViewModel` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | see story 27b |
 | `PlaylistToolbar` | 27b | `PlaylistViewModel` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | see story 27b |
 | `SettingsShell` | 27c | `SettingsViewModel` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage` |
+| `MiniPlayer` | 48 | `PlayerViewModel`, with playlist properties on the control | `PART_DragArea`, `PART_Count`, `PART_Rows`, `PART_NowPlaying`, `PART_Seek`, `PART_Elapsed`, `PART_Duration`, `PART_Return`, `PART_Previous`, `PART_PlayPause`, `PART_Next`, `PART_Shuffle` | see story 48 |
 
 ### Icons
 
 - `Icons.axaml` is a `ResourceDictionary` of `StreamGeometry` resources. It copies the 36 WPF icons with the same key names and the same path data from `https://raw.githubusercontent.com/0r05c0/Adoracion/master/Themes/Icons.xaml`. Each WPF `<PathGeometry x:Key="X" Figures="..."/>` becomes `<StreamGeometry x:Key="X">...</StreamGeometry>` with the same data string.
 - Keys: `AppIcon`, `DesktopWindowsIcon`, `ExpandMoreIcon`, `MonitorIcon`, `LayoutIcon`, `SettingsIcon`, `MinimizeIcon`, `MaximizeIcon`, `CloseIcon`, `SkipPreviousIcon`, `PlayArrowIcon`, `StopIcon`, `SkipNextIcon`, `VolumeDownIcon`, `VolumeUpIcon`, `VolumeMuteIcon`, `PauseIcon`, `FolderIcon`, `LanguageIcon`, `PaletteIcon`, `InfoIcon`, `DeleteIcon`, `AddIcon`, `LightModeIcon`, `DarkModeIcon`, `SearchIcon`, `SaveIcon`, `UpdateIcon`, `FolderOpenIcon`, `MusicNoteIcon`, `StarFilledIcon`, `StarOutlineIcon`, `USBIcon`, `ImageIcon`, `QuestionMarkIcon`, `ClapperboardIcon`.
 - Story 27c adds `ContrastIcon` for the Apariencia page: a 24 by 24 circle outline with the right half filled, drawn as an original path. Icon data copied from another icon set needs its license in `THIRD-PARTY-NOTICES.md`.
+- Story 48 adds `CornerArrowIcon`, `ReturnArrowIcon`, and `ShuffleIcon` as original paths on that same 24-unit grid. `CornerArrowIcon` aims up and to the right. `ReturnArrowIcon` aims down and to the left. `ShuffleIcon` is two crossing arrows.
 - Views and templates draw icons with `<PathIcon Data="{DynamicResource PlayArrowIcon}"/>`. A theme may redefine any icon key in its own resources, and the new shape replaces the default everywhere.
 
 ### View rules
@@ -2070,6 +2072,80 @@ Commands use the story 46 guards, and story 37 and story 39 stay inside the tran
 - With a station associated, the page shows the private address and does not start an access point. With no station, a fake access point starts and the page shows the Wi-Fi payload. A failed start shows the failure and still shows any ethernet address.
 - The switch defaults to off. Turning it on starts the host and reveals the QR. Turning it off stops the host and the access point and hides the QR.
 - The page ids include `remote` after `playback`. `RemoteIcon` resolves to a geometry.
+
+## Story 48 — Mini player
+
+**Branch:** `story/48-mini-player`  
+**Depends on:** 12, 27b, 37, 43, 44
+
+**User story:** As an operator, I want a small always-on-top player I can switch to, and an arrow that brings the operator window back.
+
+**Description:** The WPF app has no mini player. This story adds one. It is a second window on the same `PlayerViewModel` and the same `PlaylistViewModel` the operator window already uses. It is not a second resolve of those view models. There is no new port. `Topmost` is Avalonia's hint. Do not add a Win32 `HWND_TOPMOST` call or a Wayland layer-shell. Windows, X11, Wayland, and macOS may stack the window differently. The audience window stays visible the whole time. It is not owned by the operator window, and this story does not hide it. The card does not paint video. The audience window and the operator preview stay the only video surfaces, and the `FrameReady` path is unchanged. Story 45 stays bound to the operator window. Story 46 does not move.
+
+Opening the card hides the operator window. It does not close that window, so the playlist, the window position, and the preview stay. The return arrow shows the operator window where it was, activates it, and hides the card.
+
+`PlayerViewModel` gains `IsMiniPlayerOpen`, `ShowMiniPlayerCommand`, and `ShowOperatorCommand`. `ShowMiniPlayerCommand` sets the flag. `ShowOperatorCommand` clears it. Neither command calls `IPlaybackService`. The view model does not reference Avalonia. The window code reads the flag and shows or hides the windows.
+
+`PlaylistViewModel` gains two strings:
+
+- `CountText`, from `Label_MiniPlayerCount`. English `{0} tracks`. Spanish `{0} pistas`. `{0}` is `Items.Count`.
+- `NowPlayingTitle`. While a row is current, that row's `Title`. While stopped, `SelectedItem.Title`. Otherwise empty. `MediaFile` has no artist and no album. There is no second line under the title.
+
+**Operator window.** `TransportBar` gains `PART_MiniPlayer`, last in the right-hand cluster of `TransportBarTheme`, after `PART_Volume`, so the default skin sits it at the bottom-right of the operator window. The icon is `CornerArrowIcon`. The tooltip is `Tooltip_MiniPlayer`, English "Mini player", Spanish "Reproductor pequeño". The command is `ShowMiniPlayerCommand`.
+
+**Window.** `MiniPlayerWindow` is created once in `OpenAudience`, beside the operator window, and kept for the life of that window. `desktop.MainWindow` stays the operator window. The card is a lookless `MiniPlayer` with `MiniPlayerTheme` in section 6 of `DarkTheme.axaml`. The window background is transparent. The card paints `PanelBackground`, a 1 px `BorderColor` outline, and `Radius_Window`. The playing row and the round play button use `Primary`. No hex in the view.
+
+- `SystemDecorations="None"` and `WindowDecorations="None"`.
+- `Topmost="True"`.
+- `CanResize="False"`.
+- `Size_MiniPlayerWidth` is 380, in section 4, so a skin can change the width. The row list fits about four rows and scrolls. When the current row changes, that row stays in view.
+- `ShowInTaskbar="True"` while the card is showing, so the app keeps a taskbar button after the operator window hides. `ShowInTaskbar="False"` while the card is hidden, so it is not a second button.
+- The header is `PART_DragArea`. Pressing it starts `BeginMoveDrag`, the same way `TitleBar` does. The first show sits 24 px in from the bottom-right of the work area on the screen that held the operator window. Hiding the card stores that `PixelPoint`. The next show uses the stored point, moved back inside the work area when the screen no longer contains it.
+- The same `OperatorHotkeys` instance `OpenAudience` already builds is attached to the card, so playback keys keep working while the operator window is hidden.
+- A window the operator window owns is hidden with it and shown again with it. Settings and the playlist dialog are owned windows. Hiding them does not call `Close`. `SettingsWindow` disposes its view model on `Closed`, so this path must not close it.
+- `Closing` on the card cancels and runs `ShowOperatorCommand`. It does not quit. The operator window's close button is still how the app exits. That close, and app exit, close the card for real so a hidden card cannot keep `ShutdownMode.OnLastWindowClose` alive.
+
+**Card, top to bottom.** The glow in the reference picture is the desktop behind the window.
+
+- Header: the word Adoracion on the left, and `PART_Count` (`CountText`) on the right.
+- `PART_Rows` lists `Items`. A row is the index, the title, and `DurationText`. The playing row binds `ShowsBars`: the index hides and the three bars from story 44 show, on a `Primary` highlight. Those bars animate on their own. They do not follow levels. A single click sets `SelectedItem`. A double-click calls `PlayRowAsync`. A drag does not reorder this list. There is no star, no remove button, and no type icon. A missing file still uses `MissingBackground`. `PlayRowAsync` is unchanged, including the story 43 missing-file dialog. An empty list shows `EmptyText`.
+- A divider, then `PART_NowPlaying`: `NowPlayingTitle` only.
+- `PART_Seek`: the slider bound two-way to `CurrentTimeMs`, with `Maximum` from the seek maximum the transport already uses. `PART_Elapsed` is `CurrentTimeText`. `PART_Duration` is `DurationText`. The seek row stays visible.
+- Control row, left to right: `PART_Return` (`ReturnArrowIcon`, `ShowOperatorCommand`, tooltip `Tooltip_RestoreWindow`, English "Operator window", Spanish "Ventana del operador"), `PART_Previous`, `PART_PlayPause` (`Button.round-large`, `PlayArrowIcon` or `PauseIcon` from `IsPlaying`, `TogglePlayPauseCommand`), `PART_Next`, and `PART_Shuffle`. Shuffle is a `ToggleButton` bound two-way to `IsShuffleOn`, drawn with `ShuffleIcon`. There is no stop button and no volume slider on this card. Those stay on the operator transport. The reference picture draws the outward arrow in the left slot. The card uses `ReturnArrowIcon`, the opposite direction, because that button brings the operator window back.
+
+`MiniPlayer`'s data context is `PlayerViewModel`. Playlist values are styled properties the window sets from the shared `PlaylistViewModel`, and the template reads them with `TemplateBinding`: `Items`, `NowPlayingTitle`, `CountText`, `IsShuffleOn`, `PreviousCommand`, and `NextCommand`. Previous and next are the playlist commands `TransportBar` already uses. This is the same split story 27b uses for previous and next.
+
+The three icons are original `StreamGeometry` values in `Icons.axaml`, on the 24-unit grid. Do not copy them from an icon set. `CornerArrowIcon` points up and to the right. `ReturnArrowIcon` points down and to the left. `ShuffleIcon` is two arrows that cross.
+
+**Reference:**
+
+![Mini player](reference/mini-player.png)
+
+**WPF sources:** none.
+
+**Avalonia destination:** `MiniPlayer`, `MiniPlayerWindow`, `MiniPlayerTheme`, `PART_MiniPlayer` on `TransportBar`, the three icons, `IsMiniPlayerOpen` and the two commands on `PlayerViewModel`, `CountText` and `NowPlayingTitle` on `PlaylistViewModel`, and the show/hide wiring in `OpenAudience`. Keys in `resources/Languages.json`. The `TransportBar` and `MiniPlayer` rows in `docs/themes.md`.
+
+**Acceptance criteria:**
+
+- `ShowMiniPlayerCommand` sets `IsMiniPlayerOpen` and hides the operator window without closing it. `ShowOperatorCommand` clears the flag, shows the operator window, and hides the card. Neither command calls the playback port.
+- The audience window stays visible in both states.
+- `PART_MiniPlayer` is the last control in the transport's right-hand cluster and uses `CornerArrowIcon`. `PART_Return` uses `ReturnArrowIcon`.
+- The card is borderless, topmost, and not resizable. It is in the taskbar only while it is showing.
+- Closing the card restores the operator window and does not exit. Closing the operator window closes the card.
+- An owned settings window that is open hides with the operator window and returns with it. Its `Closed` handler does not run.
+- A row shows the index, the title, and the duration. The playing row shows `ShowsBars` and hides the index. `NowPlayingTitle` is that row while it is current, and the selected row while stopped. No binding path is `Artist` or `Album`.
+- The control row is return, previous, play/pause, next, shuffle. Seek shows the elapsed time and the duration. Shuffle still writes the session flag.
+- `docs/themes.md` lists `PART_MiniPlayer` on `TransportBar`, and the `MiniPlayer` parts and bindable names from this story.
+- The new views follow the view rules.
+
+**Required tests:**
+
+- View model, with a fake playback port: `ShowMiniPlayerCommand` sets `IsMiniPlayerOpen` and does not call play, pause, stop, or seek. `ShowOperatorCommand` clears the flag and does not call the port. `NowPlayingTitle` is the current row while one is current, and the selected row while stopped. `CountText` follows `Items.Count`. Setting `IsShuffleOn` still writes the session flag.
+- Headless: `PART_MiniPlayer` exists and its icon is `CornerArrowIcon`. The card's `PART_Return` icon is `ReturnArrowIcon`. The card window has no system decorations, `Topmost` is true, and `CanResize` is false. `ShowInTaskbar` is true while the card is showing and false while it is hidden.
+- Showing the card hides the operator window and leaves it unclosed. The return command shows the operator window and hides the card. An audience window opened beside them stays visible either way.
+- Closing the card restores the operator window. Closing the operator window closes the card. A settings window shown with the operator window as owner is hidden and shown again, and it is not closed.
+- A row shows the index, the title, and the duration. The playing row shows the bars and hides the index. The large title is that row. The control row order is return, previous, play/pause, next, shuffle.
+- The view-rules scan passes for the new AXAML.
 
 ## Future: macOS
 

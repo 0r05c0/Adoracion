@@ -53,6 +53,8 @@ Already in the repo, and not a finished story:
 
 Story 36: the Linux Flatpak. Story 38, favorite marks, is still open.
 
+Story 48, the mini player, is specified and not started. Opening it hides the operator window and shows an always-on-top card. The opposite arrow brings the operator window back. The audience window stays visible.
+
 Story 33 landed: the updates page compares the assembly version with the latest stable release on `0r05c0/Experimental-adoracion`. A higher tag, including a leading `v`, is an update. An equal, lower, or unreadable tag is not. A source that throws is no update. Linux and Flatpak both run the check and show the new tag. Flatpak adds that Flatpak installs the update. Neither installs. Windows offers install, and the compare does not call the installer. The Windows script waits for the process and copies the zip. Tests do not run that script. A dev build is version `0.0.0.0`. A tagged publish stamps the tag without the `v`.
 
 Story 46 landed: now playing is published to the Windows media flyout and to Linux MPRIS. The port is `ISystemMediaService`. macOS registers a no-op. Play, pause, toggle, stop, next, previous, and seek run that transport command once. An empty playlist disables every control. A held image stays stopped, keeps its title, and enables stop. A track change publishes immediately, and a playing position inside the same second waits. The Windows flyout shows Adoracion: the process AppUserModelID is set before the first window, and a Start Menu shortcut carries the same id. Tests use a fake port and do not open a window, combase, or a session bus. The thumbnail toolbar stays a separate adapter.

@@ -113,6 +113,19 @@ public class StartupTests
     }
 
     /// <summary>
+    /// Windows registers the hosted network, Linux registers NetworkManager, and Flatpak and macOS refuse.
+    /// </summary>
+    [Fact]
+    public void Access_point_is_unavailable_inside_flatpak_and_on_macos()
+    {
+        Assert.Equal(StartupSelection.Windows, StartupSelection.AccessPoint(windows: true, linux: false, flatpak: false));
+        Assert.Equal(StartupSelection.Linux, StartupSelection.AccessPoint(windows: false, linux: true, flatpak: false));
+        Assert.Equal(StartupSelection.Null, StartupSelection.AccessPoint(windows: false, linux: false, flatpak: false));
+        Assert.Equal(StartupSelection.Null, StartupSelection.AccessPoint(windows: true, linux: false, flatpak: true));
+        Assert.Equal(StartupSelection.Null, StartupSelection.AccessPoint(windows: false, linux: true, flatpak: true));
+    }
+
+    /// <summary>
     /// Flatpak is its own channel. A Windows or Linux id is used only when that variable is empty.
     /// </summary>
     [Fact]

@@ -1,0 +1,731 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Adoracion.App.Services;
+using Adoracion.App.ViewModels;
+using Adoracion.Core.Interfaces;
+using Adoracion.Core.Media;
+using Adoracion.Core.Playlists;
+using Adoracion.Core.Remote;
+using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
+using Adoracion.Core.Tests.Fakes;
+
+namespace Adoracion.Core.Tests;
+
+/// <summary>
+/// The phone remote. Tests listen on loopback only. They do not open a window, a radio, or a media engine.
+/// </summary>
+public class RemoteControlTests
+{
+    /// <summary>
+    /// A token avoids look-alike characters. A port outside 1–65535 becomes 8765. Public addresses are not listen addresses.
+    /// </summary>
+    [Fact]
+    public void Codes_and_listen_addresses_follow_the_rules()
+    {
+        var random = new Random(7);
+        var token = RemoteCode.Token(random);
+        var passphrase = RemoteCode.Passphrase(new Random(7));
+
+        Assert.Equal(8, token.Length);
+        Assert.Equal(10, passphrase.Length);
+        Assert.All(token, character => Assert.Contains(character, RemoteCode.Alphabet));
+        Assert.All(passphrase, character => Assert.Contains(character, RemoteCode.Alphabet));
+        Assert.DoesNotContain('0', RemoteCode.Alphabet);
+        Assert.DoesNotContain('O', RemoteCode.Alphabet);
+        Assert.DoesNotContain('1', RemoteCode.Alphabet);
+        Assert.DoesNotContain('l', RemoteCode.Alphabet);
+        Assert.DoesNotContain('I', RemoteCode.Alphabet);
+        Assert.Matches(@"^DIRECT-Adoracion-\d{4}$", RemoteCode.Ssid(new Random(3)));
+        Assert.Equal("WIFI:T:WPA;S:Net;P:secret;;", RemoteCode.WifiPayload("Net", "secret"));
+        Assert.Equal(8765, RemoteCode.PortOrDefault(null));
+        Assert.Equal(8765, RemoteCode.PortOrDefault("0"));
+        Assert.Equal(8765, RemoteCode.PortOrDefault("70000"));
+        Assert.Equal(80, RemoteCode.PortOrDefault("80"));
+        Assert.True(RemoteCode.IsListenAddress("127.0.0.1"));
+        Assert.True(RemoteCode.IsListenAddress("10.1.2.3"));
+        Assert.True(RemoteCode.IsListenAddress("172.16.0.1"));
+        Assert.True(RemoteCode.IsListenAddress("172.31.255.1"));
+        Assert.True(RemoteCode.IsListenAddress("192.168.1.1"));
+        Assert.False(RemoteCode.IsListenAddress("172.15.0.1"));
+        Assert.False(RemoteCode.IsListenAddress("172.32.0.1"));
+        Assert.False(RemoteCode.IsListenAddress("8.8.8.8"));
+        Assert.False(RemoteCode.IsListenAddress("not-an-address"));
+    }
+
+    /// <summary>
+    /// A known command keeps its numbers. Volume is clamped. A bad body, an unknown command, and a negative index do nothing.
+    /// </summary>
+    [Fact]
+    public void Reader_accepts_known_commands_and_drops_the_rest()
+    {
+        Assert.Equal(RemoteCommandKind.Play, RemoteCommandReader.Read("{\"command\":\"play\"}")!.Kind);
+        Assert.Equal(RemoteCommandKind.Pause, RemoteCommandReader.Read("{\"command\":\"pause\"}")!.Kind);
+        Assert.Equal(RemoteCommandKind.Toggle, RemoteCommandReader.Read("{\"command\":\"toggle\"}")!.Kind);
+        Assert.Equal(RemoteCommandKind.Stop, RemoteCommandReader.Read("{\"command\":\"stop\"}")!.Kind);
+        Assert.Equal(RemoteCommandKind.Next, RemoteCommandReader.Read("{\"command\":\"next\"}")!.Kind);
+        Assert.Equal(RemoteCommandKind.Previous, RemoteCommandReader.Read("{\"command\":\"previous\"}")!.Kind);
+        Assert.Equal(12_000, RemoteCommandReader.Read("{\"command\":\"seek\",\"positionMs\":12000}")!.PositionMs);
+        Assert.Equal(0, RemoteCommandReader.Read("{\"command\":\"setVolume\",\"volume\":-4}")!.Volume);
+        Assert.Equal(100, RemoteCommandReader.Read("{\"command\":\"setVolume\",\"volume\":140}")!.Volume);
+        Assert.Equal(40, RemoteCommandReader.Read("{\"command\":\"setVolume\",\"volume\":40}")!.Volume);
+        Assert.Equal(0, RemoteCommandReader.Read("{\"command\":\"playIndex\",\"index\":0}")!.Index);
+        Assert.True(RemoteCommandReader.Read("{\"command\":\"shuffle\",\"enabled\":true}")!.Enabled);
+        Assert.False(RemoteCommandReader.Read("{\"command\":\"shuffle\",\"enabled\":false}")!.Enabled);
+
+        Assert.Null(RemoteCommandReader.Read(null));
+        Assert.Null(RemoteCommandReader.Read(""));
+        Assert.Null(RemoteCommandReader.Read("[]"));
+        Assert.Null(RemoteCommandReader.Read("{"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"fly\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"seek\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"setVolume\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playIndex\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"playIndex\",\"index\":-1}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"shuffle\"}"));
+    }
+
+    /// <summary>
+    /// A track, state, volume, shuffle, or row change is sent at once. A playing position waits one second.
+    /// </summary>
+    [Fact]
+    public void Pace_holds_a_playing_position_inside_the_same_second()
+    {
+        var pace = new RemotePace();
+        var playing = Snapshot(RemotePlaybackState.Playing, "Hymn", 0);
+
+        Assert.True(pace.Accepts(playing, 0));
+        Assert.False(pace.Accepts(Snapshot(RemotePlaybackState.Playing, "Hymn", 400), 500));
+        Assert.True(pace.Accepts(Snapshot(RemotePlaybackState.Playing, "Hymn", 1_200), 1_000));
+        Assert.True(pace.Accepts(Snapshot(RemotePlaybackState.Paused, "Hymn", 1_200), 1_000));
+        Assert.True(pace.Accepts(Snapshot(RemotePlaybackState.Paused, "Hymn", 1_200, volume: 20), 1_050));
+        Assert.True(pace.Accepts(Snapshot(RemotePlaybackState.Paused, "Hymn", 1_200, volume: 20, shuffle: true), 1_050));
+        Assert.True(pace.Accepts(Snapshot(RemotePlaybackState.Paused, "Other", 1_200, volume: 20, shuffle: true), 1_050));
+        var withRow = Snapshot(RemotePlaybackState.Paused, "Other", 1_200, volume: 20, shuffle: true, rows: [new RemoteRow(0, "Other", "1:00", true)]);
+        Assert.True(pace.Accepts(withRow, 1_050));
+        Assert.False(pace.Accepts(withRow, 1_200));
+    }
+
+    /// <summary>
+    /// The JSON snapshot has the phone fields and no artist or album.
+    /// </summary>
+    [Fact]
+    public void Snapshot_json_has_rows_and_no_artist_or_album()
+    {
+        var json = Snapshot(
+            RemotePlaybackState.Playing,
+            "Hymn",
+            1_500,
+            rows: [new RemoteRow(0, "Hymn", "3:00", true)]).ToJson();
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        Assert.Equal("playing", root.GetProperty("state").GetString());
+        Assert.Equal("Hymn", root.GetProperty("title").GetString());
+        Assert.Equal(1_500, root.GetProperty("positionMs").GetInt64());
+        Assert.Equal(90_000, root.GetProperty("durationMs").GetInt64());
+        Assert.Equal(80, root.GetProperty("volume").GetInt32());
+        Assert.False(root.GetProperty("shuffle").GetBoolean());
+        var row = Assert.Single(root.GetProperty("rows").EnumerateArray());
+        Assert.Equal(0, row.GetProperty("index").GetInt32());
+        Assert.Equal("Hymn", row.GetProperty("title").GetString());
+        Assert.Equal("3:00", row.GetProperty("durationText").GetString());
+        Assert.True(row.GetProperty("current").GetBoolean());
+        Assert.False(root.TryGetProperty("artist", out _));
+        Assert.False(root.TryGetProperty("album", out _));
+        Assert.DoesNotContain("artist", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("album", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Loopback serves the page only with the token. A public address is not bound. Captive paths stay off this port.
+    /// </summary>
+    [Fact]
+    public async Task Host_refuses_a_bad_token_and_serves_the_phone_page_on_loopback()
+    {
+        var host = new RemoteControlHost();
+        var port = FreePort();
+        try
+        {
+            var mixed = host.Start(port, ["8.8.8.8", "127.0.0.1"], "abcd2345");
+            Assert.True(mixed.Listening);
+
+            using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/?k=wrongkey")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/generate_204?k=abcd2345")).StatusCode);
+
+            var page = await client.GetStringAsync("/?k=abcd2345");
+            Assert.Contains("id=\"up-next\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"track-count\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"now-title\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"seek\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"elapsed\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"duration\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"search\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"volume\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"shuffle\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"previous\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"play\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"next\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"repeat\" disabled", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("album", page, StringComparison.OrdinalIgnoreCase);
+
+            RemoteCommand? received = null;
+            host.CommandReceived += (_, command) => received = command;
+            var posted = await client.PostAsync(
+                "/command?k=abcd2345",
+                new StringContent("{\"command\":\"seek\",\"positionMs\":12000}", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.NoContent, posted.StatusCode);
+            Assert.Equal(RemoteCommandKind.Seek, received!.Kind);
+            Assert.Equal(12_000, received.PositionMs);
+            var ignored = await client.PostAsync(
+                "/command?k=abcd2345",
+                new StringContent("{\"command\":\"fly\"}", Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.NoContent, ignored.StatusCode);
+            Assert.Equal(RemoteCommandKind.Seek, received.Kind);
+
+            var blocked = new RemoteControlHost();
+            var failure = blocked.Start(port, ["127.0.0.1"], "zzzzzzzz");
+            Assert.False(failure.Listening);
+            Assert.False(string.IsNullOrEmpty(failure.Error));
+            Assert.DoesNotContain("zzzzzzzz", failure.Error, StringComparison.Ordinal);
+            var nowhere = host.Start(port, ["8.8.8.8"], "abcd2345");
+            Assert.False(nowhere.Listening);
+        }
+        finally
+        {
+            host.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Playing, paused, stopped, and a held image publish the session, including the rows.
+    /// A playing position inside the same second is not published again.
+    /// </summary>
+    [Fact]
+    public async Task Sync_publishes_states_rows_and_holds_the_playhead()
+    {
+        var recorded = new RecordingHost();
+        using var pair = Pair();
+        long now = 5_000;
+        pair.Playback.Duration = 90_000;
+        pair.Playlist.Add(Audio("Hymn"));
+        pair.Playlist.Add(Audio("Next"));
+        var sync = new RemoteControlSync(pair.Player, pair.Playlist, recorded, new ImmediateScheduler(), () => now);
+
+        var idle = recorded.Updates[^1];
+        Assert.Equal(RemotePlaybackState.Stopped, idle.State);
+        Assert.Equal(string.Empty, idle.Title);
+        Assert.Equal(2, idle.Rows.Count);
+        Assert.DoesNotContain(idle.Rows, row => row.Current);
+
+        pair.Player.TogglePlayPauseCommand.Execute(null);
+        var playing = recorded.Updates[^1];
+        Assert.Equal(RemotePlaybackState.Playing, playing.State);
+        Assert.Equal("Hymn", playing.Title);
+        Assert.Equal(0, playing.Rows[0].Index);
+        Assert.True(playing.Rows[0].Current);
+        Assert.False(playing.Rows[1].Current);
+
+        var count = recorded.Updates.Count;
+        pair.Player.CurrentTimeMs = 1_500;
+        Assert.Equal(count, recorded.Updates.Count);
+        now = 6_000;
+        pair.Player.CurrentTimeMs = 2_500;
+        Assert.Equal(count + 1, recorded.Updates.Count);
+        Assert.Equal(2_500, recorded.Updates[^1].PositionMs);
+
+        pair.Player.TogglePlayPauseCommand.Execute(null);
+        Assert.Equal(RemotePlaybackState.Paused, recorded.Updates[^1].State);
+        Assert.Equal("Hymn", recorded.Updates[^1].Title);
+
+        pair.Player.StopCommand.Execute(null);
+        var stopped = recorded.Updates[^1];
+        Assert.Equal(RemotePlaybackState.Stopped, stopped.State);
+        Assert.Equal(string.Empty, stopped.Title);
+
+        await pair.Playlist.PlayFromLibraryAsync(Image("slide.png"));
+        var held = recorded.Updates[^1];
+        Assert.Equal(RemotePlaybackState.Stopped, held.State);
+        Assert.Equal("Slide", held.Title);
+        Assert.Contains(held.Rows, row => row.Title == "Slide" && row.Current);
+        sync.Close();
+    }
+
+    /// <summary>
+    /// Each phone command runs the matching transport command once. Seek, volume, and a row carry their numbers.
+    /// </summary>
+    [Fact]
+    public void Commands_follow_the_transport_guards()
+    {
+        var recorded = new RecordingHost();
+        using var pair = Pair();
+        pair.Playback.Duration = 90_000;
+        pair.Playlist.Add(Audio("One"));
+        pair.Playlist.Add(Audio("Two"));
+        var sync = new RemoteControlSync(pair.Player, pair.Playlist, recorded, new ImmediateScheduler());
+        pair.Playlist.SelectedItem = pair.Playlist.Items[0];
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Play));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Play));
+        Assert.Equal("One", pair.Playlist.Items.Single(item => item.IsCurrent).Title);
+        Assert.Single(pair.Playback.Calls, call => call == "play:one.mp3");
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayIndex, index: 9));
+        Assert.Equal("One", pair.Playlist.Items.Single(item => item.IsCurrent).Title);
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Pause));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Pause));
+        Assert.Equal(1, pair.Playback.Calls.Count(call => call == "pause"));
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Toggle));
+        Assert.True(pair.Player.IsPlaying);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Seek, positionMs: 12_000));
+        Assert.Equal(12_000, pair.Player.CurrentTimeMs);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.SetVolume, volume: 40));
+        Assert.Equal(40, pair.Player.Volume);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Shuffle, enabled: true));
+        Assert.True(pair.Playlist.IsShuffleOn);
+
+        var beforeNext = pair.Playback.Calls.Count;
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Next));
+        Assert.True(pair.Playback.Calls.Count > beforeNext);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Previous));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Stop));
+        Assert.False(pair.Player.IsPlaying);
+
+        pair.Playback.Duration = 0;
+        pair.Player.TogglePlayPauseCommand.Execute(null);
+        var time = pair.Player.CurrentTimeMs;
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Seek, positionMs: 4_000));
+        Assert.Equal(time, pair.Player.CurrentTimeMs);
+
+        pair.Player.StopCommand.Execute(null);
+        var stoppedAt = pair.Player.CurrentTimeMs;
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Seek, positionMs: 9_000));
+        Assert.Equal(stoppedAt, pair.Player.CurrentTimeMs);
+        sync.Close();
+    }
+
+    /// <summary>
+    /// playIndex starts that row. A missing file keeps the playing row and shows the dialog.
+    /// </summary>
+    [Fact]
+    public async Task PlayIndex_starts_the_row_and_a_missing_file_stays_put()
+    {
+        var recorded = new RecordingHost();
+        using var pair = Pair(path => path != "gone.mp3");
+        pair.Playlist.Add(Audio("One"));
+        pair.Playlist.Add(Audio("Gone", "gone.mp3"));
+        pair.Playlist.Add(Audio("Three"));
+        var sync = new RemoteControlSync(pair.Player, pair.Playlist, recorded, new ImmediateScheduler());
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayIndex, index: 2));
+        await WaitUntil(() => pair.Playlist.Items[2].IsCurrent);
+        Assert.True(pair.Playlist.Items[2].IsCurrent);
+        Assert.Contains(pair.Playback.Calls, call => call.Contains("three.mp3", StringComparison.Ordinal));
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.PlayIndex, index: 1));
+        await WaitUntil(() => pair.Playlist.Items[1].IsMissing);
+        Assert.True(pair.Playlist.Items[2].IsCurrent);
+        Assert.True(pair.Playlist.Items[1].IsMissing);
+        Assert.Equal(1, pair.Dialogs.Errors);
+        sync.Close();
+    }
+
+    /// <summary>
+    /// A held image ignores seek.
+    /// </summary>
+    [Fact]
+    public async Task Seek_is_ignored_for_a_held_image()
+    {
+        var recorded = new RecordingHost();
+        using var pair = Pair();
+        pair.Playback.Duration = 90_000;
+        var sync = new RemoteControlSync(pair.Player, pair.Playlist, recorded, new ImmediateScheduler());
+        await pair.Playlist.PlayFromLibraryAsync(Image("slide.png"));
+
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Seek, positionMs: 4_000));
+
+        Assert.Equal(0, pair.Player.CurrentTimeMs);
+        sync.Close();
+    }
+
+    /// <summary>
+    /// The switch defaults to off. On reveals the QR. Off stops the host and the access point and hides it.
+    /// </summary>
+    [Fact]
+    public void Switch_starts_and_stops_the_host()
+    {
+        var store = new FakeSettingsStore();
+        var host = new FakeHost();
+        var link = new FakeLink { Associated = true, Addresses = ["192.168.1.42"] };
+        var point = new FakePoint();
+        var page = new RemoteSettingsViewModel(store, host, link, point);
+
+        Assert.False(page.IsEnabled);
+        Assert.Equal("8765", page.Port);
+        Assert.Null(page.QrPng);
+        Assert.Null(page.WifiQrPng);
+        Assert.Equal(string.Empty, page.AddressText);
+        Assert.Equal(string.Empty, page.PassphraseText);
+        Assert.Equal(0, host.Starts);
+
+        page.IsEnabled = true;
+
+        Assert.True(page.IsEnabled);
+        Assert.True(host.Listening);
+        Assert.NotNull(page.QrPng);
+        Assert.Contains("192.168.1.42:8765", page.AddressText, StringComparison.Ordinal);
+        Assert.Contains("192.168.1.42:8765", page.UrlText, StringComparison.Ordinal);
+        Assert.Contains("?k=", page.UrlText, StringComparison.Ordinal);
+        Assert.Null(page.WifiQrPng);
+        Assert.Null(page.WifiPayload);
+        Assert.Equal(0, point.Starts);
+        Assert.Equal("true", store.GetSetting(SettingKeys.RemoteEnabled, "false"));
+        var token = TokenOf(page.UrlText);
+        Assert.DoesNotContain(token, store.GetSetting(SettingKeys.RemoteEnabled, ""), StringComparison.Ordinal);
+        Assert.DoesNotContain(token, store.GetSetting(SettingKeys.RemotePort, ""), StringComparison.Ordinal);
+
+        page.IsEnabled = false;
+
+        Assert.False(host.Listening);
+        Assert.Null(page.QrPng);
+        Assert.Equal(string.Empty, page.AddressText);
+        Assert.Equal(string.Empty, page.PassphraseText);
+        Assert.False(point.Up);
+        Assert.Equal("false", store.GetSetting(SettingKeys.RemoteEnabled, "true"));
+    }
+
+    /// <summary>
+    /// A saved "on" waits for the operator window. A saved port outside the range is 8765. Changing the port replaces the token.
+    /// </summary>
+    [Fact]
+    public void Saved_switch_starts_later_and_a_new_port_replaces_the_token()
+    {
+        var store = new FakeSettingsStore();
+        store.SetSetting(SettingKeys.RemoteEnabled, "true");
+        store.SetSetting(SettingKeys.RemotePort, "99999");
+        var host = new FakeHost();
+        var page = new RemoteSettingsViewModel(store, host, new FakeLink { Associated = true, Addresses = ["10.0.0.8"] }, new FakePoint());
+
+        Assert.True(page.IsEnabled);
+        Assert.Equal("8765", page.Port);
+        Assert.Equal(0, host.Starts);
+        Assert.Null(page.QrPng);
+
+        page.StartSaved();
+
+        Assert.True(host.Listening);
+        Assert.NotNull(page.QrPng);
+        var first = TokenOf(page.UrlText);
+        page.Port = "9000";
+        Assert.NotEqual(first, TokenOf(page.UrlText));
+        Assert.Contains(":9000/", page.UrlText, StringComparison.Ordinal);
+        Assert.Equal("9000", store.GetSetting(SettingKeys.RemotePort, ""));
+        Assert.DoesNotContain(first, store.GetSetting(SettingKeys.RemotePort, ""), StringComparison.Ordinal);
+        Assert.DoesNotContain(TokenOf(page.UrlText), store.GetSetting(SettingKeys.RemoteEnabled, ""), StringComparison.Ordinal);
+
+        page.Port = "nope";
+        Assert.Equal("9000", page.Port);
+    }
+
+    /// <summary>
+    /// A joined station does not start an access point. No station shows the Wi-Fi payload. A failed start keeps the ethernet address.
+    /// </summary>
+    [Fact]
+    public void Access_point_follows_the_station_and_keeps_ethernet()
+    {
+        var joined = new RemoteSettingsViewModel(
+            new FakeSettingsStore(),
+            new FakeHost(),
+            new FakeLink { Associated = true, Addresses = ["192.168.1.42"] },
+            new FakePoint());
+        joined.IsEnabled = true;
+        Assert.Contains("192.168.1.42", joined.AddressText, StringComparison.Ordinal);
+        Assert.Null(joined.WifiPayload);
+
+        var point = new FakePoint
+        {
+            Result = WirelessStart.Ready("DIRECT-Adoracion-0042", "abcdefghij", "10.42.0.1")
+        };
+        var open = new RemoteSettingsViewModel(
+            new FakeSettingsStore(),
+            new FakeHost { Captive = false },
+            new FakeLink { Associated = false, Addresses = ["192.168.0.20"] },
+            point);
+        open.IsEnabled = true;
+
+        Assert.Equal(1, point.Starts);
+        Assert.True(point.Up);
+        Assert.Equal("WIFI:T:WPA;S:DIRECT-Adoracion-0042;P:abcdefghij;;", open.WifiPayload);
+        Assert.NotNull(open.WifiQrPng);
+        Assert.NotNull(open.QrPng);
+        Assert.Contains("10.42.0.1:8765", open.UrlText, StringComparison.Ordinal);
+        Assert.Contains("192.168.0.20:8765", open.AddressText, StringComparison.Ordinal);
+        Assert.Equal("The browser will not open by itself. Scan the page code.", open.CaptiveText);
+        Assert.Equal("abcdefghij", open.PassphraseText);
+
+        open.IsEnabled = false;
+        Assert.False(point.Up);
+        Assert.Null(open.WifiQrPng);
+        Assert.Null(open.QrPng);
+        Assert.Equal(string.Empty, open.PassphraseText);
+
+        var failed = new FakePoint { Result = WirelessStart.Failed("No radio") };
+        var ethernet = new RemoteSettingsViewModel(
+            new FakeSettingsStore(),
+            new FakeHost(),
+            new FakeLink { Associated = false, Addresses = ["192.168.0.20"] },
+            failed);
+        ethernet.IsEnabled = true;
+
+        Assert.Equal("No radio", ethernet.AccessPointError);
+        Assert.Contains("192.168.0.20:8765", ethernet.AddressText, StringComparison.Ordinal);
+        Assert.NotNull(ethernet.QrPng);
+        Assert.Null(ethernet.WifiPayload);
+        Assert.False(failed.Up);
+    }
+
+    /// <summary>
+    /// A failed bind turns the switch off, stores that, and does not throw.
+    /// </summary>
+    [Fact]
+    public void Failed_bind_turns_the_switch_off()
+    {
+        var store = new FakeSettingsStore();
+        var host = new FakeHost { Result = RemoteListenResult.Failed("The port is taken.") };
+        var page = new RemoteSettingsViewModel(store, host, new FakeLink { Associated = true }, new FakePoint());
+
+        page.IsEnabled = true;
+
+        Assert.False(page.IsEnabled);
+        Assert.Equal("The port is taken.", page.HostError);
+        Assert.Null(page.QrPng);
+        Assert.Equal("false", store.GetSetting(SettingKeys.RemoteEnabled, "true"));
+    }
+
+    private static async Task WaitUntil(Func<bool> ready)
+    {
+        var until = DateTime.UtcNow.AddSeconds(2);
+        while (!ready() && DateTime.UtcNow < until)
+            await Task.Delay(10);
+
+        Assert.True(ready());
+    }
+
+    private static string TokenOf(string url)
+    {
+        var query = new Uri(url).Query.TrimStart('?');
+        return query.Split('&').Select(part => part.Split('=', 2)).Single(part => part[0] == "k")[1];
+    }
+
+    private static int FreePort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    private static RemoteSnapshot Snapshot(
+        RemotePlaybackState state,
+        string title,
+        long positionMs,
+        int volume = 80,
+        bool shuffle = false,
+        IReadOnlyList<RemoteRow>? rows = null) =>
+        new(state, title, positionMs, 90_000, volume, shuffle, rows ?? []);
+
+    private static OperatorPair Pair(Func<string?, bool>? fileExists = null)
+    {
+        var playback = new FakePlaybackService();
+        var session = new PlaylistSession();
+        var dialogs = new CountingDialogs();
+        var playlist = new PlaylistViewModel(session, playback, dialogs, fileExists: fileExists ?? (_ => true));
+        var player = new PlayerViewModel(playback, new IdlePicker(), new ImmediateScheduler(), new TickOnceClock(), session);
+        return new OperatorPair(player, playlist, playback, dialogs);
+    }
+
+    private static MediaFile Audio(string name, string? path = null) => new()
+    {
+        Name = name,
+        FilePath = path ?? name.ToLowerInvariant() + ".mp3",
+        Type = MediaType.Audio
+    };
+
+    private static MediaFile Image(string path) => new()
+    {
+        Name = "Slide",
+        FilePath = path,
+        Type = MediaType.Image
+    };
+
+    private sealed class OperatorPair : IDisposable
+    {
+        public OperatorPair(PlayerViewModel player, PlaylistViewModel playlist, FakePlaybackService playback, CountingDialogs dialogs)
+        {
+            Player = player;
+            Playlist = playlist;
+            Playback = playback;
+            Dialogs = dialogs;
+        }
+
+        public PlayerViewModel Player { get; }
+
+        public PlaylistViewModel Playlist { get; }
+
+        public FakePlaybackService Playback { get; }
+
+        public CountingDialogs Dialogs { get; }
+
+        public void Dispose() => Player.Dispose();
+    }
+
+    private sealed class RecordingHost : IRemoteControlHost
+    {
+        public List<RemoteSnapshot> Updates { get; } = new();
+
+        public event EventHandler<RemoteCommand>? CommandReceived;
+
+        public RemoteListenResult Start(int port, IReadOnlyList<string> listenAddresses, string token) => RemoteListenResult.Ok();
+
+        public void Stop()
+        {
+        }
+
+        public void Publish(RemoteSnapshot snapshot) => Updates.Add(snapshot);
+
+        public void SetPage(string upNext, string trackFormat)
+        {
+        }
+
+        public bool TryStartCaptive(string phoneUrl) => false;
+
+        public void Raise(RemoteCommand command) => CommandReceived?.Invoke(this, command);
+    }
+
+    private sealed class FakeHost : IRemoteControlHost
+    {
+        public int Starts { get; private set; }
+
+        public bool Listening { get; private set; }
+
+        public string Token { get; private set; } = string.Empty;
+
+        public bool Captive { get; set; } = true;
+
+        public RemoteListenResult Result { get; set; } = RemoteListenResult.Ok();
+
+        public event EventHandler<RemoteCommand>? CommandReceived
+        {
+            add { }
+            remove { }
+        }
+
+        public RemoteListenResult Start(int port, IReadOnlyList<string> listenAddresses, string token)
+        {
+            Starts++;
+            Token = token;
+            Listening = Result.Listening;
+            return Result;
+        }
+
+        public void Stop()
+        {
+            Listening = false;
+            Token = string.Empty;
+        }
+
+        public void Publish(RemoteSnapshot snapshot)
+        {
+        }
+
+        public void SetPage(string upNext, string trackFormat)
+        {
+        }
+
+        public bool TryStartCaptive(string phoneUrl) => Captive;
+    }
+
+    private sealed class FakeLink : IWirelessLink
+    {
+        public bool Associated { get; set; }
+
+        public IReadOnlyList<string> Addresses { get; set; } = [];
+
+        public bool IsStationAssociated => Associated;
+
+        public IReadOnlyList<string> PrivateAddresses => Addresses;
+    }
+
+    private sealed class FakePoint : IWirelessAccessPoint
+    {
+        public int Starts { get; private set; }
+
+        public bool Up { get; private set; }
+
+        public WirelessStart Result { get; set; } = WirelessStart.Failed("down");
+
+        public WirelessStart Start()
+        {
+            Starts++;
+            Up = Result.Started;
+            return Result;
+        }
+
+        public void Stop() => Up = false;
+    }
+
+    private sealed class CountingDialogs : IDialogService
+    {
+        public int Errors { get; private set; }
+
+        public Task<DialogOutcome> ConfirmAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> AlertAsync(string message, string title) => Task.FromResult(DialogOutcome.Dismiss);
+
+        public Task<DialogOutcome> ShowErrorAsync(string message, string title)
+        {
+            Errors++;
+            return Task.FromResult(DialogOutcome.Accept);
+        }
+    }
+
+    private sealed class IdlePicker : IFilePickerService
+    {
+        public Task<string?> PickMediaFileAsync() => Task.FromResult<string?>(null);
+    }
+
+    private sealed class TickOnceClock : IPlaybackClock
+    {
+        public void Start(Action tick) => tick();
+
+        public void Stop()
+        {
+        }
+    }
+}

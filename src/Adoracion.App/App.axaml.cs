@@ -23,6 +23,7 @@ using Adoracion.Core.Localization;
 using Adoracion.Core.Themes;
 using Adoracion.Core.Media;
 using Adoracion.Core.Shell;
+using Adoracion.Core.Remote;
 using Adoracion.Infrastructure.Settings;
 using Adoracion.Core.Updates;
 using Adoracion.Infrastructure.Updates;
@@ -62,6 +63,16 @@ namespace Adoracion.App
                     StartupSelection.Windows => new WindowsSystemMediaService(),
                     StartupSelection.Linux => new LinuxSystemMediaService(),
                     _ => new NullSystemMediaService()
+                });
+            var flatpak = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FLATPAK_ID"));
+            services.AddSingleton<IRemoteControlHost, RemoteControlHost>();
+            services.AddSingleton<IWirelessLink, NetworkWirelessLink>();
+            services.AddSingleton<IWirelessAccessPoint>(_ =>
+                StartupSelection.AccessPoint(windows, linux, flatpak) switch
+                {
+                    StartupSelection.Windows => new WindowsWirelessAccessPoint(),
+                    StartupSelection.Linux => new LinuxWirelessAccessPoint(),
+                    _ => new UnavailableWirelessAccessPoint()
                 });
             services.AddSingleton<IDriveSource>(_ => StartupSelection.Drives(windows) == StartupSelection.Windows
                 ? (IDriveSource)new WindowsDriveSource()
@@ -108,6 +119,12 @@ namespace Adoracion.App
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 LibraryViewModel? operatorLibrary = null;
+                var remoteSettings = new RemoteSettingsViewModel(
+                    provider.GetRequiredService<ISettingsStore>(),
+                    provider.GetRequiredService<IRemoteControlHost>(),
+                    provider.GetRequiredService<IWirelessLink>(),
+                    provider.GetRequiredService<IWirelessAccessPoint>(),
+                    provider.GetRequiredService<Translations>());
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 EarlySplash.Report(SplashStartup.Settings);
@@ -186,7 +203,8 @@ namespace Adoracion.App
                                 updateChannel,
                                 translations,
                                 installer: updateInstaller,
-                                ui: provider.GetRequiredService<IUiScheduler>()));
+                                ui: provider.GetRequiredService<IUiScheduler>()),
+                            remoteSettings);
                     });
 
                     EarlySplash.Report(SplashStartup.Media);
@@ -238,11 +256,22 @@ namespace Adoracion.App
                             playlist,
                             provider.GetRequiredService<ISystemMediaService>(),
                             provider.GetRequiredService<IUiScheduler>());
+                        var remoteSync = new RemoteControlSync(
+                            transport,
+                            playlist,
+                            provider.GetRequiredService<IRemoteControlHost>(),
+                            provider.GetRequiredService<IUiScheduler>());
                         mainWindow.Closed += (_, _) =>
                         {
                             taskbar.Close();
                             systemMedia.Close();
+                            remoteSync.Close();
+                            remoteSettings.Dispose();
                         };
+                    }
+                    else
+                    {
+                        mainWindow.Closed += (_, _) => remoteSettings.Dispose();
                     }
 
                     var audience = provider.GetRequiredService<AudienceViewModel>();
@@ -328,8 +357,14 @@ namespace Adoracion.App
                     mainWindow.Show();
                     mediaWindow.Show();
                     EarlySplash.Close();
-                    desktop.Exit += (_, _) => provider.Dispose();
+                    desktop.Exit += (_, _) =>
+                    {
+                        remoteSettings.Stop();
+                        provider.Dispose();
+                    };
                     desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
+                    // The splash has closed. A saved switch starts the host only after that.
+                    remoteSettings.StartSaved();
                 }
             }
 

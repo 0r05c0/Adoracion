@@ -34,6 +34,7 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.0" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.92.0" />
   </ItemGroup>
 
@@ -61,6 +62,7 @@
     <AvaloniaXaml Remove="Themes\**" />
     <AvaloniaResource Include="Themes\**" />
     <AvaloniaResource Include="adoracion-icon.ico" />
+    <EmbeddedResource Include="Remote\phone.html" LogicalName="Adoracion.App.Remote.phone.html" />
   </ItemGroup>
 
 </Project>

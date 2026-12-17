@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adoracion</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0B0E14; color: #f4f7fb; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; justify-content: center; }
+  main { width: min(440px, 100%); min-height: 100%; padding: 22px 20px 32px; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; }
+  .mark { width: 36px; height: 36px; border-radius: 10px; background: #3B82F6; display: grid; place-items: center; flex: none; }
+  .mark svg { width: 18px; height: 18px; fill: #fff; }
+  h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: 0.2px; }
+  .tools { margin-left: auto; display: flex; gap: 8px; }
+  .tools button, .transport button { border: 0; background: #1c2433; color: #d5dbe6; border-radius: 14px; width: 42px; height: 42px; display: grid; place-items: center; }
+  .tools button svg, .transport button svg { width: 18px; height: 18px; fill: currentColor; }
+  #search, #volume { display: none; width: 100%; margin-top: 14px; background: #141a24; color: #f4f7fb; border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; }
+  #volume { accent-color: #3B82F6; }
+  .open { display: block !important; }
+  .card { margin-top: 22px; background: #151b27; border-radius: 28px; padding: 18px 14px 10px; }
+  .list-head { display: flex; justify-content: space-between; align-items: center; color: #9aa6b8; font-size: 12px; letter-spacing: 1.4px; padding: 0 8px 10px; }
+  #up-next { font-weight: 700; }
+  #rows { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: transparent; color: inherit; text-align: left; width: 100%; border: 0; font: inherit; }
+  .row.on { background: #3B82F6; }
+  .row .num { color: #8b97a8; font-variant-numeric: tabular-nums; text-align: center; }
+  .row.on .num { color: #fff; }
+  .row .name { font-weight: 700; }
+  .row .sub { color: #8b97a8; font-size: 13px; min-height: 1em; font-weight: 500; }
+  .row.on .sub { color: rgba(255,255,255,0.82); }
+  .row .len { color: #c5d0de; font-variant-numeric: tabular-nums; }
+  .bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 16px; }
+  .bars i { display: block; width: 3px; height: 14px; border-radius: 2px; background: #fff; transform-origin: center bottom; animation: bob 0.9s ease-in-out infinite; }
+  .bars i:nth-child(2) { animation-delay: 0.15s; }
+  .bars i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bob { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+  .now { margin-top: auto; padding-top: 36px; text-align: center; }
+  #now-title { font-size: 28px; font-weight: 800; margin: 0; min-height: 1.2em; }
+  #now-line { color: #8b97a8; min-height: 1.2em; margin-top: 6px; }
+  .times { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: #9aa6b8; font-variant-numeric: tabular-nums; font-size: 13px; }
+  #seek { flex: 1; accent-color: #3B82F6; height: 4px; }
+  .transport { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 22px; }
+  #play { width: 72px; height: 72px; border-radius: 50%; background: #3B82F6; color: #fff; box-shadow: 0 8px 28px rgba(59,130,246,0.45); }
+  #play svg { width: 28px; height: 28px; }
+  button:disabled { opacity: 0.35; }
+  #repeat { cursor: default; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+    </div>
+    <h1>Adoracion</h1>
+    <div class="tools">
+      <button type="button" id="search-toggle" aria-label="Search">
+        <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      </button>
+      <button type="button" id="overflow" aria-label="More">
+        <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 .001-4.001A2 2 0 0 0 12 8zm0 2a2 2 0 1 0 .001 4.001A2 2 0 0 0 12 10zm0 6a2 2 0 1 0 .001 4.001A2 2 0 0 0 12 16z"/></svg>
+      </button>
+    </div>
+  </header>
+  <input id="search" type="search" placeholder="Search">
+  <input id="volume" type="range" min="0" max="100" value="80">
+  <section class="card">
+    <div class="list-head">
+      <span id="up-next"></span>
+      <span id="track-count"></span>
+    </div>
+    <div id="rows"></div>
+  </section>
+  <section class="now">
+    <p id="now-title"></p>
+    <div id="now-line"></div>
+    <div class="times">
+      <span id="elapsed">0:00</span>
+      <input id="seek" type="range" min="0" max="0" value="0" disabled>
+      <span id="duration">0:00</span>
+    </div>
+    <div class="transport">
+      <button type="button" id="shuffle" disabled aria-label="Shuffle">
+        <svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+      </button>
+      <button type="button" id="previous" disabled aria-label="Previous">
+        <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+      </button>
+      <button type="button" id="play" disabled aria-label="Play">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button type="button" id="next" disabled aria-label="Next">
+        <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+      </button>
+      <button type="button" id="repeat" disabled aria-label="Repeat">
+        <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+      </button>
+    </div>
+  </section>
+</main>
+<script>
+var copy = { upNext: __UP_NEXT__, tracks: __TRACKS__ };
+var token = new URLSearchParams(location.search).get("k") || "";
+var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [] };
+var query = "";
+var dragging = false;
+var playGlyph = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+var pauseGlyph = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+
+document.getElementById("up-next").textContent = copy.upNext;
+document.getElementById("search-toggle").addEventListener("click", function () {
+  document.getElementById("search").classList.toggle("open");
+  document.getElementById("volume").classList.remove("open");
+});
+document.getElementById("overflow").addEventListener("click", function () {
+  document.getElementById("volume").classList.toggle("open");
+  document.getElementById("search").classList.remove("open");
+});
+document.getElementById("search").addEventListener("input", function (event) {
+  query = event.target.value.toLowerCase();
+  drawRows();
+});
+document.getElementById("volume").addEventListener("change", function (event) {
+  send({ command: "setVolume", volume: Number(event.target.value) });
+});
+var seek = document.getElementById("seek");
+seek.addEventListener("pointerdown", function () { dragging = true; });
+seek.addEventListener("change", function () {
+  dragging = false;
+  send({ command: "seek", positionMs: Number(seek.value) });
+});
+document.getElementById("shuffle").addEventListener("click", function () {
+  send({ command: "shuffle", enabled: !snapshot.shuffle });
+});
+document.getElementById("previous").addEventListener("click", function () { send({ command: "previous" }); });
+document.getElementById("play").addEventListener("click", function () { send({ command: "toggle" }); });
+document.getElementById("next").addEventListener("click", function () { send({ command: "next" }); });
+
+function send(body) {
+  fetch("command?k=" + encodeURIComponent(token), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+}
+
+function clock(ms) {
+  if (!ms || ms < 0) ms = 0;
+  var total = Math.floor(ms / 1000);
+  var hours = Math.floor(total / 3600);
+  var minutes = Math.floor((total % 3600) / 60);
+  var seconds = total % 60;
+  var text = minutes + ":" + String(seconds).padStart(2, "0");
+  return hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0") : text;
+}
+
+function drawRows() {
+  var host = document.getElementById("rows");
+  host.textContent = "";
+  var rows = snapshot.rows || [];
+  rows.forEach(function (row) {
+    if (query && String(row.title || "").toLowerCase().indexOf(query) < 0) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = row.current ? "row on" : "row";
+    var mark = document.createElement("span");
+    mark.className = "num";
+    if (row.current) {
+      mark.className = "bars";
+      mark.innerHTML = "<i></i><i></i><i></i>";
+    } else {
+      mark.textContent = String((row.index || 0) + 1);
+    }
+    var text = document.createElement("span");
+    var name = document.createElement("div");
+    name.className = "name";
+    name.textContent = row.title || "";
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    text.appendChild(name);
+    text.appendChild(sub);
+    var len = document.createElement("span");
+    len.className = "len";
+    len.textContent = row.durationText || "";
+    button.appendChild(mark);
+    button.appendChild(text);
+    button.appendChild(len);
+    button.addEventListener("click", function () {
+      send({ command: "playIndex", index: row.index });
+    });
+    host.appendChild(button);
+  });
+}
+
+function apply(next) {
+  snapshot = next || snapshot;
+  var rows = snapshot.rows || [];
+  var empty = rows.length === 0;
+  document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(rows.length));
+  document.getElementById("now-title").textContent = empty ? "" : (snapshot.title || "");
+  document.getElementById("elapsed").textContent = clock(snapshot.positionMs);
+  document.getElementById("duration").textContent = clock(snapshot.durationMs);
+  var bar = document.getElementById("seek");
+  bar.max = String(snapshot.durationMs || 0);
+  if (!dragging) bar.value = String(snapshot.positionMs || 0);
+  bar.disabled = empty || !snapshot.durationMs;
+  ["shuffle", "previous", "play", "next"].forEach(function (id) {
+    document.getElementById(id).disabled = empty;
+  });
+  document.getElementById("repeat").disabled = true;
+  document.getElementById("shuffle").style.color = snapshot.shuffle ? "#3B82F6" : "";
+  document.getElementById("play").innerHTML = snapshot.state === "playing" ? pauseGlyph : playGlyph;
+  document.getElementById("play").setAttribute("aria-label", snapshot.state === "playing" ? "Pause" : "Play");
+  var slider = document.getElementById("volume");
+  if (document.activeElement !== slider && typeof snapshot.volume === "number") slider.value = String(snapshot.volume);
+  drawRows();
+}
+
+apply(snapshot);
+var stream = new EventSource("events?k=" + encodeURIComponent(token));
+stream.onmessage = function (event) {
+  apply(JSON.parse(event.data));
+};
+</script>
+</body>
+</html>

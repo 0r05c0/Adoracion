@@ -1104,6 +1104,9 @@
                                 <DataTemplate DataType="vm:PlaybackSettingsPage" x:DataType="vm:PlaybackSettingsPage">
                                     <views:PlaybackSettingsView DataContext="{Binding Settings}"/>
                                 </DataTemplate>
+                                <DataTemplate DataType="vm:RemoteSettingsViewModel">
+                                    <views:RemoteSettingsView/>
+                                </DataTemplate>
                                 <DataTemplate DataType="vm:FoldersSettingsViewModel">
                                     <views:FoldersSettingsView/>
                                 </DataTemplate>

@@ -248,6 +248,7 @@ public class RemoteControlTests
             Assert.Contains("id=\"offline\"", page, StringComparison.Ordinal);
             Assert.Contains("armOffline(false)", page, StringComparison.Ordinal);
             Assert.Contains("body: JSON.stringify({ k: token })", page, StringComparison.Ordinal);
+            Assert.Contains("location.replace(location.pathname + \"?v=\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"pair\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"token\"", page, StringComparison.Ordinal);
             Assert.Contains("class=\"pin-digit\"", page, StringComparison.Ordinal);

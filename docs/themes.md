@@ -58,11 +58,12 @@ These are the colors. Change one to recolor everything that uses it.
 
 ## Section 3 — names used by the windows
 
-Views use these names, not the palette names. Each brush follows the palette, except the gradient and `SettingsPageBackground`.
+Views use these names, not the palette names. Each brush follows the palette, except the gradient, `SettingsPageBackground`, and `AudienceBackground`.
 
 | Key | Follows | Where it shows |
 | --- | --- | --- |
 | `AppBackground` | `Palette_Background` | Operator window |
+| `AudienceBackground` | a literal black, not the palette | The audience window and the transport miniature. The area a picture or a video does not cover stays black in light mode |
 | `SettingsPageBackground` | a literal, not the palette | Settings window and page. Dark is `#111521`. Light is `#f6f6f8`. The sidebar stays `PanelBackground` |
 | `PanelBackground` | `Palette_Surface` | Cards, menus, the settings sidebar |
 | `ItemBackground` | `Palette_Surface` | List rows |
@@ -144,6 +145,7 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `ListBoxItem.settings-nav` | A settings page in the sidebar. The selected row uses `Primary` for the text and the icon, in semibold, with no fill. The pointer fills the row with `Primary` and `OnPrimary` |
 | `Border.column-header` and `TextBlock.column-header` | Playlist column titles, and the shortcut table headings |
 | `Border.card` | The splash card, the settings cards, and the transport level card |
+| `Border.card.preview` | The transport miniature. The fill stays `AudienceBackground`, so a light card color does not cover the picture |
 | `Border.keycap` | A key name on the playback shortcut list |
 | `LevelBar.level-bar` | One bar in the transport card. `Scale` comes from each `CardBars` item |
 | `Border.mini-level-bar` | One of the three bars on the playing playlist row. Add `a`, `b`, or `c` for that bar's animation |

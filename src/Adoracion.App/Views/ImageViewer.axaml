@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Adoracion.App.Views.ImageViewer">
+             x:Class="Adoracion.App.Views.ImageViewer"
+             Background="{DynamicResource AudienceBackground}">
   <Image Name="ImageControl"
          Stretch="Uniform"
          HorizontalAlignment="Stretch"

@@ -47,6 +47,8 @@
         <!-- ############################################################################### -->
         <!-- Use these names in views. They follow the palette above. -->
         <SolidColorBrush x:Key="AppBackground" Color="{DynamicResource Palette_Background}"/>
+        <!-- The audience canvas stays black. A light palette must not show beside a picture or through a frame. -->
+        <SolidColorBrush x:Key="AudienceBackground" Color="#000000"/>
         <SolidColorBrush x:Key="SettingsPageBackground" Color="#111521"/>
         <SolidColorBrush x:Key="PanelBackground" Color="{DynamicResource Palette_Surface}"/>
         <SolidColorBrush x:Key="ItemBackground" Color="{DynamicResource Palette_Surface}"/>
@@ -133,6 +135,10 @@
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <!-- The miniature keeps a black well. Border.card would paint the light surface over the picture. -->
+    <Style Selector="Border.card.preview">
+        <Setter Property="Background" Value="{DynamicResource AudienceBackground}"/>
     </Style>
     <Style Selector="TextBlock.title">
         <Setter Property="FontSize" Value="{DynamicResource FontSize_Title}"/>
@@ -970,7 +976,7 @@
                             <Button Name="PART_Next" Classes="player-control" Command="{TemplateBinding NextCommand}">
                                 <PathIcon Data="{DynamicResource SkipNextIcon}" Foreground="{DynamicResource TextPrimary}"/>
                             </Button>
-                            <Border Name="PART_Preview" Classes="card" Width="100" Height="56" Margin="16,0,0,0">
+                            <Border Name="PART_Preview" Classes="card preview" Width="100" Height="56" Margin="16,0,0,0">
                                 <controls:VideoSurface Name="PreviewSurface"/>
                             </Border>
                         </StackPanel>

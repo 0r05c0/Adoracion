@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core.Interfaces;
@@ -42,7 +43,7 @@ public sealed class Crossfade
     /// Creates the fade.
     /// </summary>
     /// <param name="playback">The playback port.</param>
-    /// <param name="settings">The store that holds the crossfade switch.</param>
+    /// <param name="settings">The store that holds the crossfade switch and the forward skip.</param>
     /// <param name="clock">Advances one volume step per tick.</param>
     public Crossfade(IPlaybackService playback, ISettingsStore settings, IPlaybackClock clock)
     {
@@ -52,10 +53,20 @@ public sealed class Crossfade
     }
 
     /// <summary>
-    /// Gets how far next and previous skip into the new item, in milliseconds.
+    /// Gets the default forward skip, in milliseconds, when <see cref="SettingKeys.CrossfadeForward"/> is missing or unreadable.
     /// Recordings often open with silence, and the fade would otherwise rise over that gap.
     /// </summary>
     public const long OpeningSkipMs = 3_000;
+
+    /// <summary>
+    /// Gets the shortest forward skip the playback page can store, in milliseconds. Zero keeps the new item at its start.
+    /// </summary>
+    public const long ForwardMinimumMs = 0;
+
+    /// <summary>
+    /// Gets the longest forward skip the playback page can store, in milliseconds.
+    /// </summary>
+    public const long ForwardMaximumMs = 10_000;
 
     /// <summary>
     /// Gets whether the crossfade setting is on.
@@ -269,13 +280,45 @@ public sealed class Crossfade
         return generation;
     }
 
+    /// <summary>
+    /// Reads how far crossfade seeks into the new item when Next replaces a playing track.
+    /// A missing or unreadable value is <see cref="OpeningSkipMs"/>.
+    /// </summary>
+    /// <param name="settings">The store that holds <see cref="SettingKeys.CrossfadeForward"/>.</param>
+    /// <returns>The skip in milliseconds, clamped to the playback-page range.</returns>
+    public static long ReadForwardMs(ISettingsStore settings)
+    {
+        if (settings is null)
+            throw new ArgumentNullException(nameof(settings));
+
+        var fallback = OpeningSkipMs.ToString(CultureInfo.InvariantCulture);
+        var text = settings.GetSetting(SettingKeys.CrossfadeForward, fallback);
+        if (string.IsNullOrWhiteSpace(text)
+            || !double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            || double.IsNaN(number)
+            || double.IsInfinity(number))
+            return OpeningSkipMs;
+
+        var rounded = (long)Math.Round(number);
+        if (rounded < ForwardMinimumMs)
+            return ForwardMinimumMs;
+        if (rounded > ForwardMaximumMs)
+            return ForwardMaximumMs;
+
+        return rounded;
+    }
+
     private void SkipOpeningSilence()
     {
-        var duration = _playback.GetDuration();
-        if (duration <= OpeningSkipMs + 1_000)
+        var skip = ReadForwardMs(_settings);
+        if (skip <= 0)
             return;
 
-        _playback.SetTime(OpeningSkipMs);
+        var duration = _playback.GetDuration();
+        if (duration <= skip + 1_000)
+            return;
+
+        _playback.SetTime(skip);
     }
 
     private async Task PlayAsync(string path, int generation)

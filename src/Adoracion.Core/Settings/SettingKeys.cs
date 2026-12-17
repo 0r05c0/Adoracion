@@ -33,6 +33,11 @@ public static class SettingKeys
     public const string Crossfade = "Crossfade";
 
     /// <summary>
+    /// Gets how many milliseconds crossfade seeks into the new item when Next replaces a playing track.
+    /// </summary>
+    public const string CrossfadeForward = "CrossfadeForward";
+
+    /// <summary>
     /// Gets the media engine key.
     /// </summary>
     public const string MediaEngine = "MediaEngine";

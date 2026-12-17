@@ -88,6 +88,11 @@ public class LibVlcPlaybackTests
         Assert.Equal(1, PcmSpeaker.PcmFormatTag);
         Assert.Equal(3, PcmSpeaker.PulseSigned16Le);
         Assert.True(PcmSpeaker.WaveHeaderMatchesDriver());
+        Assert.Equal(200, PcmSpeaker.TargetLatencyMs);
+        Assert.Equal(44100 * 2 * 2 * 200 / 1000, PcmSpeaker.LatencyBytes(44100, 2, 200));
+        Assert.True(PcmSpeaker.FitsLatency(0, 0, 80_000, 1000));
+        Assert.True(PcmSpeaker.FitsLatency(80_000, 1, 80_000, 1000));
+        Assert.False(PcmSpeaker.FitsLatency(20_000, 2, 8_000, 20_000));
     }
 
     private static bool LibVlcPresent() =>

@@ -31,8 +31,12 @@ namespace Adoracion.Infrastructure.Services
         private int _pictureWidth;
         private int _pictureHeight;
         private readonly LevelFeed _levels = new();
+        private readonly object _meterGate = new();
         private PcmSpeaker? _speaker;
         private volatile int _speakerVolume = 100;
+        private short[]? _meterPcm;
+        private bool _meterStop;
+        private Thread? _meterThread;
 
         /// <summary>
         /// Gets the four-character format passed to LibVLC. The memory audio output delivers signed 16-bit native PCM at <see cref="AudioRate"/> hertz and <see cref="AudioChannels"/> channels.
@@ -44,7 +48,6 @@ namespace Adoracion.Infrastructure.Services
 
         /// <summary>Gets the channel count the callback and the speakers share.</summary>
         internal const uint AudioChannels = 2;
-        private volatile bool _audioPaused;
         private MediaPlayer.LibVLCAudioPlayCb? _audioPlay;
         private MediaPlayer.LibVLCAudioPauseCb? _audioPause;
         private MediaPlayer.LibVLCAudioResumeCb? _audioResume;
@@ -198,13 +201,14 @@ namespace Adoracion.Infrastructure.Services
             _mediaPlayer.SetAudioFormat(AudioFormat, AudioRate, AudioChannels);
             _mediaPlayer.SetAudioCallbacks(_audioPlay, _audioPause, _audioResume, _audioFlush, _audioDrain);
             _mediaPlayer.Volume = 100;
+            StartMeter();
         }
 
         private void OnAudioPlay(IntPtr data, IntPtr samples, uint count, long pts)
         {
             try
             {
-                if (_audioPaused || samples == IntPtr.Zero || count == 0)
+                if (samples == IntPtr.Zero || count == 0)
                     return;
 
                 var frames = (int)count;
@@ -215,12 +219,10 @@ namespace Adoracion.Infrastructure.Services
                 var sampleCount = frames * channels;
                 var pcm = new short[sampleCount];
                 Marshal.Copy(samples, pcm, 0, sampleCount);
-                var floats = AudioMeter.FromSigned16(pcm);
-                // A cached chunk can be longer than a second. Measuring a prefix still moves the bars, and the speakers get the whole buffer.
-                var measured = floats.Length > 4096 * channels ? floats.AsSpan(0, 4096 * channels) : floats.AsSpan();
-                var scaled = AudioMeter.ScaleForSpeakers(floats, _speakerVolume);
-                _speaker?.Write(AudioMeter.ToSigned16(scaled));
-                _levels.Publish(AudioMeter.Measure(measured, channels, (int)AudioRate));
+                // A cached chunk can be longer than a second. The meter keeps a prefix, and the speakers get the whole buffer.
+                QueueMeter(pcm);
+                AudioMeter.ApplyVolume(pcm, _speakerVolume);
+                _speaker?.Write(pcm);
             }
             catch (Exception)
             {
@@ -230,16 +232,95 @@ namespace Adoracion.Infrastructure.Services
 
         private void OnAudioPause(IntPtr data, long pts)
         {
-            _audioPaused = true;
+            _speaker?.Pause();
             _levels.Clear();
         }
 
-        private void OnAudioResume(IntPtr data, long pts) => _audioPaused = false;
+        private void OnAudioResume(IntPtr data, long pts) => _speaker?.Resume();
 
-        private void OnAudioFlush(IntPtr data, long pts) => _levels.Clear();
+        private void OnAudioFlush(IntPtr data, long pts)
+        {
+            _speaker?.Flush();
+            _levels.Clear();
+        }
 
         private void OnAudioDrain(IntPtr data)
         {
+        }
+
+        // The spectrum stays off LibVLC's audio thread. Measuring there holds the next block, and a late block is dropped.
+        private void StartMeter()
+        {
+            _meterStop = false;
+            _meterThread = new Thread(MeterLoop)
+            {
+                IsBackground = true,
+                Name = "Adoracion audio meter"
+            };
+            _meterThread.Start();
+        }
+
+        private void QueueMeter(ReadOnlySpan<short> pcm)
+        {
+            var length = Math.Min(pcm.Length, 4096 * (int)AudioChannels);
+            if (length <= 0)
+                return;
+
+            var copy = new short[length];
+            pcm[..length].CopyTo(copy);
+            lock (_meterGate)
+            {
+                if (_meterStop)
+                    return;
+
+                _meterPcm = copy;
+                Monitor.Pulse(_meterGate);
+            }
+        }
+
+        private void MeterLoop()
+        {
+            while (true)
+            {
+                short[]? pcm;
+                lock (_meterGate)
+                {
+                    while (_meterPcm is null && !_meterStop)
+                        Monitor.Wait(_meterGate);
+
+                    if (_meterStop && _meterPcm is null)
+                        return;
+
+                    pcm = _meterPcm;
+                    _meterPcm = null;
+                }
+
+                if (pcm is null)
+                    continue;
+
+                try
+                {
+                    var floats = AudioMeter.FromSigned16(pcm);
+                    _levels.Publish(AudioMeter.Measure(floats, (int)AudioChannels, (int)AudioRate));
+                }
+                catch (Exception)
+                {
+                    // The meter thread is outside the player. A bad block leaves the speakers running.
+                }
+            }
+        }
+
+        private void StopMeter()
+        {
+            lock (_meterGate)
+            {
+                _meterStop = true;
+                _meterPcm = null;
+                Monitor.PulseAll(_meterGate);
+            }
+
+            _meterThread?.Join(TimeSpan.FromSeconds(1));
+            _meterThread = null;
         }
 
         private void AttachEvents()
@@ -330,20 +411,15 @@ namespace Adoracion.Infrastructure.Services
             if (_mediaPlayer.State == VLCState.Playing)
             {
                 _mediaPlayer.Pause();
-                _audioPaused = true;
                 _levels.Clear();
             }
             else if (_mediaPlayer.State == VLCState.Paused)
-            {
-                _audioPaused = false;
                 _mediaPlayer.Play();
-            }
         }
 
         public void Stop()
         {
             _mediaPlayer?.Stop();
-            _audioPaused = false;
             _levels.Clear();
         }
 
@@ -404,6 +480,7 @@ namespace Adoracion.Infrastructure.Services
             _libVLC?.Dispose();
             _mediaPlayer = null;
             _libVLC = null;
+            StopMeter();
             _speaker?.Dispose();
             _speaker = null;
             _levels.Clear();

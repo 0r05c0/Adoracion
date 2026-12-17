@@ -118,15 +118,6 @@ namespace Adoracion.App
                 ApplySavedTheme(provider);
                 EarlySplash.Report(SplashStartup.Interface);
 
-                SplashViewModel? splashModel = null;
-                SplashWindow? splash = null;
-                if (!EarlySplash.IsShown)
-                {
-                    splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
-                    splash = new SplashWindow { DataContext = splashModel };
-                    splash.Show();
-                }
-
                 Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background);
 
                 void BuildOperatorShell()
@@ -198,7 +189,6 @@ namespace Adoracion.App
                                 ui: provider.GetRequiredService<IUiScheduler>()));
                     });
 
-                    splashModel?.SetStatus("Splash_Hymns");
                     EarlySplash.Report(SplashStartup.Media);
                     Dispatcher.UIThread.Post(() => LoadHymns(mainWindow, playlist), DispatcherPriority.Background);
                 }
@@ -224,7 +214,6 @@ namespace Adoracion.App
                         }
                     }
 
-                    splashModel?.SetStatus("Splash_Visualizer");
                     EarlySplash.Report(SplashStartup.Visualizer);
                     Dispatcher.UIThread.Post(() => OpenAudience(mainWindow, playlist), DispatcherPriority.Background);
                 }
@@ -338,7 +327,6 @@ namespace Adoracion.App
                     desktop.MainWindow = mainWindow;
                     mainWindow.Show();
                     mediaWindow.Show();
-                    splash?.Close();
                     EarlySplash.Close();
                     desktop.Exit += (_, _) => provider.Dispose();
                     desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;

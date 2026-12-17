@@ -33,7 +33,7 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 - The app is skinnable like old Winamp: themes change colors, sizes, shapes, icons, and layout. The contract is "Themes and skins" in the stories file.
 - Built-in files: `src/Adoracion.App/Themes/DarkTheme.axaml` (complete base, six sections: metadata, palette, semantic colors, sizes and shapes, general controls, layout templates), `LightTheme.axaml` (metadata and palette only), and `Icons.axaml` (the 36 WPF icon keys as `StreamGeometry`).
 - Load order: `FluentTheme`, `Icons.axaml`, `DarkTheme.axaml`, then one override layer (`LightTheme.axaml` or a user theme). Missing keys fall back to the base.
-- Layout is skinnable through lookless controls (`SplashCard`, `OperatorLayout`, `TitleBar`, `TransportBar`, `PlaylistToolbar`, `SettingsShell`) with a `ControlTheme` keyed `<Control>Theme`.
+- Layout is skinnable through lookless controls (`OperatorLayout`, `TitleBar`, `TransportBar`, `PlaylistToolbar`, `SettingsShell`) with a `ControlTheme` keyed `<Control>Theme`.
 - User themes: `<app data>/Adoracion/Themes/<folder>/*.axaml`, found by the `ThemeName`, `ThemeAuthor`, and `ThemeMode` text, loaded with `AvaloniaRuntimeXamlLoader`. Settings keys `ThemeName` and `ThemeMode`.
 - Reference screenshots of the WPF look are in `docs/reference/`.
 
@@ -91,7 +91,7 @@ Story 27c landed: `SettingsShell` with seven placeholder pages, `ContrastIcon`, 
 
 Story 27b landed: the operator window is an `OperatorLayout` with a custom title bar, library, playlist toolbar, and transport. Control styles for those parts live in `DarkTheme.axaml`. Mute restores the volume. Previous and next play the moved row.
 
-Story 27a landed: `Themes/Icons.axaml`, `DarkTheme.axaml` sections 1 to 4 plus the splash styles and `SplashCardTheme`, and a splash window that is not shown at startup. A palette override recolors the `Primary` brush.
+Story 27a landed: `Themes/Icons.axaml` and `DarkTheme.axaml` sections 1 to 4. The splash card from that story is gone; startup uses the native splash. A palette override recolors the `Primary` brush.
 
 ## Landed
 

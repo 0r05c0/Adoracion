@@ -167,7 +167,6 @@ Bindings use the names below. Renaming one breaks skins that already use it.
 
 | Control | Theme key | Parts | Names a skin can bind |
 | --- | --- | --- | --- |
-| `SplashCard` | `SplashCardTheme` | `PART_Logo`, `PART_Title`, `PART_Status`, `PART_Progress` | `StatusText`, `IsBusy` |
 | `OperatorLayout` | `OperatorLayoutTheme` | `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, `PART_TransportSlot` | `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent` |
 | `TitleBar` | `TitleBarTheme` | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, `OpenSettingsCommand`, `Screens`, `SelectedScreen` |
 | `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_Levels`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `RemainingText`, `CardBars`, `Volume`, `IsMuted`, `ToggleMuteCommand`. Previous and next are `PreviousCommand` and `NextCommand` on the control. `PART_Levels` is the card with the time remaining and the bars. Each `CardBars` item has `Scale`. A playlist row that is playing binds `ShowsBars` in place of `Index`. The three bars animate in the theme. |

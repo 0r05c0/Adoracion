@@ -159,7 +159,7 @@ public class RemoteControlTests
     }
 
     /// <summary>
-    /// Loopback serves the page only with the token. A public address is not bound. Captive paths stay off this port.
+    /// The page opens without a token. Commands still need one. A public address is not bound.
     /// </summary>
     [Fact]
     public async Task Host_refuses_a_bad_token_and_serves_the_phone_page_on_loopback()
@@ -172,11 +172,20 @@ public class RemoteControlTests
             Assert.True(mixed.Listening);
 
             using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/?k=wrongkey")).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/generate_204?k=abcd2345")).StatusCode);
+            var open = await client.GetAsync("/");
+            Assert.Equal(HttpStatusCode.OK, open.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/generate_204")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/events")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"k\":\"wrongkey\"}", Encoding.UTF8, "application/json"))).StatusCode);
 
-            var page = await client.GetStringAsync("/?k=abcd2345");
+            var paired = await client.GetAsync("/?k=abcd2345");
+            Assert.Equal(HttpStatusCode.OK, paired.StatusCode);
+            Assert.True(paired.Headers.TryGetValues("Set-Cookie", out var cookies));
+            Assert.Contains(cookies, value => value.StartsWith("adoracion_k=", StringComparison.Ordinal));
+
+            var page = await paired.Content.ReadAsStringAsync();
             Assert.Contains("id=\"up-next\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"track-count\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"now-title\"", page, StringComparison.Ordinal);
@@ -191,22 +200,30 @@ public class RemoteControlTests
             Assert.Contains("id=\"next\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"repeat\" disabled", page, StringComparison.Ordinal);
             Assert.Contains("id=\"offline\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"pair\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"token\"", page, StringComparison.Ordinal);
             Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("album", page, StringComparison.OrdinalIgnoreCase);
             var worker = await client.GetAsync("/sw.js");
             Assert.Equal(HttpStatusCode.OK, worker.StatusCode);
-            Assert.DoesNotContain("album", page, StringComparison.OrdinalIgnoreCase);
+
+            using var jar = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var authed = new HttpClient(jar) { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
+            Assert.Equal(HttpStatusCode.NoContent, (await authed.PostAsync(
+                "/session",
+                new StringContent("{\"k\":\"abcd2345\"}", Encoding.UTF8, "application/json"))).StatusCode);
 
             RemoteCommand? received = null;
             host.CommandReceived += (_, command) => received = command;
-            var posted = await client.PostAsync(
-                "/command?k=abcd2345",
+            var posted = await authed.PostAsync(
+                "/command",
                 new StringContent("{\"command\":\"seek\",\"positionMs\":12000}", Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.NoContent, posted.StatusCode);
             Assert.Equal(RemoteCommandKind.Seek, received!.Kind);
             Assert.Equal(12_000, received.PositionMs);
-            var ignored = await client.PostAsync(
-                "/command?k=abcd2345",
+            var ignored = await authed.PostAsync(
+                "/command",
                 new StringContent("{\"command\":\"fly\"}", Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.NoContent, ignored.StatusCode);
             Assert.Equal(RemoteCommandKind.Seek, received.Kind);
@@ -623,7 +640,7 @@ public class RemoteControlTests
 
         public void Publish(RemoteSnapshot snapshot) => Updates.Add(snapshot);
 
-        public void SetPage(string upNext, string trackFormat, string offline)
+        public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
         {
         }
 
@@ -668,7 +685,7 @@ public class RemoteControlTests
         {
         }
 
-        public void SetPage(string upNext, string trackFormat, string offline)
+        public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
         {
         }
 

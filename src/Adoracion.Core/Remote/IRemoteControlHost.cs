@@ -83,7 +83,10 @@ public interface IRemoteControlHost
     /// <param name="upNext">The list heading.</param>
     /// <param name="trackFormat">The track count, with <c>{0}</c> for the number.</param>
     /// <param name="offline">The banner when the phone loses the host.</param>
-    void SetPage(string upNext, string trackFormat, string offline);
+    /// <param name="tokenPrompt">The label for entering a fresh code.</param>
+    /// <param name="tokenApply">The connect button.</param>
+    /// <param name="tokenBad">The message when the code is wrong or expired.</param>
+    void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad);
 
     /// <summary>
     /// Listens on port 80 and redirects captive-portal probes to <paramref name="phoneUrl"/>.

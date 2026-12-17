@@ -49,9 +49,13 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private int _generation;
     private int _captiveGeneration;
     private string _token = string.Empty;
+    private const string TokenCookie = "adoracion_k";
     private string _upNext = "UP NEXT";
     private string _trackFormat = "{0} Tracks";
     private string _offline = "You're offline — Reconnect";
+    private string _tokenPrompt = "Enter the code from Settings";
+    private string _tokenApply = "Connect";
+    private string _tokenBad = "That code is not active. Scan the QR again or enter a new one.";
     private string? _page;
     private RemoteSnapshot? _snapshot;
     private List<string> _addresses = new();
@@ -166,13 +170,18 @@ public sealed class RemoteControlHost : IRemoteControlHost
     }
 
     /// <inheritdoc />
-    public void SetPage(string upNext, string trackFormat, string offline)
+    public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
     {
         lock (_gate)
         {
             _upNext = string.IsNullOrEmpty(upNext) ? "UP NEXT" : upNext;
             _trackFormat = string.IsNullOrEmpty(trackFormat) ? "{0} Tracks" : trackFormat;
             _offline = string.IsNullOrEmpty(offline) ? "You're offline — Reconnect" : offline;
+            _tokenPrompt = string.IsNullOrEmpty(tokenPrompt) ? "Enter the code from Settings" : tokenPrompt;
+            _tokenApply = string.IsNullOrEmpty(tokenApply) ? "Connect" : tokenApply;
+            _tokenBad = string.IsNullOrEmpty(tokenBad)
+                ? "That code is not active. Scan the QR again or enter a new one."
+                : tokenBad;
         }
     }
 
@@ -295,9 +304,9 @@ public sealed class RemoteControlHost : IRemoteControlHost
 
     private void Handle(NetworkStream stream)
     {
-        if (!TryReadRequest(stream, out var method, out var target, out var body))
+        if (!TryReadRequest(stream, out var method, out var target, out var body, out var cookieHeader))
         {
-            WriteStatus(stream, 400, "text/plain", Array.Empty<byte>(), keepAlive: false);
+            WriteStatus(stream, 400, "text/plain", null, Array.Empty<byte>(), keepAlive: false);
             return;
         }
 
@@ -309,7 +318,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
             return;
         }
 
-        // The worker has no token. It only caches the last page so a refresh can show offline.
+        // The page and worker are public so the same address always opens the remote shell.
         if (method == "GET" && path == "/sw.js")
         {
             WriteServiceWorker(stream);
@@ -320,15 +329,22 @@ public sealed class RemoteControlHost : IRemoteControlHost
         lock (_gate)
             token = _token;
 
-        if (!TokenMatches(query, token))
+        if (method == "GET" && path == "/")
         {
-            Refuse(stream);
+            var fromQuery = QueryToken(query);
+            WritePage(stream, setCookie: fromQuery is not null && TokenEquals(fromQuery, token) ? fromQuery : null);
             return;
         }
 
-        if (method == "GET" && path == "/")
+        if (method == "POST" && path == "/session")
         {
-            WritePage(stream);
+            WriteSession(stream, body, token);
+            return;
+        }
+
+        if (!TokenAllowed(query, cookieHeader, token))
+        {
+            Refuse(stream);
             return;
         }
 
@@ -349,9 +365,9 @@ public sealed class RemoteControlHost : IRemoteControlHost
 
     private void HandleCaptive(NetworkStream stream)
     {
-        if (!TryReadRequest(stream, out _, out var target, out _))
+        if (!TryReadRequest(stream, out _, out var target, out _, out _))
         {
-            WriteStatus(stream, 400, "text/plain", Array.Empty<byte>(), keepAlive: false);
+            WriteStatus(stream, 400, "text/plain", null, Array.Empty<byte>(), keepAlive: false);
             return;
         }
 
@@ -375,23 +391,59 @@ public sealed class RemoteControlHost : IRemoteControlHost
         stream.Write(bytes, 0, bytes.Length);
     }
 
-    private void WritePage(NetworkStream stream)
+    private void WritePage(NetworkStream stream, string? setCookie)
     {
         string upNext;
         string tracks;
         string offline;
+        string tokenPrompt;
+        string tokenApply;
+        string tokenBad;
         lock (_gate)
         {
             upNext = _upNext;
             tracks = _trackFormat;
             offline = _offline;
+            tokenPrompt = _tokenPrompt;
+            tokenApply = _tokenApply;
+            tokenBad = _tokenBad;
         }
 
-        var html = PageTemplate()
-            .Replace("__UP_NEXT__", JsonSerializer.Serialize(upNext), StringComparison.Ordinal)
-            .Replace("__TRACKS__", JsonSerializer.Serialize(tracks), StringComparison.Ordinal)
-            .Replace("__OFFLINE__", JsonSerializer.Serialize(offline), StringComparison.Ordinal);
-        WriteStatus(stream, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), keepAlive: false);
+        var copy = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["upNext"] = upNext,
+            ["tracks"] = tracks,
+            ["offline"] = offline,
+            ["tokenPrompt"] = tokenPrompt,
+            ["tokenApply"] = tokenApply,
+            ["tokenBad"] = tokenBad
+        });
+        var html = PageTemplate().Replace("__COPY__", copy, StringComparison.Ordinal);
+        WriteStatus(
+            stream,
+            200,
+            "text/html; charset=utf-8",
+            setCookie is null ? null : TokenCookie + "=" + Uri.EscapeDataString(setCookie) + "; Path=/; SameSite=Strict",
+            Encoding.UTF8.GetBytes(html),
+            keepAlive: false);
+    }
+
+    private void WriteSession(NetworkStream stream, string body, string token)
+    {
+        var offered = ReadSessionToken(body);
+        if (offered is null || !TokenEquals(offered, token))
+        {
+            WriteStatus(stream, 403, "application/json", null, Encoding.UTF8.GetBytes("{\"ok\":false}"), keepAlive: false);
+            return;
+        }
+
+        WriteStatus(
+            stream,
+            204,
+            "text/plain",
+            TokenCookie + "=" + Uri.EscapeDataString(offered) + "; Path=/; SameSite=Strict",
+            Array.Empty<byte>(),
+            keepAlive: false);
     }
 
     private static void WriteServiceWorker(NetworkStream stream)
@@ -407,7 +459,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
             "var c=r.clone();caches.open('adoracion-remote').then(function(cache){cache.put(e.request,c);});" +
             "return r;}).catch(function(){return caches.match(e.request);}));" +
             "});";
-        WriteStatus(stream, 200, "application/javascript; charset=utf-8", Encoding.UTF8.GetBytes(script), keepAlive: false);
+        WriteStatus(stream, 200, "application/javascript; charset=utf-8", null, Encoding.UTF8.GetBytes(script), keepAlive: false);
     }
 
     private void WriteEvents(NetworkStream stream)
@@ -474,7 +526,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
     {
         var command = RemoteCommandReader.Read(body);
         // Answer first so a slow transport update cannot make the phone think the host is down.
-        WriteStatus(stream, 204, "text/plain", Array.Empty<byte>(), keepAlive: false);
+        WriteStatus(stream, 204, "text/plain", null, Array.Empty<byte>(), keepAlive: false);
         if (command is not null)
             CommandReceived?.Invoke(this, command);
     }
@@ -495,11 +547,17 @@ public sealed class RemoteControlHost : IRemoteControlHost
         return cached;
     }
 
-    private static bool TryReadRequest(NetworkStream stream, out string method, out string target, out string body)
+    private static bool TryReadRequest(
+        NetworkStream stream,
+        out string method,
+        out string target,
+        out string body,
+        out string cookieHeader)
     {
         method = string.Empty;
         target = string.Empty;
         body = string.Empty;
+        cookieHeader = string.Empty;
         // Bound only the request parse. The event stream must not time out while the phone stays connected.
         stream.ReadTimeout = 5000;
         try
@@ -527,6 +585,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
                 if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)
                     && int.TryParse(line.AsSpan(15).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var length))
                     contentLength = Math.Clamp(length, 0, 8192);
+                else if (line.StartsWith("Cookie:", StringComparison.OrdinalIgnoreCase))
+                    cookieHeader = line[7..].Trim();
             }
 
             if (contentLength <= 0)
@@ -565,23 +625,70 @@ public sealed class RemoteControlHost : IRemoteControlHost
         return query < 0 ? string.Empty : target[(query + 1)..];
     }
 
-    private static bool TokenMatches(string query, string token)
+    private static bool TokenAllowed(string query, string cookieHeader, string token)
     {
-        if (token.Length == 0 || query.Length == 0)
+        if (token.Length == 0)
             return false;
 
-        var parts = query.Split('&');
-        foreach (var part in parts)
+        var fromQuery = QueryToken(query);
+        if (fromQuery is not null && TokenEquals(fromQuery, token))
+            return true;
+
+        var fromCookie = CookieToken(cookieHeader);
+        return fromCookie is not null && TokenEquals(fromCookie, token);
+    }
+
+    private static string? QueryToken(string query)
+    {
+        if (query.Length == 0)
+            return null;
+
+        foreach (var part in query.Split('&'))
         {
             var split = part.Split('=', 2);
-            if (split.Length == 2
-                && string.Equals(split[0], "k", StringComparison.Ordinal)
-                && string.Equals(Uri.UnescapeDataString(split[1]), token, StringComparison.Ordinal))
-                return true;
+            if (split.Length == 2 && string.Equals(split[0], "k", StringComparison.Ordinal))
+                return Uri.UnescapeDataString(split[1]);
         }
 
-        return false;
+        return null;
     }
+
+    private static string? CookieToken(string cookieHeader)
+    {
+        if (cookieHeader.Length == 0)
+            return null;
+
+        foreach (var part in cookieHeader.Split(';'))
+        {
+            var split = part.Trim().Split('=', 2);
+            if (split.Length == 2 && string.Equals(split[0], TokenCookie, StringComparison.Ordinal))
+                return Uri.UnescapeDataString(split[1]);
+        }
+
+        return null;
+    }
+
+    private static string? ReadSessionToken(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (!document.RootElement.TryGetProperty("k", out var value))
+                return null;
+
+            return value.GetString();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool TokenEquals(string offered, string token) =>
+        string.Equals(offered, token, StringComparison.Ordinal);
 
     private static bool IsCaptivePath(string path)
     {
@@ -609,9 +716,15 @@ public sealed class RemoteControlHost : IRemoteControlHost
     }
 
     private static void Refuse(NetworkStream stream) =>
-        WriteStatus(stream, 404, "text/plain", Array.Empty<byte>(), keepAlive: false);
+        WriteStatus(stream, 404, "text/plain", null, Array.Empty<byte>(), keepAlive: false);
 
-    private static void WriteStatus(NetworkStream stream, int status, string contentType, byte[] body, bool keepAlive)
+    private static void WriteStatus(
+        NetworkStream stream,
+        int status,
+        string contentType,
+        string? setCookie,
+        byte[] body,
+        bool keepAlive)
     {
         var reason = status switch
         {
@@ -619,6 +732,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
             204 => "No Content",
             302 => "Found",
             400 => "Bad Request",
+            403 => "Forbidden",
             404 => "Not Found",
             _ => "Error"
         };
@@ -626,6 +740,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
             "HTTP/1.1 " + status.ToString(CultureInfo.InvariantCulture) + " " + reason + "\r\n" +
             "Content-Type: " + contentType + "\r\n" +
             "Content-Length: " + body.Length.ToString(CultureInfo.InvariantCulture) + "\r\n" +
+            (string.IsNullOrEmpty(setCookie) ? string.Empty : "Set-Cookie: " + setCookie + "\r\n") +
             "Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n";
         var preamble = Encoding.ASCII.GetBytes(header);
         stream.Write(preamble, 0, preamble.Length);

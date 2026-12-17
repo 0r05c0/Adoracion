@@ -85,6 +85,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     /// <summary>Gets the passphrase label.</summary>
     public string PassphraseLabel => Text("Label_RemotePassphrase", "Passphrase");
 
+    /// <summary>Gets the phone-code label.</summary>
+    public string TokenLabel => Text("Label_RemoteToken", "Code");
+
     /// <summary>
     /// Gets or sets whether the phone page is on. Off leaves nothing listening.
     /// A failed bind turns the switch off, stores that, and does not throw.
@@ -158,9 +161,13 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     private string _addressText = string.Empty;
 
-    /// <summary>Gets the URL encoded in the page QR, including the token.</summary>
+    /// <summary>Gets the URL encoded in the page QR, including the token for the first scan.</summary>
     [ObservableProperty]
     private string _urlText = string.Empty;
+
+    /// <summary>Gets the live phone code. Empty while the switch is off. It is not stored.</summary>
+    [ObservableProperty]
+    private string _tokenText = string.Empty;
 
     /// <summary>Gets the Wi-Fi QR text. Null when the access point is down.</summary>
     [ObservableProperty]
@@ -318,7 +325,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         HostError = null;
         _listening = true;
         var primary = point?.Gateway ?? FirstPrivate() ?? "127.0.0.1";
+        // The QR still carries ?k= once. The phone stores it and clears it from the address bar.
         UrlText = "http://" + primary + ":" + port.ToString() + "/?k=" + token;
+        TokenText = token;
         AddressText = AddressLines(point?.Gateway, port);
         QrPng = QrImages.Png(UrlText);
         if (point is not null)
@@ -371,6 +380,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     {
         AddressText = string.Empty;
         UrlText = string.Empty;
+        TokenText = string.Empty;
         WifiPayload = null;
         QrPng = null;
         WifiQrPng = null;
@@ -422,6 +432,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(AddressLabel));
         OnPropertyChanged(nameof(SsidLabel));
         OnPropertyChanged(nameof(PassphraseLabel));
+        OnPropertyChanged(nameof(TokenLabel));
         if (CaptiveText.Length > 0)
             CaptiveText = Text("Remote_Captive", "The browser will not open by itself. Scan the page code.");
     }
@@ -430,7 +441,10 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         _host.SetPage(
             Text("Remote_UpNext", "UP NEXT"),
             Text("Remote_Tracks", "{0} Tracks"),
-            Text("Remote_Offline", "You're offline — Reconnect"));
+            Text("Remote_Offline", "You're offline — Reconnect"),
+            Text("Remote_TokenPrompt", "Enter the code from Settings"),
+            Text("Remote_TokenApply", "Connect"),
+            Text("Remote_TokenBad", "That code is not active. Scan the QR again or enter a new one."));
 
     private bool ReadFlag(string key) =>
         string.Equals(_settings.GetSetting(key, "false"), "true", StringComparison.OrdinalIgnoreCase);

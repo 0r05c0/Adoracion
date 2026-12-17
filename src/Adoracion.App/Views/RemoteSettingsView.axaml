@@ -25,7 +25,8 @@
             <StackPanel Spacing="12">
                 <TextBlock Classes="field" Text="{Binding AddressLabel}"/>
                 <TextBlock Classes="subtitle" Text="{Binding AddressText}" TextWrapping="Wrap"/>
-                <TextBlock Classes="muted" Text="{Binding UrlText}" TextWrapping="Wrap"/>
+                <TextBlock Classes="field" Text="{Binding TokenLabel}" IsVisible="{Binding ShowQr}"/>
+                <TextBlock Classes="subtitle" Text="{Binding TokenText}" IsVisible="{Binding ShowQr}"/>
                 <Image Width="180" Height="180" HorizontalAlignment="Left"
                        Source="{Binding QrPng, Converter={StaticResource PngBytesConverter}}"
                        IsVisible="{Binding ShowQr}"/>

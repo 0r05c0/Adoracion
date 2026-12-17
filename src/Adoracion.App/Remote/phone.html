@@ -37,6 +37,38 @@
     cursor: pointer;
   }
   #offline svg { width: 22px; height: 22px; flex: none; fill: currentColor; }
+  #pair {
+    display: none;
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 18px;
+    background: #151b27;
+    gap: 12px;
+    flex-direction: column;
+  }
+  #pair.open { display: flex; }
+  #pair-label { color: #9aa6b8; font-size: 14px; }
+  #pair-error { display: none; color: #f5b041; font-size: 14px; font-weight: 600; }
+  #pair-error.open { display: block; }
+  #token {
+    width: 100%;
+    background: #141a24;
+    color: #f4f7fb;
+    border: 0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font: inherit;
+    letter-spacing: 0.08em;
+  }
+  #pair-apply {
+    border: 0;
+    background: #3B82F6;
+    color: #fff;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font: inherit;
+    font-weight: 700;
+  }
   main.is-offline #offline { display: flex; }
   main.is-offline .tools,
   main.is-offline #search,
@@ -92,6 +124,12 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.28 3.69 1 4.97l3.1 3.1A13.8 13.8 0 0 0 1.11 11.3l1.42 1.42a11.8 11.8 0 0 1 3.2-3.05l2.07 2.07A8.3 8.3 0 0 0 4.9 13.9l1.42 1.42a6.3 6.3 0 0 1 3.3-1.94l7.9 7.9 1.27-1.27L2.28 3.69zM12 19.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm7.47-4.18-1.42-1.42a6.3 6.3 0 0 0-2.6-1.4l-1.66 1.66c1.55.2 2.95.88 4.05 1.9l1.63-.74zm2.84-2.84-1.42-1.42a11.8 11.8 0 0 0-4.7-2.7l-1.7 1.7c2.3.4 4.4 1.5 6.05 3.1l1.77-.68z"/></svg>
     <span id="offline-text"></span>
   </button>
+  <form id="pair" autocomplete="off">
+    <div id="pair-label"></div>
+    <div id="pair-error"></div>
+    <input id="token" name="token" type="text" spellcheck="false" autocapitalize="off" autocomplete="one-time-code">
+    <button type="submit" id="pair-apply"></button>
+  </form>
   <input id="search" type="search" placeholder="Search">
   <input id="volume" type="range" min="0" max="100" value="80">
   <section class="card">
@@ -129,21 +167,46 @@
   </section>
 </main>
 <script>
-var copy = { upNext: __UP_NEXT__, tracks: __TRACKS__, offline: __OFFLINE__ };
-var token = new URLSearchParams(location.search).get("k") || "";
+var copy = __COPY__;
+var storageKey = "adoracion_remote_k";
+var params = new URLSearchParams(location.search);
+var fromQuery = !!params.get("k");
+var token = params.get("k") || sessionStorage.getItem(storageKey) || "";
 var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [] };
 var query = "";
 var dragging = false;
 var offline = false;
+var needToken = false;
 var stream = null;
 var offlineTimer = null;
 var playGlyph = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 var pauseGlyph = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
 var root = document.querySelector("main");
+var pair = document.getElementById("pair");
+var pairError = document.getElementById("pair-error");
+var tokenBox = document.getElementById("token");
+
+if (fromQuery) {
+  sessionStorage.setItem(storageKey, token);
+  history.replaceState(null, "", location.pathname);
+}
 
 document.getElementById("up-next").textContent = copy.upNext;
 document.getElementById("offline-text").textContent = copy.offline;
-document.getElementById("offline").addEventListener("click", reconnect);
+document.getElementById("pair-label").textContent = copy.tokenPrompt;
+document.getElementById("pair-apply").textContent = copy.tokenApply;
+document.getElementById("offline").addEventListener("click", function () {
+  if (needToken) {
+    showPair(true);
+    tokenBox.focus();
+    return;
+  }
+  reconnect();
+});
+pair.addEventListener("submit", function (event) {
+  event.preventDefault();
+  submitToken(tokenBox.value.trim());
+});
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
   document.getElementById("search").classList.toggle("open");
@@ -176,7 +239,7 @@ document.getElementById("shuffle").addEventListener("click", function () {
 document.getElementById("previous").addEventListener("click", function () { send({ command: "previous" }); });
 document.getElementById("play").addEventListener("click", function () { send({ command: "toggle" }); });
 document.getElementById("next").addEventListener("click", function () { send({ command: "next" }); });
-window.addEventListener("offline", function () { setOffline(true); });
+window.addEventListener("offline", function () { setOffline(true, false); });
 window.addEventListener("online", function () { reconnect(); });
 
 function clearOfflineTimer() {
@@ -185,37 +248,85 @@ function clearOfflineTimer() {
   offlineTimer = null;
 }
 
-function armOffline() {
+function armOffline(askToken) {
   if (offline || offlineTimer) return;
-  // EventSource fires error while it retries. Wait before showing the banner.
   offlineTimer = setTimeout(function () {
     offlineTimer = null;
     if (!navigator.onLine || !stream || stream.readyState !== EventSource.OPEN)
-      setOffline(true);
+      setOffline(true, !!askToken);
   }, 2000);
 }
 
-function setOffline(value) {
+function showPair(visible) {
+  pair.classList.toggle("open", visible);
+  if (!visible) pairError.classList.remove("open");
+}
+
+function setOffline(value, askToken) {
   offline = !!value;
+  needToken = !!askToken;
   root.classList.toggle("is-offline", offline);
   if (offline) {
     document.getElementById("search").classList.remove("open");
     document.getElementById("volume").classList.remove("open");
+    showPair(needToken);
+    if (needToken) {
+      document.getElementById("offline-text").textContent = copy.tokenBad;
+      tokenBox.value = token;
+    } else {
+      document.getElementById("offline-text").textContent = copy.offline;
+    }
+  } else {
+    showPair(false);
+    document.getElementById("offline-text").textContent = copy.offline;
   }
   apply(snapshot);
 }
 
-function send(body) {
-  if (offline) return;
-  fetch("/command?k=" + encodeURIComponent(token), {
+function remember(value) {
+  token = value;
+  sessionStorage.setItem(storageKey, value);
+}
+
+function submitToken(value) {
+  if (!value) {
+    pairError.textContent = copy.tokenBad;
+    pairError.classList.add("open");
+    return;
+  }
+  fetch("/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
+    body: JSON.stringify({ k: value }),
+    credentials: "same-origin"
   }).then(function (response) {
-    if (response.ok) return;
-    armOffline();
+    if (!response.ok) throw new Error("bad");
+    remember(value);
+    pairError.classList.remove("open");
+    setOffline(false, false);
+    listen();
   }).catch(function () {
-    armOffline();
+    pairError.textContent = copy.tokenBad;
+    pairError.classList.add("open");
+    setOffline(true, true);
+  });
+}
+
+function send(body) {
+  if (offline) return;
+  fetch("/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "same-origin"
+  }).then(function (response) {
+    if (response.status === 404 || response.status === 403) {
+      setOffline(true, true);
+      return;
+    }
+    if (!response.ok) armOffline(false);
+  }).catch(function () {
+    armOffline(false);
   });
 }
 
@@ -298,38 +409,49 @@ function listen() {
     stream.close();
     stream = null;
   }
-  stream = new EventSource("/events?k=" + encodeURIComponent(token));
+  if (!token) {
+    setOffline(true, true);
+    return;
+  }
+  stream = new EventSource("/events");
   stream.onopen = function () {
     clearOfflineTimer();
-    setOffline(false);
+    setOffline(false, false);
   };
   stream.onmessage = function (event) {
     clearOfflineTimer();
-    setOffline(false);
+    setOffline(false, false);
     apply(JSON.parse(event.data));
   };
-  stream.onerror = function () { armOffline(); };
+  stream.onerror = function () {
+    if (stream && stream.readyState === EventSource.CLOSED)
+      armOffline(true);
+    else
+      armOffline(false);
+  };
 }
 
 function reconnect() {
   if (!navigator.onLine) {
-    setOffline(true);
+    setOffline(true, false);
     return;
   }
   clearOfflineTimer();
-  fetch("/?k=" + encodeURIComponent(token), { cache: "no-store" })
+  fetch("/", { cache: "no-store", credentials: "same-origin" })
     .then(function (response) {
       if (!response.ok) throw new Error("offline");
       listen();
     })
     .catch(function () {
-      setOffline(true);
+      setOffline(true, false);
     });
 }
 
 apply(snapshot);
-if (!navigator.onLine) setOffline(true);
-listen();
+if (!navigator.onLine) setOffline(true, false);
+else if (!token) setOffline(true, true);
+else if (fromQuery) listen();
+else submitToken(token);
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(function () { });
 }

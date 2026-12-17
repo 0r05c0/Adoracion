@@ -4,7 +4,7 @@ Step-by-step backlog for porting [Adoracion](https://github.com/0r05c0/Adoracion
 
 Source of behavior: `https://github.com/0r05c0/Adoracion` branch `master`. Solution shape: [base_architecture.md](../base_architecture.md). Design rules that override that file: [AGENTS.md](../AGENTS.md). Current facts and the next story: [Memory.md](../Memory.md).
 
-Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars from the playback port. The playing row shows an animated mark. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. Story 46 publishes now playing to the Windows media flyout and to Linux desktop shells, and accepts play, pause, stop, next, previous, and seek from those shells. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
+Stories 1–32 are the worship-player parity path. Stories 33 and 34 are lower priority. Story 36 follows story 35. Story 37 replaces the playlist navigation rules in story 10. Story 38 describes the playlist favorite star, the Favoritos remove button, and the playlist X in place of the trash icon. Story 39 holds a still image on the audience screen until the operator moves on. Story 40 removes the legacy database files beside the executable after they have been copied into the app-data folder. Story 42 lets the operator pick which USB stick to list when more than one is connected. Story 43 plays a playlist row on double-click. Story 44 drives the operator bars from the playback port. The playing row shows an animated mark. Story 45 puts previous, play/pause, stop, and next on the Windows taskbar thumbnail. Story 46 publishes now playing to the Windows media flyout and to Linux desktop shells, and accepts play, pause, stop, next, previous, and seek from those shells. Story 47 serves a phone remote on the local network while a Remote Control switch in Settings is on, and that page shows a QR code for the phone. macOS is a later plan at the bottom of this file. Do not start it while stories 1–36 are open.
 
 ## How to use this file
 
@@ -33,6 +33,9 @@ Core defines operations, not engines.
 | `IDisplayLayout` | Avalonia `TopLevel.Screens` | WinForms `Screen`, `HWND` |
 | `IThumbnailToolbarService` (story 45) | Windows taskbar thumbnail toolbar. No-op on Linux and macOS | `ITaskbarList3`, `HWND`, `WM_COMMAND`, and `HICON` outside the Windows adapter |
 | `ISystemMediaService` (story 46) | Windows System Media Transport Controls, Linux MPRIS. No-op on macOS | WinRT `Windows.Media` types, D-Bus types, `HWND`, and `MPNowPlayingInfoCenter` outside their adapters |
+| `IRemoteControlHost` (story 47) | One HTTP listener in the App project, on every operating system | `HttpListener` outside the host |
+| `IWirelessLink` (story 47) | Station association and private IPv4 addresses. A fake in tests | `NetworkInterface` outside the adapter |
+| `IWirelessAccessPoint` (story 47) | Linux NetworkManager. Windows hosted network. Unavailable on macOS and inside Flatpak | NetworkManager, `wlanapi`, and hostapd outside the adapter |
 
 Every engine delivers frames as a Core `VideoFrame` (width, height, stride, BGRA bytes). One Avalonia `VideoSurface` control paints them, on the operator window and on the audience window. No view references an engine library. `VideoView` and its floating-window overlay workaround are removed in story 15. Dependency injection registers the interface only. The composition root in `App.axaml.cs` may see the concrete adapter. View models and Core may not.
 
@@ -1960,6 +1963,113 @@ Linux, all inside `LinuxSystemMediaService`:
 - The SMTC decoder maps buttons 0, 1, 2, 6, and 7 to play, pause, stop, next, and previous. Buttons 3, 4, 5, 8, and 9 map to no command.
 - The MPRIS map uses `Playing`, `Paused`, and `Stopped`, a length in microseconds, an artist array, `CanQuit` false, the bus name `org.mpris.MediaPlayer2.adoracion`, and the object path `/org/mpris/MediaPlayer2`. `Quit` and `Raise` produce no command.
 - The pace publishes a track change immediately and holds a playing position inside the same second.
+
+## Story 47 — Phone remote
+
+**Branch:** `story/47-phone-remote`  
+**Depends on:** 12, 27c, 37, 46
+
+**User story:** As an operator, I want a switch in Settings that starts a remote on my phone, and a QR code I can scan so the phone opens that page.
+
+**Description:** The desktop app runs a small local HTTP server. A fresh install does not listen. The only switch that starts it is a new Settings section, Remote Control. The phone opens the page in its browser. There is no phone app. mDNS is not this story.
+
+The section is a sidebar page, id `remote`, placed after `playback` and before `screen`. The order is `folders`, `language`, `playback`, `remote`, `screen`, `appearance`, `text`, `wallpaper`, `updates`, `about`. Title key `Nav_RemoteControl`, English "Remote Control", Spanish "Control remoto". Icon `RemoteIcon`, a phone glyph on the 24-unit grid in `Icons.axaml`. `SettingsViewModel` takes an optional `RemoteSettingsViewModel`. Selecting the page sets `CurrentPage` to that view model. The test that lists nine page ids, and the headless test that treats the fourth sidebar item as Screen Selection, gain this page: ten items, and Screen Selection is the fifth.
+
+`RemoteSettingsView.axaml` follows the view rules. Its switch is a `ToggleButton` with `Classes="pill"`, bound to `IsEnabled`. The default is off. The saved key is `SettingKeys.RemoteEnabled`. A port box edits `SettingKeys.RemotePort`. The default is `8765`. A saved port outside 1–65535 is `8765`.
+
+- Off: nothing is listening, the access point is down, and the QR images, the address, and the passphrase are hidden. `QrPng` and `WifiQrPng` are null.
+- On: the server starts. The page shows `AddressText` (for example `192.168.1.42:8765`), `UrlText`, and `QrPng` for that URL. When the laptop is not joined to Wi-Fi, it also shows `WifiQrPng`, the SSID, and the passphrase.
+- Turning the switch off stops the server and the access point and hides both QR codes. The same stop runs when the process exits. A saved "on" starts the host when the operator window opens. The splash does not listen.
+- Changing the port while the switch is on restarts the listener and replaces the token, so the old QR stops working.
+
+![Phone remote](reference/web-remote.png)
+
+**Host.** Started only by that switch. One BCL `HttpListener` in the App project. No ASP.NET package. It binds loopback and private IPv4 only (RFC 1918). A public address is not a listen address. Tests pass an explicit port and loopback, so they do not need 8765 to be free. A failed bind shows `HostError`, leaves the switch off, writes `RemoteEnabled` false, and does not throw.
+
+`IRemoteControlHost` lives in `Adoracion.Core`:
+
+- `Start` takes the port, the listen addresses, and the token. It returns whether it is listening and the error text when it is not.
+- `Stop` closes the listener.
+- `Publish` takes one `RemoteSnapshot`.
+- `CommandReceived` reports a `RemoteCommand`.
+
+The port has no `HttpListener` type. `RemoteControlSync` is created in `OpenAudience` with the operator window's `PlayerViewModel`, its `PlaylistViewModel`, the host, and `IUiScheduler`. It is not a second resolve of those view models. A command can arrive off the operator thread. The sync posts it through the scheduler before it runs a transport command. The test scheduler runs inline.
+
+Each start generates an 8-character token from an alphabet without `0`, `O`, `1`, `l`, or `I`. The QR and the typed URL carry `?k=`. `GET /`, `POST /command`, and `GET /events` without that token are 404. The token is not logged, and it is not written to the settings store.
+
+- `GET /` serves one self-contained HTML page from an embedded resource. No CDN, no external font, and no external icon file. The page is in the saved language. Its look is the phone mockup above. The app theme does not recolor it.
+- `POST /command` takes one JSON object:
+  - `{"command":"play"}`, `pause`, `toggle`, `stop`, `next`, `previous`
+  - `{"command":"seek","positionMs":12000}`
+  - `{"command":"setVolume","volume":40}` with `volume` from 0 to 100
+  - `{"command":"playIndex","index":0}` with a zero-based row
+  - `{"command":"shuffle","enabled":true}`
+- A body that is not that JSON, and an unknown command, produce no command. Volume outside 0–100 is clamped. A negative or missing index does nothing.
+- `GET /events` is a Server-Sent Events stream. Each event is one JSON snapshot: `state` (`playing`, `paused`, or `stopped`), `title`, `positionMs`, `durationMs`, `volume`, `shuffle`, and `rows`. A row is `index` (zero-based), `title`, `durationText`, and `current`. The row list is sent when it changes. Artist and album are absent, matching story 46. The page adds one to `index` when it draws the row number.
+
+Commands use the story 46 guards, and story 37 and story 39 stay inside the transport:
+
+- `play` runs `TogglePlayPauseCommand` only when playback is not running.
+- `pause` runs it only when `IsPlaying` is true.
+- `toggle` always runs it.
+- `stop` runs `StopCommand`. The phone page has no stop button. The command still exists.
+- `next` runs `PlayNextCommand`. `previous` runs `PlayPreviousCommand`.
+- `seek` sets `CurrentTimeMs`. A held image, a stopped transport, and a duration of zero ignore seek.
+- `setVolume` sets `Volume`.
+- `playIndex` calls `PlayRowAsync` for that row. An index past the end does nothing. A missing file follows story 43: the dialog, the missing flag, and the playing row stays.
+- `shuffle` sets `IsShuffleOn`.
+
+`RemotePace` publishes immediately when the track, the state, the volume, the shuffle flag, or the row list changes. While playing, another position publish waits until a second has passed since the last one. Tests pass the clock.
+
+**Access point.** Only while the switch is on and `IWirelessLink.IsStationAssociated` is false. Ethernet with a private address still shows that address as text. The hotspot does not remove it. While the access point is up, the URL QR uses the gateway the adapter reports, because a phone that just joined the access point reaches the gateway. The host listens on that gateway as well as on loopback and the other private addresses.
+
+`IWirelessLink` reports `IsStationAssociated` and the private IPv4 addresses. `IWirelessAccessPoint.Start` returns the SSID, the passphrase, the gateway, and a failure reason. `Stop` brings the access point down. Both ports are faked in tests. A start that returns no gateway is a failure.
+
+- SSID `DIRECT-Adoracion-` plus four digits. WPA2 passphrase, 10 characters, from the same alphabet as the token. The Wi-Fi QR text is `WIFI:T:WPA;S:<ssid>;P:<pass>;;`. The passphrase is not logged.
+- Linux uses NetworkManager through `Tmds.DBus.Protocol`, which story 46 already references. The connection is an access point with shared IPv4 and a WPA-PSK key. Tmds types stay inside this adapter. Do not add a package.
+- Windows tries the hosted-network API in `wlanapi` inside the adapter. Do not add a Windows target framework or WinRT. A failure sets `AccessPointError` and does not throw. Playback continues.
+- macOS registers the unavailable adapter. The HTTP host still runs.
+- Flatpak gains `--share=network` on the story 36 manifest so the LAN server works. Do not create that manifest in this story. The sandbox does not get NetworkManager or hostapd. `StartupSelection` names the unavailable access-point adapter when `FLATPAK_ID` is set, including on Linux.
+- The access point stops when the switch turns off and when the process exits.
+- Captive portal is best-effort, and only while the access point is up. A second listen on port 80 answers `/generate_204`, `/gen_204`, `/hotspot-detect.html`, `/connecttest.txt`, and `/ncsi.txt` with a redirect to the tokenized phone URL. Those paths are not served on the remote port. If port 80 cannot be bound, the Wi-Fi QR and the URL QR still show, and the page shows `Remote_Captive`: English "The browser will not open by itself. Scan the page code." and Spanish "El navegador no se abrirá solo. Escanee el código de la página."
+
+**Phone page.** Fixed colors, copied from the reference picture. Background `#0B0E14`. One card, slightly lighter, large corner radius. Accent `#3B82F6` for the current row, the progress fill, and the play button.
+
+- Header: a small blue music-note tile, the word Adoracion, a search button, and an overflow button.
+- Search filters the list on the phone by title. It does not search the hymn library and sends no command.
+- Overflow opens a volume slider. That is the only `setVolume` control. The main screen has no volume slider.
+- List header: `Remote_UpNext` ("UP NEXT" / "A CONTINUACIÓN") and `Remote_Tracks` ("{0} Tracks" / "{0} pistas"). Each row shows the 1-based index, the hymn title, and the duration on the right. The current row is a blue rounded bar and replaces the index with three bars that animate on their own. Those bars do not follow audio levels, the same rule as story 44. Tapping a row sends `playIndex`.
+- The second line under a row title, and the line under the big title, stay empty. The HTML source does not contain the words artist or album. `MediaFile` has neither, so the page does not invent them.
+- Below the card: the current title, large and centered, then a seek bar with elapsed time on the left and duration on the right. Dragging or tapping the bar sends `seek`.
+- Transport row, centered: shuffle, previous, a large circular play/pause button, next. Shuffle shows the on state when the session shuffle is on and sends `shuffle`. Play shows the play glyph while stopped or paused, and pause while `playing`. The repeat glyph is drawn and disabled. The player has no repeat mode, and the button sends no command.
+- An empty playlist shows `0 Tracks`, no current title, and disables shuffle, previous, play, next, and seek.
+- Stable ids for the test: `up-next`, `track-count`, `now-title`, `seek`, `elapsed`, `duration`, `search`, `volume`, and buttons `shuffle`, `previous`, `play`, `next`, `repeat`.
+
+**Settings page.** Theme keys only. `QRCoder` (MIT, https://github.com/codebude/QRCoder) is referenced by `Adoracion.App` and listed in `THIRD-PARTY-NOTICES.md`. The view model exposes `UrlText` and `WifiPayload` as strings. `QrPng` and `WifiQrPng` are the PNG bytes. A converter registered in `App.axaml` turns those bytes into an image. Tests assert the strings, not the pixels. [docs/themes.md](themes.md) lists `IsEnabled`, `Port`, `AddressText`, `UrlText`, `QrPng`, `WifiQrPng`, `SsidText`, `PassphraseText`, `HostError`, and `AccessPointError` on `RemoteSettingsViewModel`.
+
+**WPF sources:** none.
+
+**Avalonia destination:** `IRemoteControlHost`, `IWirelessLink`, `IWirelessAccessPoint`, the snapshot, the command reader, and `RemotePace` in `Adoracion.Core`. `RemoteControlHost`, `RemoteControlSync`, `RemoteSettingsViewModel`, `RemoteSettingsView.axaml`, the Linux and Windows access-point adapters, and the registration in `App.axaml.cs` and `StartupSelection`. `RemoteIcon` in `Icons.axaml`. The phone page embedded in the App project. Keys in `resources/Languages.json`. `QRCoder` in `THIRD-PARTY-NOTICES.md`. The settings page row in `docs/themes.md`.
+
+**Acceptance criteria:**
+
+- The Remote Control switch defaults to off. Off leaves nothing listening and hides the QR, the address, and the passphrase. On starts the host and shows the URL QR. Off again stops the host and the access point.
+- The sidebar lists `remote` after `playback`. The title is Remote Control, and the icon key is `RemoteIcon`.
+- The host binds loopback and private IPv4 only. A missing or wrong token is a 404. The token is not stored.
+- `play`, `pause`, `toggle`, `stop`, `next`, and `previous` follow the story 46 guards and run that transport command once. `seek` sets `CurrentTimeMs` and is ignored for a held image, a stopped transport, and a duration of zero. `setVolume` clamps to 0–100. `playIndex` starts that row. `shuffle` sets the session flag. An unknown command does nothing.
+- Playing, paused, stopped, and a held image publish the story 46 states, plus the rows. Artist and album are absent. A playing position inside the same second is not published again.
+- The served page has the ids above. `repeat` is disabled. The source does not contain artist or album.
+- A station that is associated does not start an access point. No station starts the fake access point and shows the `WIFI:` payload. A failed start shows `AccessPointError` and still shows an ethernet address. The URL QR uses the gateway while the access point is up.
+- Flatpak gets `--share=network` and the unavailable access-point adapter. A failed bind or a refused hotspot does not throw. The target framework stays `net10.0`.
+
+**Required tests:**
+
+- Loopback only. No Wi-Fi radio, no NetworkManager, no window, and no media engine. The settings sidebar test may open a headless window, as the existing page-list test does.
+- A bad or missing token is refused. A known command becomes one transport call. `seek`, `setVolume`, and `playIndex` carry their numbers. `shuffle` sets the session flag. An unknown command does nothing.
+- Playing, paused, stopped, and a held image publish the snapshot rules from story 46, plus the playlist rows. A playing position inside the same second is not published again. The served page contains `up-next`, the seek times, and the transport buttons, and it does not contain an artist or album string.
+- With a station associated, the page shows the private address and does not start an access point. With no station, a fake access point starts and the page shows the Wi-Fi payload. A failed start shows the failure and still shows any ethernet address.
+- The switch defaults to off. Turning it on starts the host and reveals the QR. Turning it off stops the host and the access point and hides the QR.
+- The page ids include `remote` after `playback`. `RemoteIcon` resolves to a geometry.
 
 ## Future: macOS
 

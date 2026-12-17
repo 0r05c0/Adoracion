@@ -78,11 +78,27 @@ public interface IRemoteControlHost
     event EventHandler<RemoteCommand>? CommandReceived;
 
     /// <summary>
-    /// Sets the two strings the phone page draws. The page is served in the saved language.
+    /// Sets the strings the phone page draws. The page is served in the saved language.
     /// </summary>
     /// <param name="upNext">The list heading.</param>
     /// <param name="trackFormat">The track count, with <c>{0}</c> for the number.</param>
-    void SetPage(string upNext, string trackFormat);
+    /// <param name="offline">The banner when the phone loses the host.</param>
+    /// <param name="tokenPrompt">The label for entering a fresh code.</param>
+    /// <param name="tokenApply">The connect button.</param>
+    /// <param name="tokenBad">The message when the code is wrong or expired.</param>
+    void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad);
+
+    /// <summary>
+    /// Starts a short-lived 6-digit pairing PIN. The phone trades it for the real token.
+    /// Empty when the host is not listening.
+    /// </summary>
+    /// <returns>The PIN, or an empty string.</returns>
+    string BeginPairPin();
+
+    /// <summary>
+    /// Clears any active pairing PIN.
+    /// </summary>
+    void ClearPairPin();
 
     /// <summary>
     /// Listens on port 80 and redirects captive-portal probes to <paramref name="phoneUrl"/>.

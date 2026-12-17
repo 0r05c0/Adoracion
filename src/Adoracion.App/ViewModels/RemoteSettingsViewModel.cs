@@ -12,10 +12,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Remote;
+using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.ViewModels;
@@ -30,8 +33,12 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private readonly IRemoteControlHost _host;
     private readonly IWirelessLink _link;
     private readonly IWirelessAccessPoint _accessPoint;
+    private readonly IUiScheduler _ui;
+    private readonly Func<DateTime> _utcNow;
     private readonly Translations? _translations;
     private readonly LanguageWatch _languageWatch;
+    private Timer? _pairTimer;
+    private DateTime _pairPinExpiresUtc;
     private bool _enabled;
     private bool _listening;
     private string _port;
@@ -45,18 +52,24 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     /// <param name="link">Station association and private addresses.</param>
     /// <param name="accessPoint">The access point. A station that is already joined does not start it.</param>
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
+    /// <param name="ui">Posts the pairing countdown onto the operator thread. Tests omit it.</param>
+    /// <param name="utcNow">The clock for the pairing countdown. Tests pass this.</param>
     public RemoteSettingsViewModel(
         ISettingsStore settings,
         IRemoteControlHost host,
         IWirelessLink link,
         IWirelessAccessPoint accessPoint,
-        Translations? translations = null)
+        Translations? translations = null,
+        IUiScheduler? ui = null,
+        Func<DateTime>? utcNow = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _link = link ?? throw new ArgumentNullException(nameof(link));
         _accessPoint = accessPoint ?? throw new ArgumentNullException(nameof(accessPoint));
         _translations = translations;
+        _ui = ui ?? new ImmediateScheduler();
+        _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _enabled = ReadFlag(SettingKeys.RemoteEnabled);
         _port = RemoteCode.PortOrDefault(_settings.GetSetting(SettingKeys.RemotePort, "")).ToString();
         _settings.SetSetting(SettingKeys.RemotePort, _port);
@@ -84,6 +97,12 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets the passphrase label.</summary>
     public string PassphraseLabel => Text("Label_RemotePassphrase", "Passphrase");
+
+    /// <summary>Gets the pairing-PIN button label.</summary>
+    public string PairPinButtonLabel => Text("Label_RemotePairPin", "Create pairing code");
+
+    /// <summary>Gets the pairing-PIN heading.</summary>
+    public string PairPinLabel => Text("Label_RemotePairPinValue", "Pairing code");
 
     /// <summary>
     /// Gets or sets whether the phone page is on. Off leaves nothing listening.
@@ -158,9 +177,17 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     private string _addressText = string.Empty;
 
-    /// <summary>Gets the URL encoded in the page QR, including the token.</summary>
+    /// <summary>Gets the URL encoded in the page QR, including the token for the first scan.</summary>
     [ObservableProperty]
     private string _urlText = string.Empty;
+
+    /// <summary>Gets the short pairing PIN. Empty when none is active. It is not stored.</summary>
+    [ObservableProperty]
+    private string _pairPinText = string.Empty;
+
+    /// <summary>Gets the seconds left on the pairing PIN.</summary>
+    [ObservableProperty]
+    private int _pairPinSecondsLeft;
 
     /// <summary>Gets the Wi-Fi QR text. Null when the access point is down.</summary>
     [ObservableProperty]
@@ -199,6 +226,13 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets whether the page QR is shown.</summary>
     public bool ShowQr => QrPng is { Length: > 0 };
+
+    /// <summary>Gets whether a pairing PIN is shown.</summary>
+    public bool ShowPairPin => PairPinText.Length > 0;
+
+    /// <summary>Gets the pairing countdown text.</summary>
+    public string PairPinExpiresText =>
+        Text("Label_RemotePairPinExpires", "Expires in {0}s").Replace("{0}", PairPinSecondsLeft.ToString(), StringComparison.Ordinal);
 
     /// <summary>Gets whether the Wi-Fi card is shown.</summary>
     public bool ShowWifi => WifiQrPng is { Length: > 0 };
@@ -247,12 +281,47 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
         _disposed = true;
         _languageWatch.Dispose();
+        StopPairPinTimer();
         Shutdown();
     }
 
+    /// <summary>
+    /// Mints a 6-digit pairing PIN that stays valid for thirty seconds.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanCreatePairPin))]
+    private void CreatePairPin()
+    {
+        if (!_listening || _disposed)
+            return;
+
+        var pin = _host.BeginPairPin();
+        if (pin.Length == 0)
+            return;
+
+        PairPinText = FormatPairPin(pin);
+        _pairPinExpiresUtc = _utcNow().Add(RemoteCode.PairPinLifetime);
+        TickPairPin();
+        StopPairPinTimer();
+        _pairTimer = new Timer(_ => _ui.Post(TickPairPin), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private bool CanCreatePairPin() => _listening && !_disposed;
+
     partial void OnAddressTextChanged(string value) => OnPropertyChanged(nameof(ShowAddress));
 
-    partial void OnQrPngChanged(byte[]? value) => OnPropertyChanged(nameof(ShowQr));
+    partial void OnQrPngChanged(byte[]? value)
+    {
+        OnPropertyChanged(nameof(ShowQr));
+        CreatePairPinCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnPairPinTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowPairPin));
+        OnPropertyChanged(nameof(PairPinExpiresText));
+    }
+
+    partial void OnPairPinSecondsLeftChanged(int value) => OnPropertyChanged(nameof(PairPinExpiresText));
 
     partial void OnWifiQrPngChanged(byte[]? value) => OnPropertyChanged(nameof(ShowWifi));
 
@@ -317,7 +386,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
         HostError = null;
         _listening = true;
+        CreatePairPinCommand.NotifyCanExecuteChanged();
         var primary = point?.Gateway ?? FirstPrivate() ?? "127.0.0.1";
+        // The QR still carries ?k= once. The phone stores it and clears it from the address bar.
         UrlText = "http://" + primary + ":" + port.ToString() + "/?k=" + token;
         AddressText = AddressLines(point?.Gateway, port);
         QrPng = QrImages.Png(UrlText);
@@ -346,6 +417,8 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private void Shutdown()
     {
         _listening = false;
+        CreatePairPinCommand.NotifyCanExecuteChanged();
+        ClearPairPinPresentation();
         try
         {
             _host.Stop();
@@ -377,7 +450,40 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         SsidText = string.Empty;
         PassphraseText = string.Empty;
         CaptiveText = string.Empty;
+        ClearPairPinPresentation();
     }
+
+    private void TickPairPin()
+    {
+        if (_disposed || PairPinText.Length == 0)
+            return;
+
+        var left = (int)Math.Ceiling((_pairPinExpiresUtc - _utcNow()).TotalSeconds);
+        if (left <= 0)
+        {
+            ClearPairPinPresentation();
+            return;
+        }
+
+        PairPinSecondsLeft = left;
+    }
+
+    private void ClearPairPinPresentation()
+    {
+        StopPairPinTimer();
+        _host.ClearPairPin();
+        PairPinText = string.Empty;
+        PairPinSecondsLeft = 0;
+    }
+
+    private void StopPairPinTimer()
+    {
+        _pairTimer?.Dispose();
+        _pairTimer = null;
+    }
+
+    private static string FormatPairPin(string pin) =>
+        pin.Length == 6 ? string.Concat(pin.AsSpan(0, 3), " ", pin.AsSpan(3)) : pin;
 
     private string AddressLines(string? gateway, int port)
     {
@@ -422,12 +528,21 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(AddressLabel));
         OnPropertyChanged(nameof(SsidLabel));
         OnPropertyChanged(nameof(PassphraseLabel));
+        OnPropertyChanged(nameof(PairPinButtonLabel));
+        OnPropertyChanged(nameof(PairPinLabel));
+        OnPropertyChanged(nameof(PairPinExpiresText));
         if (CaptiveText.Length > 0)
             CaptiveText = Text("Remote_Captive", "The browser will not open by itself. Scan the page code.");
     }
 
     private void PublishPageText() =>
-        _host.SetPage(Text("Remote_UpNext", "UP NEXT"), Text("Remote_Tracks", "{0} Tracks"));
+        _host.SetPage(
+            Text("Remote_UpNext", "UP NEXT"),
+            Text("Remote_Tracks", "{0} Tracks"),
+            Text("Remote_Offline", "You're offline — Reconnect"),
+            Text("Remote_TokenPrompt", "Enter the pairing code from Settings"),
+            Text("Remote_TokenApply", "Connect"),
+            Text("Remote_TokenBad", "That code is not active. Create a new pairing code."));
 
     private bool ReadFlag(string key) =>
         string.Equals(_settings.GetSetting(key, "false"), "true", StringComparison.OrdinalIgnoreCase);

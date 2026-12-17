@@ -9,7 +9,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #0B0E14; color: #f4f7fb; font-family: "Segoe UI", system-ui, sans-serif; }
   body { display: flex; justify-content: center; }
-  main { width: min(440px, 100%); min-height: 100%; padding: 22px 20px 32px; display: flex; flex-direction: column; }
+  main { width: min(440px, 100%); min-height: 100%; padding: 22px 20px 32px; display: flex; flex-direction: column; position: relative; }
   header { display: flex; align-items: center; gap: 12px; }
   .mark { width: 36px; height: 36px; border-radius: 10px; background: #3B82F6; display: grid; place-items: center; flex: none; }
   .mark svg { width: 18px; height: 18px; fill: #fff; }
@@ -20,6 +20,61 @@
   #search, #volume { display: none; width: 100%; margin-top: 14px; background: #141a24; color: #f4f7fb; border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; }
   #volume { accent-color: #3B82F6; }
   .open { display: block !important; }
+  #offline {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: #2a1f12;
+    color: #f5b041;
+    font-weight: 700;
+    font-size: 15px;
+    border: 0;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+  }
+  #offline svg { width: 22px; height: 22px; flex: none; fill: currentColor; }
+  #pair {
+    display: none;
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 18px;
+    background: #151b27;
+    gap: 12px;
+    flex-direction: column;
+  }
+  #pair.open { display: flex; }
+  #pair-label { color: #9aa6b8; font-size: 14px; }
+  #pair-error { display: none; color: #f5b041; font-size: 14px; font-weight: 600; }
+  #pair-error.open { display: block; }
+  #token {
+    width: 100%;
+    background: #141a24;
+    color: #f4f7fb;
+    border: 0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font: inherit;
+    letter-spacing: 0.08em;
+  }
+  #pair-apply {
+    border: 0;
+    background: #3B82F6;
+    color: #fff;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font: inherit;
+    font-weight: 700;
+  }
+  main.is-offline #offline { display: flex; }
+  main.is-offline .tools,
+  main.is-offline #search,
+  main.is-offline #volume,
+  main.is-offline .card,
+  main.is-offline .now { pointer-events: none; opacity: 0.45; }
   .card { margin-top: 22px; background: #151b27; border-radius: 28px; padding: 18px 14px 10px; }
   .list-head { display: flex; justify-content: space-between; align-items: center; color: #9aa6b8; font-size: 12px; letter-spacing: 1.4px; padding: 0 8px 10px; }
   #up-next { font-weight: 700; }
@@ -65,6 +120,16 @@
       </button>
     </div>
   </header>
+  <button type="button" id="offline" aria-live="polite">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.64 7c-.45-.34-4.93-4-11.64-4-1.32 0-2.55.14-3.69.38L18.18 13.8 23.64 7zM3.41 1.31 2 2.72l2.05 2.05C1.91 5.76.59 6.82.36 7L12 21.5l3.91-4.87 3.32 3.32 1.27-1.27L3.41 1.31z"/></svg>
+    <span id="offline-text"></span>
+  </button>
+  <form id="pair" autocomplete="off">
+    <div id="pair-label"></div>
+    <div id="pair-error"></div>
+    <input id="token" name="token" type="text" spellcheck="false" autocapitalize="off" autocomplete="one-time-code">
+    <button type="submit" id="pair-apply"></button>
+  </form>
   <input id="search" type="search" placeholder="Search">
   <input id="volume" type="range" min="0" max="100" value="80">
   <section class="card">
@@ -102,20 +167,53 @@
   </section>
 </main>
 <script>
-var copy = { upNext: __UP_NEXT__, tracks: __TRACKS__ };
-var token = new URLSearchParams(location.search).get("k") || "";
+var copy = __COPY__;
+var storageKey = "adoracion_remote_k";
+var params = new URLSearchParams(location.search);
+var fromQuery = !!params.get("k");
+var token = params.get("k") || sessionStorage.getItem(storageKey) || "";
 var snapshot = { state: "stopped", title: "", positionMs: 0, durationMs: 0, volume: 80, shuffle: false, rows: [] };
 var query = "";
 var dragging = false;
+var offline = false;
+var needToken = false;
+var stream = null;
+var offlineTimer = null;
 var playGlyph = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 var pauseGlyph = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+var root = document.querySelector("main");
+var pair = document.getElementById("pair");
+var pairError = document.getElementById("pair-error");
+var tokenBox = document.getElementById("token");
+
+if (fromQuery) {
+  sessionStorage.setItem(storageKey, token);
+  history.replaceState(null, "", location.pathname);
+}
 
 document.getElementById("up-next").textContent = copy.upNext;
+document.getElementById("offline-text").textContent = copy.offline;
+document.getElementById("pair-label").textContent = copy.tokenPrompt;
+document.getElementById("pair-apply").textContent = copy.tokenApply;
+document.getElementById("offline").addEventListener("click", function () {
+  if (needToken) {
+    showPair(true);
+    tokenBox.focus();
+    return;
+  }
+  reconnect();
+});
+pair.addEventListener("submit", function (event) {
+  event.preventDefault();
+  submitToken(tokenBox.value.replace(/\s+/g, ""));
+});
 document.getElementById("search-toggle").addEventListener("click", function () {
+  if (offline) return;
   document.getElementById("search").classList.toggle("open");
   document.getElementById("volume").classList.remove("open");
 });
 document.getElementById("overflow").addEventListener("click", function () {
+  if (offline) return;
   document.getElementById("volume").classList.toggle("open");
   document.getElementById("search").classList.remove("open");
 });
@@ -130,7 +228,10 @@ var seek = document.getElementById("seek");
 seek.addEventListener("pointerdown", function () { dragging = true; });
 seek.addEventListener("change", function () {
   dragging = false;
-  send({ command: "seek", positionMs: Number(seek.value) });
+  var positionMs = Number(seek.value);
+  snapshot.positionMs = positionMs;
+  document.getElementById("elapsed").textContent = clock(positionMs);
+  send({ command: "seek", positionMs: positionMs });
 });
 document.getElementById("shuffle").addEventListener("click", function () {
   send({ command: "shuffle", enabled: !snapshot.shuffle });
@@ -138,12 +239,96 @@ document.getElementById("shuffle").addEventListener("click", function () {
 document.getElementById("previous").addEventListener("click", function () { send({ command: "previous" }); });
 document.getElementById("play").addEventListener("click", function () { send({ command: "toggle" }); });
 document.getElementById("next").addEventListener("click", function () { send({ command: "next" }); });
+window.addEventListener("offline", function () { setOffline(true, false); });
+window.addEventListener("online", function () { reconnect(); });
 
-function send(body) {
-  fetch("command?k=" + encodeURIComponent(token), {
+function clearOfflineTimer() {
+  if (!offlineTimer) return;
+  clearTimeout(offlineTimer);
+  offlineTimer = null;
+}
+
+function armOffline(askToken) {
+  if (offline || offlineTimer) return;
+  offlineTimer = setTimeout(function () {
+    offlineTimer = null;
+    if (!navigator.onLine || !stream || stream.readyState !== EventSource.OPEN)
+      setOffline(true, !!askToken);
+  }, 2000);
+}
+
+function showPair(visible) {
+  pair.classList.toggle("open", visible);
+  if (!visible) pairError.classList.remove("open");
+}
+
+function setOffline(value, askToken) {
+  offline = !!value;
+  needToken = !!askToken;
+  root.classList.toggle("is-offline", offline);
+  if (offline) {
+    document.getElementById("search").classList.remove("open");
+    document.getElementById("volume").classList.remove("open");
+    showPair(needToken);
+    if (needToken) {
+      document.getElementById("offline-text").textContent = copy.tokenBad;
+      tokenBox.value = "";
+      tokenBox.focus();
+    } else {
+      document.getElementById("offline-text").textContent = copy.offline;
+    }
+  } else {
+    showPair(false);
+    document.getElementById("offline-text").textContent = copy.offline;
+  }
+  apply(snapshot);
+}
+
+function remember(value) {
+  token = value;
+  sessionStorage.setItem(storageKey, value);
+}
+
+function submitToken(value) {
+  if (!value) {
+    pairError.textContent = copy.tokenBad;
+    pairError.classList.add("open");
+    return;
+  }
+  var payload = /^\d{6}$/.test(value) ? { pin: value } : { k: value };
+  fetch("/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
+    body: JSON.stringify(payload),
+    credentials: "same-origin"
+  }).then(function (response) {
+    if (!response.ok) throw new Error("bad");
+    remember(value);
+    pairError.classList.remove("open");
+    setOffline(false, false);
+    listen();
+  }).catch(function () {
+    pairError.textContent = copy.tokenBad;
+    pairError.classList.add("open");
+    setOffline(true, true);
+  });
+}
+
+function send(body) {
+  if (offline) return;
+  fetch("/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    credentials: "same-origin"
+  }).then(function (response) {
+    if (response.status === 404 || response.status === 403) {
+      setOffline(true, true);
+      return;
+    }
+    if (!response.ok) armOffline(false);
+  }).catch(function () {
+    armOffline(false);
   });
 }
 
@@ -166,6 +351,7 @@ function drawRows() {
     var button = document.createElement("button");
     button.type = "button";
     button.className = row.current ? "row on" : "row";
+    button.disabled = offline;
     var mark = document.createElement("span");
     mark.className = "num";
     if (row.current) {
@@ -198,9 +384,9 @@ function drawRows() {
 function apply(next) {
   snapshot = next || snapshot;
   var rows = snapshot.rows || [];
-  var empty = rows.length === 0;
+  var empty = rows.length === 0 || offline;
   document.getElementById("track-count").textContent = String(copy.tracks).replace("{0}", String(rows.length));
-  document.getElementById("now-title").textContent = empty ? "" : (snapshot.title || "");
+  document.getElementById("now-title").textContent = rows.length === 0 ? "" : (snapshot.title || "");
   document.getElementById("elapsed").textContent = clock(snapshot.positionMs);
   document.getElementById("duration").textContent = clock(snapshot.durationMs);
   var bar = document.getElementById("seek");
@@ -219,11 +405,58 @@ function apply(next) {
   drawRows();
 }
 
+function listen() {
+  clearOfflineTimer();
+  if (stream) {
+    stream.close();
+    stream = null;
+  }
+  if (!token) {
+    setOffline(true, true);
+    return;
+  }
+  stream = new EventSource("/events");
+  stream.onopen = function () {
+    clearOfflineTimer();
+    setOffline(false, false);
+  };
+  stream.onmessage = function (event) {
+    clearOfflineTimer();
+    setOffline(false, false);
+    apply(JSON.parse(event.data));
+  };
+  stream.onerror = function () {
+    if (stream && stream.readyState === EventSource.CLOSED)
+      armOffline(true);
+    else
+      armOffline(false);
+  };
+}
+
+function reconnect() {
+  if (!navigator.onLine) {
+    setOffline(true, false);
+    return;
+  }
+  clearOfflineTimer();
+  fetch("/", { cache: "no-store", credentials: "same-origin" })
+    .then(function (response) {
+      if (!response.ok) throw new Error("offline");
+      listen();
+    })
+    .catch(function () {
+      setOffline(true, false);
+    });
+}
+
 apply(snapshot);
-var stream = new EventSource("events?k=" + encodeURIComponent(token));
-stream.onmessage = function (event) {
-  apply(JSON.parse(event.data));
-};
+if (!navigator.onLine) setOffline(true, false);
+else if (!token) setOffline(true, true);
+else if (fromQuery) listen();
+else submitToken(token);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(function () { });
+}
 </script>
 </body>
 </html>

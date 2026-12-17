@@ -124,7 +124,8 @@ namespace Adoracion.App
                     provider.GetRequiredService<IRemoteControlHost>(),
                     provider.GetRequiredService<IWirelessLink>(),
                     provider.GetRequiredService<IWirelessAccessPoint>(),
-                    provider.GetRequiredService<Translations>());
+                    provider.GetRequiredService<Translations>(),
+                    provider.GetRequiredService<IUiScheduler>());
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 EarlySplash.Report(SplashStartup.Settings);

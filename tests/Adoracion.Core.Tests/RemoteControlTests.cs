@@ -190,7 +190,11 @@ public class RemoteControlTests
             Assert.Contains("id=\"play\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"next\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"repeat\" disabled", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"offline\"", page, StringComparison.Ordinal);
+            Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
+            var worker = await client.GetAsync("/sw.js");
+            Assert.Equal(HttpStatusCode.OK, worker.StatusCode);
             Assert.DoesNotContain("album", page, StringComparison.OrdinalIgnoreCase);
 
             RemoteCommand? received = null;
@@ -619,7 +623,7 @@ public class RemoteControlTests
 
         public void Publish(RemoteSnapshot snapshot) => Updates.Add(snapshot);
 
-        public void SetPage(string upNext, string trackFormat)
+        public void SetPage(string upNext, string trackFormat, string offline)
         {
         }
 
@@ -664,7 +668,7 @@ public class RemoteControlTests
         {
         }
 
-        public void SetPage(string upNext, string trackFormat)
+        public void SetPage(string upNext, string trackFormat, string offline)
         {
         }
 

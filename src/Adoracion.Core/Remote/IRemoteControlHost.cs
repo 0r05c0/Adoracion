@@ -78,11 +78,12 @@ public interface IRemoteControlHost
     event EventHandler<RemoteCommand>? CommandReceived;
 
     /// <summary>
-    /// Sets the two strings the phone page draws. The page is served in the saved language.
+    /// Sets the strings the phone page draws. The page is served in the saved language.
     /// </summary>
     /// <param name="upNext">The list heading.</param>
     /// <param name="trackFormat">The track count, with <c>{0}</c> for the number.</param>
-    void SetPage(string upNext, string trackFormat);
+    /// <param name="offline">The banner when the phone loses the host.</param>
+    void SetPage(string upNext, string trackFormat, string offline);
 
     /// <summary>
     /// Listens on port 80 and redirects captive-portal probes to <paramref name="phoneUrl"/>.

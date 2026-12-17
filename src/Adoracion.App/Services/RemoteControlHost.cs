@@ -51,6 +51,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private string _token = string.Empty;
     private string _upNext = "UP NEXT";
     private string _trackFormat = "{0} Tracks";
+    private string _offline = "You're offline — Reconnect";
     private string? _page;
     private RemoteSnapshot? _snapshot;
     private List<string> _addresses = new();
@@ -165,12 +166,13 @@ public sealed class RemoteControlHost : IRemoteControlHost
     }
 
     /// <inheritdoc />
-    public void SetPage(string upNext, string trackFormat)
+    public void SetPage(string upNext, string trackFormat, string offline)
     {
         lock (_gate)
         {
             _upNext = string.IsNullOrEmpty(upNext) ? "UP NEXT" : upNext;
             _trackFormat = string.IsNullOrEmpty(trackFormat) ? "{0} Tracks" : trackFormat;
+            _offline = string.IsNullOrEmpty(offline) ? "You're offline — Reconnect" : offline;
         }
     }
 
@@ -307,6 +309,13 @@ public sealed class RemoteControlHost : IRemoteControlHost
             return;
         }
 
+        // The worker has no token. It only caches the last page so a refresh can show offline.
+        if (method == "GET" && path == "/sw.js")
+        {
+            WriteServiceWorker(stream);
+            return;
+        }
+
         string token;
         lock (_gate)
             token = _token;
@@ -370,16 +379,35 @@ public sealed class RemoteControlHost : IRemoteControlHost
     {
         string upNext;
         string tracks;
+        string offline;
         lock (_gate)
         {
             upNext = _upNext;
             tracks = _trackFormat;
+            offline = _offline;
         }
 
         var html = PageTemplate()
             .Replace("__UP_NEXT__", JsonSerializer.Serialize(upNext), StringComparison.Ordinal)
-            .Replace("__TRACKS__", JsonSerializer.Serialize(tracks), StringComparison.Ordinal);
+            .Replace("__TRACKS__", JsonSerializer.Serialize(tracks), StringComparison.Ordinal)
+            .Replace("__OFFLINE__", JsonSerializer.Serialize(offline), StringComparison.Ordinal);
         WriteStatus(stream, 200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), keepAlive: false);
+    }
+
+    private static void WriteServiceWorker(NetworkStream stream)
+    {
+        // Cache the phone document so a refresh with no host can still show the offline banner.
+        const string script =
+            "self.addEventListener('install',function(e){self.skipWaiting();});" +
+            "self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});" +
+            "self.addEventListener('fetch',function(e){" +
+            "var u=new URL(e.request.url);" +
+            "if(u.pathname!=='/'||e.request.method!=='GET')return;" +
+            "e.respondWith(fetch(e.request).then(function(r){" +
+            "var c=r.clone();caches.open('adoracion-remote').then(function(cache){cache.put(e.request,c);});" +
+            "return r;}).catch(function(){return caches.match(e.request);}));" +
+            "});";
+        WriteStatus(stream, 200, "application/javascript; charset=utf-8", Encoding.UTF8.GetBytes(script), keepAlive: false);
     }
 
     private void WriteEvents(NetworkStream stream)

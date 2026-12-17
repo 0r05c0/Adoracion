@@ -427,7 +427,10 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     }
 
     private void PublishPageText() =>
-        _host.SetPage(Text("Remote_UpNext", "UP NEXT"), Text("Remote_Tracks", "{0} Tracks"));
+        _host.SetPage(
+            Text("Remote_UpNext", "UP NEXT"),
+            Text("Remote_Tracks", "{0} Tracks"),
+            Text("Remote_Offline", "You're offline — Reconnect"));
 
     private bool ReadFlag(string key) =>
         string.Equals(_settings.GetSetting(key, "false"), "true", StringComparison.OrdinalIgnoreCase);

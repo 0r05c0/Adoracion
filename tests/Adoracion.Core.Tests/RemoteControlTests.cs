@@ -632,7 +632,7 @@ public class RemoteControlTests
 
         page.CreatePairPinCommand.Execute(null);
 
-        Assert.Equal("123456", page.PairPinText);
+        Assert.Equal("123 456", page.PairPinText);
         Assert.Equal("123456", host.PairPin);
         Assert.True(page.ShowPairPin);
         Assert.Equal(30, page.PairPinSecondsLeft);

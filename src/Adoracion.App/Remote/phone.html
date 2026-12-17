@@ -205,7 +205,7 @@ document.getElementById("offline").addEventListener("click", function () {
 });
 pair.addEventListener("submit", function (event) {
   event.preventDefault();
-  submitToken(tokenBox.value.trim());
+  submitToken(tokenBox.value.replace(/\s+/g, ""));
 });
 document.getElementById("search-toggle").addEventListener("click", function () {
   if (offline) return;
@@ -272,7 +272,8 @@ function setOffline(value, askToken) {
     showPair(needToken);
     if (needToken) {
       document.getElementById("offline-text").textContent = copy.tokenBad;
-      tokenBox.value = token;
+      tokenBox.value = "";
+      tokenBox.focus();
     } else {
       document.getElementById("offline-text").textContent = copy.offline;
     }

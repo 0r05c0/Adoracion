@@ -298,7 +298,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         if (pin.Length == 0)
             return;
 
-        PairPinText = pin;
+        PairPinText = FormatPairPin(pin);
         _pairPinExpiresUtc = _utcNow().Add(RemoteCode.PairPinLifetime);
         TickPairPin();
         StopPairPinTimer();
@@ -481,6 +481,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         _pairTimer?.Dispose();
         _pairTimer = null;
     }
+
+    private static string FormatPairPin(string pin) =>
+        pin.Length == 6 ? string.Concat(pin.AsSpan(0, 3), " ", pin.AsSpan(3)) : pin;
 
     private string AddressLines(string? gateway, int port)
     {

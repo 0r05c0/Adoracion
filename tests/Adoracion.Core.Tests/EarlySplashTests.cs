@@ -73,6 +73,35 @@ public class EarlySplashTests
     }
 
     /// <summary>
+    /// The splash logo is the AppIcon path, filled, with the screen left open.
+    /// </summary>
+    [Fact]
+    public void Splash_logo_is_the_app_icon_path()
+    {
+        var root = FindRepositoryRoot();
+        var icons = File.ReadAllText(Path.Combine(root, "src", "Adoracion.App", "Themes", "Icons.axaml"));
+        var start = icons.IndexOf("x:Key=\"AppIcon\">", StringComparison.Ordinal);
+        var end = icons.IndexOf("</StreamGeometry>", start, StringComparison.Ordinal);
+        var path = icons[(start + "x:Key=\"AppIcon\">".Length)..end];
+        Assert.Equal(Compact(path), Compact(SplashMark.Geometry));
+        Assert.Equal(0, SplashMark.Alpha(2, 2, 160, 140));
+        Assert.True(SplashMark.Alpha(80, 21, 160, 140) > 200);
+        Assert.Equal(0, SplashMark.Alpha(80, 128, 160, 140));
+    }
+
+    private static string Compact(string text)
+    {
+        var compact = new System.Text.StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            if (!char.IsWhiteSpace(character))
+                compact.Append(character);
+        }
+
+        return compact.ToString();
+    }
+
+    /// <summary>
     /// Main shows the plain card after the process id is set and before Avalonia starts.
     /// The Start Menu shortcut is written after that card, so it does not delay the first paint.
     /// </summary>

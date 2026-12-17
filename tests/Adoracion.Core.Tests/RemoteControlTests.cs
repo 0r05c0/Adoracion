@@ -205,9 +205,21 @@ public class RemoteControlTests
             Assert.Contains("id=\"offline\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"pair\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"token\"", page, StringComparison.Ordinal);
+            Assert.Contains("class=\"pin-digit\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"pair-row\"", page, StringComparison.Ordinal);
             Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
+            Assert.Contains("href=\"/favicon.ico\"", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("album", page, StringComparison.OrdinalIgnoreCase);
+            var favicon = await client.GetAsync("/favicon.ico");
+            Assert.Equal(HttpStatusCode.OK, favicon.StatusCode);
+            Assert.Equal("image/x-icon", favicon.Content.Headers.ContentType?.MediaType);
+            var iconBytes = await favicon.Content.ReadAsByteArrayAsync();
+            Assert.True(iconBytes.Length > 16);
+            Assert.Equal(0, iconBytes[0]);
+            Assert.Equal(0, iconBytes[1]);
+            Assert.Equal(1, iconBytes[2]);
+            Assert.Equal(0, iconBytes[3]);
             var worker = await client.GetAsync("/sw.js");
             Assert.Equal(HttpStatusCode.OK, worker.StatusCode);
 
@@ -604,6 +616,48 @@ public class RemoteControlTests
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
                 "/session",
                 new StringContent("{\"pin\":\"" + third + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+        }
+        finally
+        {
+            host.Stop();
+        }
+    }
+
+    /// <summary>
+    /// After a PIN pair, the cookie keeps the session. A refresh can open events and re-check the token without a new PIN.
+    /// </summary>
+    [Fact]
+    public async Task Host_keeps_the_session_cookie_after_a_pairing_pin()
+    {
+        var host = new RemoteControlHost();
+        var port = FreePort();
+        try
+        {
+            Assert.True(host.Start(port, ["127.0.0.1"], "abcd2345").Listening);
+            var pin = host.BeginPairPin();
+
+            using var jar = new HttpClientHandler { UseCookies = true, CookieContainer = new CookieContainer() };
+            using var client = new HttpClient(jar) { BaseAddress = new Uri("http://127.0.0.1:" + port + "/") };
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + pin + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            // The one-shot PIN is spent. The cookie still authorizes the phone.
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"pin\":\"" + pin + "\"}", Encoding.UTF8, "application/json"))).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(
+                "/session",
+                new StringContent("{\"k\":\"abcd2345\"}", Encoding.UTF8, "application/json"))).StatusCode);
+
+            using var events = await client.GetAsync("/events", HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+            Assert.Equal("text/event-stream", events.Content.Headers.ContentType?.MediaType);
+
+            var page = await (await client.GetAsync("/")).Content.ReadAsStringAsync();
+            Assert.Contains("readCookie", page, StringComparison.Ordinal);
+            Assert.Contains("isPairPin", page, StringComparison.Ordinal);
+            Assert.Contains("adoracion_k", page, StringComparison.Ordinal);
         }
         finally
         {

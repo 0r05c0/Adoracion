@@ -78,6 +78,24 @@ public static class StartupSelection
         windows ? Windows : linux ? Linux : Null;
 
     /// <summary>
+    /// Returns the access-point adapter. Flatpak and macOS use the adapter that refuses. The HTTP host still runs.
+    /// </summary>
+    /// <param name="windows">True when the process is running on Windows.</param>
+    /// <param name="linux">True when the process is running on Linux.</param>
+    /// <param name="flatpak">True when <c>FLATPAK_ID</c> is set.</param>
+    /// <returns>Windows, Linux, or the null service.</returns>
+    public static string AccessPoint(bool windows, bool linux, bool flatpak)
+    {
+        if (flatpak)
+            return Null;
+
+        if (windows)
+            return Windows;
+
+        return linux ? Linux : Null;
+    }
+
+    /// <summary>
     /// Returns the update channel. A Flatpak id wins, because that build does not install over itself.
     /// </summary>
     /// <param name="windows">True when the process is running on Windows.</param>

@@ -6,6 +6,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <conv:IconKeyConverter x:Key="IconKeyConverter"/>
+            <conv:PngBytesConverter x:Key="PngBytesConverter"/>
             <conv:EqualTextConverter x:Key="EqualTextConverter"/>
             <conv:HexBrushConverter x:Key="HexBrushConverter"/>
             <ResourceDictionary.MergedDictionaries>

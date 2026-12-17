@@ -30,10 +30,11 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly AppearanceSettingsViewModel? _appearance;
     private readonly AboutSettingsViewModel? _about;
     private readonly UpdatesSettingsViewModel? _updates;
+    private readonly RemoteSettingsViewModel? _remote;
     private readonly LanguageWatch _languageWatch;
 
     /// <summary>
-    /// Creates the nine pages and selects the first.
+    /// Creates the ten pages and selects the first.
     /// </summary>
     /// <param name="translations">Page titles. Tests omit it and get the English fallbacks.</param>
     /// <param name="general">The language page.</param>
@@ -43,6 +44,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     /// <param name="appearance">The theme page.</param>
     /// <param name="about">The about page.</param>
     /// <param name="updates">The updates page.</param>
+    /// <param name="remote">The phone-remote page. Closing settings does not stop it.</param>
     public SettingsViewModel(
         Translations? translations = null,
         GeneralSettingsViewModel? general = null,
@@ -51,7 +53,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         ScreenSettingsViewModel? screen = null,
         AppearanceSettingsViewModel? appearance = null,
         AboutSettingsViewModel? about = null,
-        UpdatesSettingsViewModel? updates = null)
+        UpdatesSettingsViewModel? updates = null,
+        RemoteSettingsViewModel? remote = null)
     {
         _translations = translations;
         _general = general;
@@ -61,11 +64,13 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         _appearance = appearance;
         _about = about;
         _updates = updates;
+        _remote = remote;
         Pages = new ObservableCollection<SettingsPage>
         {
             Page("folders", "Nav_MediaFolders", "Media Folders", "FolderIcon"),
             Page("language", "Nav_Language", "Language", "LanguageIcon"),
             Page("playback", "Nav_Playback", "Playback", "PlayArrowIcon"),
+            Page("remote", "Nav_RemoteControl", "Remote Control", "RemoteIcon"),
             Page("screen", "Nav_ScreenSelection", "Screen Selection", "MonitorIcon"),
             Page("appearance", "Nav_Appearance", "Appearance", "ContrastIcon"),
             Page("text", "Nav_Text", "Text", "PaletteIcon"),
@@ -109,6 +114,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             return _general;
         if (page.Id == "playback" && _general is not null)
             return new PlaybackSettingsPage(_general);
+        if (page.Id == "remote" && _remote is not null)
+            return _remote;
         if (page.Id == "text" && _text is not null)
             return _text;
         if (page.Id == "wallpaper" && _text is not null)

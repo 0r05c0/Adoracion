@@ -126,4 +126,14 @@ public static class SettingKeys
     /// Gets the text border enabled key.
     /// </summary>
     public const string EnableTextBorder = "EnableTextBorder";
+
+    /// <summary>
+    /// Gets the phone-remote switch. A fresh install is off, and the splash does not listen.
+    /// </summary>
+    public const string RemoteEnabled = "RemoteEnabled";
+
+    /// <summary>
+    /// Gets the phone-remote port. A missing value, or a value outside 1–65535, is 8765.
+    /// </summary>
+    public const string RemotePort = "RemotePort";
 }

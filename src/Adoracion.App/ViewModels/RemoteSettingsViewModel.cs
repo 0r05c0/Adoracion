@@ -1,0 +1,436 @@
+/*
+ * This file is part of the Adoracion project (https://github.com/0r05c0/Adoracion).
+ * Copyright (C) 2026 Matias Orosco
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * See the LICENSE file distributed with this project for full terms.
+ */
+
+using System;
+using System.Collections.Generic;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Adoracion.App.Services;
+using Adoracion.Core.Localization;
+using Adoracion.Core.Remote;
+using Adoracion.Core.Settings;
+
+namespace Adoracion.App.ViewModels;
+
+/// <summary>
+/// The Remote Control page. The switch is off until the operator turns it on, or a saved "on" is applied when the operator window opens.
+/// The splash does not listen. The token is not stored.
+/// </summary>
+public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposable
+{
+    private readonly ISettingsStore _settings;
+    private readonly IRemoteControlHost _host;
+    private readonly IWirelessLink _link;
+    private readonly IWirelessAccessPoint _accessPoint;
+    private readonly Translations? _translations;
+    private readonly LanguageWatch _languageWatch;
+    private bool _enabled;
+    private bool _listening;
+    private string _port;
+    private bool _disposed;
+
+    /// <summary>
+    /// Reads the saved switch and port. It does not listen. <see cref="StartSaved"/> does that when the operator window opens.
+    /// </summary>
+    /// <param name="settings">The settings store.</param>
+    /// <param name="host">The phone host.</param>
+    /// <param name="link">Station association and private addresses.</param>
+    /// <param name="accessPoint">The access point. A station that is already joined does not start it.</param>
+    /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
+    public RemoteSettingsViewModel(
+        ISettingsStore settings,
+        IRemoteControlHost host,
+        IWirelessLink link,
+        IWirelessAccessPoint accessPoint,
+        Translations? translations = null)
+    {
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        _link = link ?? throw new ArgumentNullException(nameof(link));
+        _accessPoint = accessPoint ?? throw new ArgumentNullException(nameof(accessPoint));
+        _translations = translations;
+        _enabled = ReadFlag(SettingKeys.RemoteEnabled);
+        _port = RemoteCode.PortOrDefault(_settings.GetSetting(SettingKeys.RemotePort, "")).ToString();
+        _settings.SetSetting(SettingKeys.RemotePort, _port);
+        PublishPageText();
+        _languageWatch = new LanguageWatch(_translations, OnLanguageChanged);
+    }
+
+    /// <summary>Gets the page title.</summary>
+    public string Title => Text("Section_Remote_Title", "Remote Control");
+
+    /// <summary>Gets the page description.</summary>
+    public string Description => Text("Section_Remote_Description", "Start a page on this network for a phone browser.");
+
+    /// <summary>Gets the switch label.</summary>
+    public string SwitchLabel => Text("Label_RemoteSwitch", "Remote Control");
+
+    /// <summary>Gets the port label.</summary>
+    public string PortLabel => Text("Label_RemotePort", "Port");
+
+    /// <summary>Gets the address label.</summary>
+    public string AddressLabel => Text("Label_RemoteAddress", "Address");
+
+    /// <summary>Gets the network-name label.</summary>
+    public string SsidLabel => Text("Label_RemoteSsid", "Network name");
+
+    /// <summary>Gets the passphrase label.</summary>
+    public string PassphraseLabel => Text("Label_RemotePassphrase", "Passphrase");
+
+    /// <summary>
+    /// Gets or sets whether the phone page is on. Off leaves nothing listening.
+    /// A failed bind turns the switch off, stores that, and does not throw.
+    /// </summary>
+    public bool IsEnabled
+    {
+        get => _enabled;
+        set
+        {
+            if (_enabled == value)
+                return;
+
+            if (value)
+            {
+                if (!TryStart())
+                {
+                    _enabled = false;
+                    _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
+                    OnPropertyChanged();
+                    return;
+                }
+
+                _enabled = true;
+            }
+            else
+            {
+                _enabled = false;
+                Shutdown();
+                HostError = null;
+                AccessPointError = null;
+            }
+
+            _settings.SetSetting(SettingKeys.RemoteEnabled, _enabled ? "true" : "false");
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the listen port. A value outside 1–65535 is left unchanged.
+    /// Changing it while the switch is on restarts the listener and replaces the token.
+    /// </summary>
+    public string Port
+    {
+        get => _port;
+        set
+        {
+            var parsed = RemoteCode.PortOrDefault(value);
+            var text = parsed.ToString();
+            if (!int.TryParse(value, out var typed) || typed != parsed)
+            {
+                OnPropertyChanged();
+                return;
+            }
+
+            if (text == _port)
+                return;
+
+            _port = text;
+            _settings.SetSetting(SettingKeys.RemotePort, _port);
+            OnPropertyChanged();
+            if (_listening && !TryStart())
+            {
+                _enabled = false;
+                _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
+                OnPropertyChanged(nameof(IsEnabled));
+            }
+        }
+    }
+
+    /// <summary>Gets the addresses a phone can open, one <c>host:port</c> on each line.</summary>
+    [ObservableProperty]
+    private string _addressText = string.Empty;
+
+    /// <summary>Gets the URL encoded in the page QR, including the token.</summary>
+    [ObservableProperty]
+    private string _urlText = string.Empty;
+
+    /// <summary>Gets the Wi-Fi QR text. Null when the access point is down.</summary>
+    [ObservableProperty]
+    private string? _wifiPayload;
+
+    /// <summary>Gets the page QR. Null while the switch is off.</summary>
+    [ObservableProperty]
+    private byte[]? _qrPng;
+
+    /// <summary>Gets the Wi-Fi QR. Null when this computer is joined to a network.</summary>
+    [ObservableProperty]
+    private byte[]? _wifiQrPng;
+
+    /// <summary>Gets the access-point name. Empty when the access point is down.</summary>
+    [ObservableProperty]
+    private string _ssidText = string.Empty;
+
+    /// <summary>Gets the access-point passphrase. Empty when the access point is down. It is not logged.</summary>
+    [ObservableProperty]
+    private string _passphraseText = string.Empty;
+
+    /// <summary>Gets the bind error. Null when the host is listening or the switch is off.</summary>
+    [ObservableProperty]
+    private string? _hostError;
+
+    /// <summary>Gets the access-point error. An ethernet address still shows beside it.</summary>
+    [ObservableProperty]
+    private string? _accessPointError;
+
+    /// <summary>Gets the captive-portal note. Empty when port 80 is listening or the access point is down.</summary>
+    [ObservableProperty]
+    private string _captiveText = string.Empty;
+
+    /// <summary>Gets whether the address card is shown.</summary>
+    public bool ShowAddress => AddressText.Length > 0;
+
+    /// <summary>Gets whether the page QR is shown.</summary>
+    public bool ShowQr => QrPng is { Length: > 0 };
+
+    /// <summary>Gets whether the Wi-Fi card is shown.</summary>
+    public bool ShowWifi => WifiQrPng is { Length: > 0 };
+
+    /// <summary>Gets whether the passphrase is shown.</summary>
+    public bool ShowPassphrase => PassphraseText.Length > 0;
+
+    /// <summary>Gets whether the bind error is shown.</summary>
+    public bool ShowHostError => !string.IsNullOrEmpty(HostError);
+
+    /// <summary>Gets whether the access-point error is shown.</summary>
+    public bool ShowAccessPointError => !string.IsNullOrEmpty(AccessPointError);
+
+    /// <summary>Gets whether the captive-portal note is shown.</summary>
+    public bool ShowCaptive => CaptiveText.Length > 0;
+
+    /// <summary>
+    /// Starts the host when the saved switch is on. The operator window calls this when it opens.
+    /// </summary>
+    public void StartSaved()
+    {
+        if (!_enabled || _listening || _disposed)
+            return;
+
+        if (TryStart())
+            return;
+
+        _enabled = false;
+        _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
+        OnPropertyChanged(nameof(IsEnabled));
+    }
+
+    /// <summary>
+    /// Stops the host and the access point. The saved switch stays, so the next start listens again.
+    /// The operator window and process exit call this.
+    /// </summary>
+    public void Stop() => Shutdown();
+
+    /// <summary>
+    /// Stops the host. Closing the settings window does not call this. The operator window does.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _languageWatch.Dispose();
+        Shutdown();
+    }
+
+    partial void OnAddressTextChanged(string value) => OnPropertyChanged(nameof(ShowAddress));
+
+    partial void OnQrPngChanged(byte[]? value) => OnPropertyChanged(nameof(ShowQr));
+
+    partial void OnWifiQrPngChanged(byte[]? value) => OnPropertyChanged(nameof(ShowWifi));
+
+    partial void OnPassphraseTextChanged(string value) => OnPropertyChanged(nameof(ShowPassphrase));
+
+    partial void OnHostErrorChanged(string? value) => OnPropertyChanged(nameof(ShowHostError));
+
+    partial void OnAccessPointErrorChanged(string? value) => OnPropertyChanged(nameof(ShowAccessPointError));
+
+    partial void OnCaptiveTextChanged(string value) => OnPropertyChanged(nameof(ShowCaptive));
+
+    private bool TryStart()
+    {
+        Shutdown();
+        if (_disposed)
+            return false;
+
+        PublishPageText();
+        var port = RemoteCode.PortOrDefault(_port);
+        var token = RemoteCode.Token();
+        var addresses = new List<string> { "127.0.0.1" };
+        foreach (var address in _link.PrivateAddresses)
+        {
+            if (RemoteCode.IsListenAddress(address) && !addresses.Contains(address))
+                addresses.Add(address);
+        }
+
+        WirelessStart? point = null;
+        if (!_link.IsStationAssociated)
+        {
+            point = _accessPoint.Start();
+            if (!point.Started || string.IsNullOrEmpty(point.Gateway) || !RemoteCode.IsListenAddress(point.Gateway))
+            {
+                AccessPointError = point.Error ?? "The access point did not start.";
+                _accessPoint.Stop();
+                point = null;
+            }
+            else if (!addresses.Contains(point.Gateway!))
+            {
+                addresses.Add(point.Gateway!);
+                AccessPointError = null;
+            }
+            else
+            {
+                AccessPointError = null;
+            }
+        }
+        else
+        {
+            AccessPointError = null;
+        }
+
+        var result = _host.Start(port, addresses, token);
+        if (!result.Listening)
+        {
+            HostError = string.IsNullOrEmpty(result.Error) ? "The remote could not listen." : result.Error;
+            _accessPoint.Stop();
+            ClearPresentation();
+            _listening = false;
+            return false;
+        }
+
+        HostError = null;
+        _listening = true;
+        var primary = point?.Gateway ?? FirstPrivate() ?? "127.0.0.1";
+        UrlText = "http://" + primary + ":" + port.ToString() + "/?k=" + token;
+        AddressText = AddressLines(point?.Gateway, port);
+        QrPng = QrImages.Png(UrlText);
+        if (point is not null)
+        {
+            SsidText = point.Ssid;
+            PassphraseText = point.Passphrase;
+            WifiPayload = RemoteCode.WifiPayload(point.Ssid, point.Passphrase);
+            WifiQrPng = QrImages.Png(WifiPayload);
+            CaptiveText = _host.TryStartCaptive(UrlText)
+                ? string.Empty
+                : Text("Remote_Captive", "The browser will not open by itself. Scan the page code.");
+        }
+        else
+        {
+            SsidText = string.Empty;
+            PassphraseText = string.Empty;
+            WifiPayload = null;
+            WifiQrPng = null;
+            CaptiveText = string.Empty;
+        }
+
+        return true;
+    }
+
+    private void Shutdown()
+    {
+        _listening = false;
+        try
+        {
+            _host.Stop();
+        }
+        catch (Exception)
+        {
+            // A listener that is already closed stays closed.
+        }
+
+        try
+        {
+            _accessPoint.Stop();
+        }
+        catch (Exception)
+        {
+            // An access point that is already down stays down.
+        }
+
+        ClearPresentation();
+    }
+
+    private void ClearPresentation()
+    {
+        AddressText = string.Empty;
+        UrlText = string.Empty;
+        WifiPayload = null;
+        QrPng = null;
+        WifiQrPng = null;
+        SsidText = string.Empty;
+        PassphraseText = string.Empty;
+        CaptiveText = string.Empty;
+    }
+
+    private string AddressLines(string? gateway, int port)
+    {
+        var lines = new List<string>();
+        if (!string.IsNullOrEmpty(gateway))
+            lines.Add(gateway + ":" + port.ToString());
+
+        foreach (var address in _link.PrivateAddresses)
+        {
+            if (!RemoteCode.IsListenAddress(address))
+                continue;
+
+            var line = address + ":" + port.ToString();
+            if (!lines.Contains(line))
+                lines.Add(line);
+        }
+
+        if (lines.Count == 0)
+            lines.Add("127.0.0.1:" + port.ToString());
+
+        return string.Join("\n", lines);
+    }
+
+    private string? FirstPrivate()
+    {
+        foreach (var address in _link.PrivateAddresses)
+        {
+            if (RemoteCode.IsListenAddress(address))
+                return address;
+        }
+
+        return null;
+    }
+
+    private void OnLanguageChanged()
+    {
+        PublishPageText();
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(SwitchLabel));
+        OnPropertyChanged(nameof(PortLabel));
+        OnPropertyChanged(nameof(AddressLabel));
+        OnPropertyChanged(nameof(SsidLabel));
+        OnPropertyChanged(nameof(PassphraseLabel));
+        if (CaptiveText.Length > 0)
+            CaptiveText = Text("Remote_Captive", "The browser will not open by itself. Scan the page code.");
+    }
+
+    private void PublishPageText() =>
+        _host.SetPage(Text("Remote_UpNext", "UP NEXT"), Text("Remote_Tracks", "{0} Tracks"));
+
+    private bool ReadFlag(string key) =>
+        string.Equals(_settings.GetSetting(key, "false"), "true", StringComparison.OrdinalIgnoreCase);
+
+    private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+}

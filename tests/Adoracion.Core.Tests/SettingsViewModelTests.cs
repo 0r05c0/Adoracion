@@ -28,7 +28,7 @@ namespace Adoracion.Core.Tests;
 public class SettingsViewModelTests
 {
     /// <summary>
-    /// The nine pages stay in table order. The first page is selected, and the content follows the selection.
+    /// The ten pages stay in table order. The first page is selected, and the content follows the selection.
     /// </summary>
     [Fact]
     public void Pages_start_on_folders_and_follow_the_selection()
@@ -43,12 +43,12 @@ public class SettingsViewModelTests
         var viewModel = new SettingsViewModel(new Translations(settings, catalog), general);
 
         Assert.Equal(
-            new[] { "folders", "language", "playback", "screen", "appearance", "text", "wallpaper", "updates", "about" },
+            new[] { "folders", "language", "playback", "remote", "screen", "appearance", "text", "wallpaper", "updates", "about" },
             viewModel.Pages.Select(page => page.Id).ToArray());
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Media Folders", Page(viewModel).Title);
 
-        viewModel.SelectedPage = viewModel.Pages[3];
+        viewModel.SelectedPage = viewModel.Pages[4];
         Assert.Equal("Selección de Pantalla", Page(viewModel).Title);
         Assert.Equal("Coming soon", Page(viewModel).Description);
 

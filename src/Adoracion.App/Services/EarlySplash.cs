@@ -108,4 +108,51 @@ internal static class EarlySplash
         var pixels = (int)Math.Round(dip * scale);
         return pixels < 1 ? 1 : pixels;
     }
+
+    /// <summary>
+    /// Returns the inner corner radius after a border of <paramref name="border"/> pixels.
+    /// A square inset would cover the curve, so the border color has to follow this radius.
+    /// </summary>
+    /// <param name="outerRadius">The card corner radius in device pixels.</param>
+    /// <param name="border">The border thickness in device pixels.</param>
+    /// <returns>The radius of the fill inside the border. It is at least one pixel.</returns>
+    internal static int InnerRadius(int outerRadius, int border)
+    {
+        var inner = outerRadius - Math.Max(0, border);
+        return inner < 1 ? 1 : inner;
+    }
+
+    /// <summary>
+    /// The moving piece of an indeterminate bar. <paramref name="phase"/> walks the piece
+    /// across <paramref name="trackWidth"/> and the result stays inside the track.
+    /// </summary>
+    /// <param name="trackX">The left edge of the track.</param>
+    /// <param name="trackWidth">The track width in device pixels.</param>
+    /// <param name="phase">How far the piece has traveled. It wraps.</param>
+    /// <returns>The visible piece. The width is zero when the piece is fully outside the track.</returns>
+    internal static Span Indicator(int trackX, int trackWidth, int phase)
+    {
+        if (trackWidth <= 0)
+            return new Span(trackX, 0);
+
+        var segment = Math.Max(1, trackWidth / 3);
+        var travel = trackWidth + segment;
+        var wrapped = phase % travel;
+        if (wrapped < 0)
+            wrapped += travel;
+
+        var left = trackX - segment + wrapped;
+        var right = left + segment;
+        var clipLeft = Math.Max(trackX, left);
+        var clipRight = Math.Min(trackX + trackWidth, right);
+        var width = clipRight - clipLeft;
+        return width < 1 ? new Span(trackX, 0) : new Span(clipLeft, width);
+    }
+
+    /// <summary>
+    /// A horizontal slice of the progress track.
+    /// </summary>
+    /// <param name="X">The left edge.</param>
+    /// <param name="Width">The width. Zero means nothing to paint.</param>
+    internal readonly record struct Span(int X, int Width);
 }

@@ -45,6 +45,40 @@ public class EarlySplashTests
     }
 
     /// <summary>
+    /// The border keeps a curve. A radius eaten by the border stays one pixel.
+    /// </summary>
+    [Fact]
+    public void Inner_radius_follows_the_border()
+    {
+        Assert.Equal(10, EarlySplash.InnerRadius(12, 2));
+        Assert.Equal(1, EarlySplash.InnerRadius(2, 2));
+    }
+
+    /// <summary>
+    /// The progress piece slides along the track and never paints past it.
+    /// </summary>
+    [Fact]
+    public void Indicator_moves_inside_the_track()
+    {
+        const int trackX = 100;
+        const int trackWidth = 240;
+        var segment = trackWidth / 3;
+        var atLeft = EarlySplash.Indicator(trackX, trackWidth, segment);
+        var moved = EarlySplash.Indicator(trackX, trackWidth, segment + 40);
+        Assert.Equal(trackX, atLeft.X);
+        Assert.Equal(segment, atLeft.Width);
+        Assert.Equal(trackX + 40, moved.X);
+        Assert.Equal(0, EarlySplash.Indicator(trackX, trackWidth, 0).Width);
+
+        for (var phase = 0; phase < 800; phase++)
+        {
+            var span = EarlySplash.Indicator(trackX, trackWidth, phase);
+            Assert.True(span.Width == 0 || span.X >= trackX);
+            Assert.True(span.X + span.Width <= trackX + trackWidth);
+        }
+    }
+
+    /// <summary>
     /// Main shows the plain card after the process id is set and before Avalonia starts.
     /// The Start Menu shortcut is written after that card, so it does not delay the first paint.
     /// </summary>

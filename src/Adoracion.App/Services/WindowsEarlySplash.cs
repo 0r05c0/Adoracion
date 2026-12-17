@@ -12,6 +12,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace Adoracion.App.Services;
 
@@ -29,8 +30,11 @@ internal static partial class WindowsEarlySplash
     private const int WsExTopmost = 0x00000008;
     private const int WsExNoActivate = 0x08000000;
     private const int ShowNoActivate = 4;
+    private const uint WmDestroy = 0x0002;
+    private const uint WmClose = 0x0010;
     private const uint WmEraseBackground = 0x0014;
     private const uint WmPaint = 0x000F;
+    private const uint WmTimer = 0x0113;
     private const int Transparent = 1;
     private const uint DrawCenter = 0x0001;
     private const uint DrawVCenter = 0x0004;
@@ -45,56 +49,35 @@ internal static partial class WindowsEarlySplash
     private static nint _background;
     private static int _width;
     private static int _height;
+    private static int _phase;
+    private static int _step = 4;
+    private static int _closing;
     private static double _scale = 1;
+    private static Thread? _thread;
+    private static ManualResetEventSlim? _ready;
 
     /// <summary>
     /// Opens the card on the primary work area. Per-monitor DPI is set first so Avalonia keeps it.
+    /// The bar keeps moving on this window's thread while Avalonia loads on the main thread.
     /// </summary>
     internal static void Show()
     {
-        if (_hwnd != 0)
+        if (_thread is not null)
             return;
 
         // Avalonia sets this later. A window created before that call locks the process unaware.
         SetProcessDpiAwarenessContext(PerMonitorV2);
-        _scale = EarlySplash.ScaleOf(SystemDpi());
-        _width = EarlySplash.Scaled(EarlySplash.CardWidth, _scale);
-        _height = EarlySplash.Scaled(EarlySplash.CardHeight, _scale);
-        _instance = GetModuleHandleW(null);
-        if (!EnsureClass())
-            return;
-
-        var origin = Center(_width, _height);
-        _hwnd = CreateWindowExW(
-            WsExToolWindow | WsExTopmost | WsExNoActivate,
-            ClassName,
-            EarlySplash.Title,
-            WsPopup | WsVisible,
-            origin.X,
-            origin.Y,
-            _width,
-            _height,
-            0,
-            0,
-            _instance,
-            0);
-        if (_hwnd == 0)
-            return;
-
-        var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, _scale);
-        var region = CreateRoundRectRgn(0, 0, _width + 1, _height + 1, radius * 2, radius * 2);
-        if (region != 0)
-            SetWindowRgn(_hwnd, region, 1);
-
-        ShowWindow(_hwnd, ShowNoActivate);
-        UpdateWindow(_hwnd);
-        try
+        _closing = 0;
+        _ready = new ManualResetEventSlim(false);
+        _thread = new Thread(Run)
         {
-            DwmFlush();
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-        {
-        }
+            IsBackground = true,
+            Name = "Early splash"
+        };
+        if (OperatingSystem.IsWindows())
+            _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        _ready.Wait(TimeSpan.FromMilliseconds(800));
     }
 
     /// <summary>
@@ -102,10 +85,95 @@ internal static partial class WindowsEarlySplash
     /// </summary>
     internal static void Close()
     {
-        var hwnd = _hwnd;
-        _hwnd = 0;
-        if (hwnd != 0)
-            DestroyWindow(hwnd);
+        Interlocked.Exchange(ref _closing, 1);
+        var thread = _thread;
+        if (thread is null)
+            return;
+
+        var deadline = Environment.TickCount64 + 800;
+        while (Environment.TickCount64 < deadline && thread.IsAlive)
+        {
+            var hwnd = _hwnd;
+            if (hwnd != 0)
+            {
+                PostMessageW(hwnd, WmClose, 0, 0);
+                break;
+            }
+
+            Thread.Sleep(5);
+        }
+
+        thread.Join(TimeSpan.FromMilliseconds(400));
+        _thread = null;
+    }
+
+    private static void Run()
+    {
+        try
+        {
+            if (Volatile.Read(ref _closing) != 0)
+                return;
+
+            _scale = EarlySplash.ScaleOf(SystemDpi());
+            _width = EarlySplash.Scaled(EarlySplash.CardWidth, _scale);
+            _height = EarlySplash.Scaled(EarlySplash.CardHeight, _scale);
+            var trackWidth = EarlySplash.Scaled(EarlySplash.BarWidth, _scale);
+            _phase = trackWidth / 3;
+            _step = Math.Max(3, trackWidth / 28);
+            _instance = GetModuleHandleW(null);
+            if (!EnsureClass())
+                return;
+
+            var origin = Center(_width, _height);
+            _hwnd = CreateWindowExW(
+                WsExToolWindow | WsExTopmost | WsExNoActivate,
+                ClassName,
+                EarlySplash.Title,
+                WsPopup | WsVisible,
+                origin.X,
+                origin.Y,
+                _width,
+                _height,
+                0,
+                0,
+                _instance,
+                0);
+            if (_hwnd == 0 || Volatile.Read(ref _closing) != 0)
+                return;
+
+            var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, _scale);
+            var region = CreateRoundRectRgn(0, 0, _width + 1, _height + 1, radius * 2, radius * 2);
+            if (region != 0)
+                SetWindowRgn(_hwnd, region, 1);
+
+            ShowWindow(_hwnd, ShowNoActivate);
+            SetTimer(_hwnd, 1, 16, 0);
+            UpdateWindow(_hwnd);
+            try
+            {
+                DwmFlush();
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+            }
+
+            _ready?.Set();
+            var message = new Msg();
+            while (GetMessageW(ref message, 0, 0, 0) > 0)
+            {
+                TranslateMessage(ref message);
+                DispatchMessageW(ref message);
+            }
+        }
+        catch (Exception)
+        {
+            // The themed splash still opens. A broken card must not take the process down.
+        }
+        finally
+        {
+            _hwnd = 0;
+            _ready?.Set();
+        }
     }
 
     private static bool EnsureClass()
@@ -140,6 +208,26 @@ internal static partial class WindowsEarlySplash
             return 0;
         }
 
+        if (message == WmTimer)
+        {
+            _phase += _step;
+            InvalidateRect(hwnd, 0, 0);
+            return 0;
+        }
+
+        if (message == WmClose)
+        {
+            KillTimer(hwnd, 1);
+            DestroyWindow(hwnd);
+            return 0;
+        }
+
+        if (message == WmDestroy)
+        {
+            PostQuitMessage(0);
+            return 0;
+        }
+
         return DefWindowProcW(hwnd, message, wParam, lParam);
     }
 
@@ -169,8 +257,21 @@ internal static partial class WindowsEarlySplash
         {
             var outer = new Rect(0, 0, _width, _height);
             FillRect(hdc, ref outer, primary);
-            var inner = new Rect(border, border, _width - border, _height - border);
-            FillRect(hdc, ref inner, background);
+            var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, _scale);
+            var innerRadius = EarlySplash.InnerRadius(radius, border);
+            var innerRegion = CreateRoundRectRgn(
+                border,
+                border,
+                _width - border + 1,
+                _height - border + 1,
+                innerRadius * 2,
+                innerRadius * 2);
+            if (innerRegion != 0)
+                SelectClipRgn(hdc, innerRegion);
+            FillRect(hdc, ref outer, background);
+            SelectClipRgn(hdc, 0);
+            if (innerRegion != 0)
+                DeleteObject(innerRegion);
 
             SetBkMode(hdc, Transparent);
             SetTextColor(hdc, Rgb(EarlySplash.PrimaryRed, EarlySplash.PrimaryGreen, EarlySplash.PrimaryBlue));
@@ -183,6 +284,12 @@ internal static partial class WindowsEarlySplash
             var barTop = (int)Math.Round(_height * 0.72);
             var bar = new Rect(barLeft, barTop, barLeft + barWidth, barTop + barHeight);
             FillRect(hdc, ref bar, track);
+            var piece = EarlySplash.Indicator(barLeft, barWidth, _phase);
+            if (piece.Width > 0)
+            {
+                var mark = new Rect(piece.X, barTop, piece.X + piece.Width, barTop + barHeight);
+                FillRect(hdc, ref mark, primary);
+            }
         }
         finally
         {
@@ -262,6 +369,30 @@ internal static partial class WindowsEarlySplash
     private static partial int DestroyWindow(nint hwnd);
 
     [LibraryImport("user32")]
+    private static partial int PostMessageW(nint hwnd, uint message, nint wParam, nint lParam);
+
+    [LibraryImport("user32")]
+    private static partial int GetMessageW(ref Msg message, nint hwnd, uint filterMin, uint filterMax);
+
+    [LibraryImport("user32")]
+    private static partial int TranslateMessage(ref Msg message);
+
+    [LibraryImport("user32")]
+    private static partial nint DispatchMessageW(ref Msg message);
+
+    [LibraryImport("user32")]
+    private static partial void PostQuitMessage(int exitCode);
+
+    [LibraryImport("user32")]
+    private static partial nuint SetTimer(nint hwnd, nuint id, uint milliseconds, nint procedure);
+
+    [LibraryImport("user32")]
+    private static partial int KillTimer(nint hwnd, nuint id);
+
+    [LibraryImport("user32")]
+    private static partial int InvalidateRect(nint hwnd, nint rect, int erase);
+
+    [LibraryImport("user32")]
     private static partial int ShowWindow(nint hwnd, int command);
 
     [LibraryImport("user32")]
@@ -312,6 +443,9 @@ internal static partial class WindowsEarlySplash
     private static partial nint SelectObject(nint hdc, nint obj);
 
     [LibraryImport("gdi32")]
+    private static partial int SelectClipRgn(nint hdc, nint region);
+
+    [LibraryImport("gdi32")]
     private static partial int SetBkMode(nint hdc, int mode);
 
     [LibraryImport("gdi32")]
@@ -353,6 +487,18 @@ internal static partial class WindowsEarlySplash
         public int Top;
         public int Right;
         public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Msg
+    {
+        public nint Hwnd;
+        public uint Message;
+        public nint WParam;
+        public nint LParam;
+        public uint Time;
+        public int X;
+        public int Y;
     }
 
     [StructLayout(LayoutKind.Sequential, Size = 72)]

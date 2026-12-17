@@ -31,18 +31,61 @@ internal static partial class LinuxEarlySplash
 
     private static nint _display;
     private static nint _window;
+    private static int _closing;
+    private static Thread? _thread;
+    private static ManualResetEventSlim? _ready;
 
     /// <summary>
     /// Opens the card on the default screen. No display, or no X11 library, leaves startup unchanged.
+    /// The bar keeps moving on this thread while Avalonia loads on the main thread.
     /// </summary>
     internal static void Show()
     {
-        if (_display != 0)
+        if (_thread is not null)
             return;
 
         // Avalonia calls this too. It has to be the first Xlib call in the process.
         XInitThreads();
         XSetErrorHandler(Marshal.GetFunctionPointerForDelegate(IgnoreXError));
+        _closing = 0;
+        _ready = new ManualResetEventSlim(false);
+        _thread = new Thread(Run)
+        {
+            IsBackground = true,
+            Name = "Early splash"
+        };
+        _thread.Start();
+        _ready.Wait(TimeSpan.FromMilliseconds(800));
+    }
+
+    /// <summary>
+    /// Asks the card thread to close its display. Safe when <see cref="Show"/> did not open one.
+    /// </summary>
+    internal static void Close()
+    {
+        Interlocked.Exchange(ref _closing, 1);
+        _thread?.Join(TimeSpan.FromMilliseconds(800));
+        _thread = null;
+    }
+
+    private static void Run()
+    {
+        try
+        {
+            OpenAndAnimate();
+        }
+        catch (Exception)
+        {
+            // The themed splash still opens. A broken card must not take the process down.
+        }
+        finally
+        {
+            _ready?.Set();
+        }
+    }
+
+    private static void OpenAndAnimate()
+    {
         _display = XOpenDisplay(0);
         if (_display == 0)
             return;
@@ -80,22 +123,36 @@ internal static partial class LinuxEarlySplash
         XSelectInput(_display, _window, ExposureMask);
         XMapRaised(_display, _window);
         WaitForExpose();
-        Paint(screen, scale, width, height, colormap);
-        XSync(_display, 0);
-    }
 
-    /// <summary>
-    /// Closes the card's display connection. Safe when <see cref="Show"/> did not open one.
-    /// </summary>
-    internal static void Close()
-    {
+        var trackWidth = EarlySplash.Scaled(EarlySplash.BarWidth, scale);
+        var phase = trackWidth / 3;
+        var step = Math.Max(3, trackWidth / 28);
+        var signaled = false;
+        while (Volatile.Read(ref _closing) == 0)
+        {
+            Paint(screen, scale, width, height, colormap, phase);
+            if (!signaled)
+            {
+                XSync(_display, 0);
+                _ready?.Set();
+                signaled = true;
+            }
+            else
+            {
+                XFlush(_display);
+            }
+
+            phase += step;
+            var ev = new XEvent();
+            while (XPending(_display) != 0)
+                XNextEvent(_display, ref ev);
+            Thread.Sleep(16);
+        }
+
         var display = _display;
         var window = _window;
         _display = 0;
         _window = 0;
-        if (display == 0)
-            return;
-
         if (window != 0)
             XDestroyWindow(display, window);
         XCloseDisplay(display);
@@ -140,7 +197,7 @@ internal static partial class LinuxEarlySplash
         }
     }
 
-    private static void Paint(int screen, double scale, int width, int height, nint colormap)
+    private static void Paint(int screen, double scale, int width, int height, nint colormap, int phase)
     {
         var gc = XCreateGC(_display, _window, 0, 0);
         if (gc == 0)
@@ -149,28 +206,55 @@ internal static partial class LinuxEarlySplash
         try
         {
             var border = EarlySplash.Scaled(EarlySplash.BorderThickness, scale);
-            XSetForeground(_display, gc, Color(_display, colormap, EarlySplash.PrimaryRed, EarlySplash.PrimaryGreen, EarlySplash.PrimaryBlue));
-            XFillRectangle(_display, _window, gc, 0, 0, (uint)width, (uint)height);
+            var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, scale);
+            var primary = Color(_display, colormap, EarlySplash.PrimaryRed, EarlySplash.PrimaryGreen, EarlySplash.PrimaryBlue);
+            XSetForeground(_display, gc, primary);
+            FillRound(gc, 0, 0, width, height, radius);
             XSetForeground(_display, gc, Color(_display, colormap, EarlySplash.BackgroundRed, EarlySplash.BackgroundGreen, EarlySplash.BackgroundBlue));
-            XFillRectangle(_display, _window, gc, border, border, (uint)(width - (border * 2)), (uint)(height - (border * 2)));
+            FillRound(
+                gc,
+                border,
+                border,
+                width - (border * 2),
+                height - (border * 2),
+                EarlySplash.InnerRadius(radius, border));
 
             var barWidth = EarlySplash.Scaled(EarlySplash.BarWidth, scale);
             var barHeight = EarlySplash.Scaled(EarlySplash.BarHeight, scale);
+            var barLeft = (width - barWidth) / 2;
+            var barTop = (int)Math.Round(height * 0.72);
             XSetForeground(_display, gc, Color(_display, colormap, EarlySplash.TrackRed, EarlySplash.TrackGreen, EarlySplash.TrackBlue));
-            XFillRectangle(
-                _display,
-                _window,
-                gc,
-                (width - barWidth) / 2,
-                (int)Math.Round(height * 0.72),
-                (uint)barWidth,
-                (uint)barHeight);
+            XFillRectangle(_display, _window, gc, barLeft, barTop, (uint)barWidth, (uint)barHeight);
+            var piece = EarlySplash.Indicator(barLeft, barWidth, phase);
+            if (piece.Width > 0)
+            {
+                XSetForeground(_display, gc, primary);
+                XFillRectangle(_display, _window, gc, piece.X, barTop, (uint)piece.Width, (uint)barHeight);
+            }
+
             DrawTitle(screen, colormap, width, height, EarlySplash.Scaled(28, scale));
         }
         finally
         {
             XFreeGC(_display, gc);
         }
+    }
+
+    private static void FillRound(nint gc, int x, int y, int width, int height, int radius)
+    {
+        if (radius < 1 || radius * 2 >= width || radius * 2 >= height)
+        {
+            XFillRectangle(_display, _window, gc, x, y, (uint)width, (uint)height);
+            return;
+        }
+
+        var diameter = (uint)(radius * 2);
+        XFillRectangle(_display, _window, gc, x + radius, y, (uint)(width - (radius * 2)), (uint)height);
+        XFillRectangle(_display, _window, gc, x, y + radius, (uint)width, (uint)(height - (radius * 2)));
+        XFillArc(_display, _window, gc, x, y, diameter, diameter, 90 * 64, 90 * 64);
+        XFillArc(_display, _window, gc, x + width - (radius * 2), y, diameter, diameter, 0, 90 * 64);
+        XFillArc(_display, _window, gc, x + width - (radius * 2), y + height - (radius * 2), diameter, diameter, 270 * 64, 90 * 64);
+        XFillArc(_display, _window, gc, x, y + height - (radius * 2), diameter, diameter, 180 * 64, 90 * 64);
     }
 
     private static void DrawTitle(int screen, nint colormap, int width, int height, int pixelSize)
@@ -388,6 +472,9 @@ internal static partial class LinuxEarlySplash
 
     [LibraryImport("libX11.so.6")]
     private static partial int XSync(nint display, int discard);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XFlush(nint display);
 
     [LibraryImport("libX11.so.6")]
     private static partial int XPending(nint display);

@@ -18,7 +18,7 @@ using System.Threading;
 namespace Adoracion.App.Services;
 
 /// <summary>
-/// Paints the plain splash card with X11 before Avalonia opens its own display.
+/// Paints <see cref="SplashStartup"/> with X11 before Avalonia opens its own display.
 /// </summary>
 internal static partial class LinuxEarlySplash
 {
@@ -31,13 +31,19 @@ internal static partial class LinuxEarlySplash
 
     private static nint _display;
     private static nint _window;
+    private static int _shown;
     private static int _closing;
     private static Thread? _thread;
     private static ManualResetEventSlim? _ready;
 
     /// <summary>
+    /// Gets whether the card's window has been created.
+    /// </summary>
+    internal static bool IsShown => Volatile.Read(ref _shown) != 0;
+
+    /// <summary>
     /// Opens the card on the default screen. No display, or no X11 library, leaves startup unchanged.
-    /// The bar keeps moving on this thread while Avalonia loads on the main thread.
+    /// This thread keeps painting <see cref="SplashStartup.Current"/> while the main thread loads.
     /// </summary>
     internal static void Show()
     {
@@ -66,6 +72,7 @@ internal static partial class LinuxEarlySplash
         Interlocked.Exchange(ref _closing, 1);
         _thread?.Join(TimeSpan.FromMilliseconds(800));
         _thread = null;
+        Volatile.Write(ref _shown, 0);
     }
 
     private static void Run()
@@ -97,7 +104,8 @@ internal static partial class LinuxEarlySplash
         var x = Math.Max(0, (XDisplayWidth(_display, screen) - width) / 2);
         var y = Math.Max(0, (XDisplayHeight(_display, screen) - height) / 2);
         var colormap = XDefaultColormap(_display, screen);
-        var background = Color(_display, colormap, EarlySplash.BackgroundRed, EarlySplash.BackgroundGreen, EarlySplash.BackgroundBlue);
+        var top = SplashStartup.Gradient(0, height);
+        var background = (nuint)((top.R << 16) | (top.G << 8) | top.B);
         _window = XCreateSimpleWindow(
             _display,
             XRootWindow(_display, screen),
@@ -123,14 +131,14 @@ internal static partial class LinuxEarlySplash
         XSelectInput(_display, _window, ExposureMask);
         XMapRaised(_display, _window);
         WaitForExpose();
+        Volatile.Write(ref _shown, 1);
 
-        var trackWidth = EarlySplash.Scaled(EarlySplash.BarWidth, scale);
-        var phase = trackWidth / 3;
-        var step = Math.Max(3, trackWidth / 28);
+        var titleFont = OpenFont(screen, EarlySplash.Scaled(28, scale), bold: true);
+        var statusFont = OpenFont(screen, EarlySplash.Scaled(15, scale), bold: false);
         var signaled = false;
         while (Volatile.Read(ref _closing) == 0)
         {
-            Paint(screen, scale, width, height, colormap, phase);
+            Paint(screen, width, height, colormap, titleFont, statusFont);
             if (!signaled)
             {
                 XSync(_display, 0);
@@ -142,12 +150,16 @@ internal static partial class LinuxEarlySplash
                 XFlush(_display);
             }
 
-            phase += step;
             var ev = new XEvent();
             while (XPending(_display) != 0)
                 XNextEvent(_display, ref ev);
             Thread.Sleep(16);
         }
+
+        if (titleFont != 0)
+            XftFontClose(_display, titleFont);
+        if (statusFont != 0)
+            XftFontClose(_display, statusFont);
 
         var display = _display;
         var window = _window;
@@ -197,7 +209,7 @@ internal static partial class LinuxEarlySplash
         }
     }
 
-    private static void Paint(int screen, double scale, int width, int height, nint colormap, int phase)
+    private static void Paint(int screen, int width, int height, nint colormap, nint titleFont, nint statusFont)
     {
         var gc = XCreateGC(_display, _window, 0, 0);
         if (gc == 0)
@@ -205,40 +217,81 @@ internal static partial class LinuxEarlySplash
 
         try
         {
-            var border = EarlySplash.Scaled(EarlySplash.BorderThickness, scale);
-            var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, scale);
-            var primary = Color(_display, colormap, EarlySplash.PrimaryRed, EarlySplash.PrimaryGreen, EarlySplash.PrimaryBlue);
-            XSetForeground(_display, gc, primary);
-            FillRound(gc, 0, 0, width, height, radius);
-            XSetForeground(_display, gc, Color(_display, colormap, EarlySplash.BackgroundRed, EarlySplash.BackgroundGreen, EarlySplash.BackgroundBlue));
-            FillRound(
-                gc,
-                border,
-                border,
-                width - (border * 2),
-                height - (border * 2),
-                EarlySplash.InnerRadius(radius, border));
-
-            var barWidth = EarlySplash.Scaled(EarlySplash.BarWidth, scale);
-            var barHeight = EarlySplash.Scaled(EarlySplash.BarHeight, scale);
-            var barLeft = (width - barWidth) / 2;
-            var barTop = (int)Math.Round(height * 0.72);
-            XSetForeground(_display, gc, Color(_display, colormap, EarlySplash.TrackRed, EarlySplash.TrackGreen, EarlySplash.TrackBlue));
-            XFillRectangle(_display, _window, gc, barLeft, barTop, (uint)barWidth, (uint)barHeight);
-            var piece = EarlySplash.Indicator(barLeft, barWidth, phase);
-            if (piece.Width > 0)
+            for (var row = 0; row < height; row++)
             {
-                XSetForeground(_display, gc, primary);
-                XFillRectangle(_display, _window, gc, piece.X, barTop, (uint)piece.Width, (uint)barHeight);
+                var color = SplashStartup.Gradient(row, height);
+                XSetForeground(_display, gc, Pack(color));
+                XFillRectangle(_display, _window, gc, 0, row, (uint)width, 1);
             }
 
-            DrawTitle(screen, colormap, width, height, EarlySplash.Scaled(28, scale));
+            var state = SplashStartup.Current;
+            var place = SplashStartup.Place(width, height, state.Percent);
+            PaintLogo(gc, place, height);
+            DrawLine(screen, colormap, titleFont, "#ffffff", EarlySplash.Title, width, place.TitleCenter);
+            DrawLine(screen, colormap, statusFont, "#d2c8f0", state.Status, width, place.StatusCenter);
+            var track = SplashStartup.Mix(SplashStartup.Gradient(place.BarY, height), new SplashStartup.Rgb(255, 255, 255), 100);
+            XSetForeground(_display, gc, Pack(track));
+            FillRound(gc, place.BarX, place.BarY, place.BarWidth, place.BarHeight, place.BarHeight / 2);
+            if (place.FillWidth > 0)
+            {
+                XSetForeground(_display, gc, Pack(new SplashStartup.Rgb(255, 255, 255)));
+                FillRound(gc, place.BarX, place.BarY, place.FillWidth, place.BarHeight, place.BarHeight / 2);
+            }
         }
         finally
         {
             XFreeGC(_display, gc);
         }
     }
+
+    private static void PaintLogo(nint gc, SplashStartup.Frame place, int cardHeight)
+    {
+        if (place.LogoWidth < 1 || place.LogoHeight < 1)
+            return;
+
+        var pixels = new byte[place.LogoWidth * place.LogoHeight * 4];
+        SplashMark.Paint(pixels, place.LogoWidth, place.LogoHeight, place.LogoY, cardHeight);
+        var buffer = Marshal.AllocHGlobal(pixels.Length);
+        try
+        {
+            Marshal.Copy(pixels, 0, buffer, pixels.Length);
+            var screen = XDefaultScreen(_display);
+            var image = XCreateImage(
+                _display,
+                XDefaultVisual(_display, screen),
+                (uint)XDefaultDepth(_display, screen),
+                2,
+                0,
+                buffer,
+                (uint)place.LogoWidth,
+                (uint)place.LogoHeight,
+                32,
+                place.LogoWidth * 4);
+            if (image == 0)
+                return;
+
+            XPutImage(
+                _display,
+                _window,
+                gc,
+                image,
+                0,
+                0,
+                place.LogoX,
+                place.LogoY,
+                (uint)place.LogoWidth,
+                (uint)place.LogoHeight);
+            // XDestroyImage is a macro. The pixel buffer is freed below. The small image header is released with the process.
+            Marshal.WriteIntPtr(image, 16, 0);
+            XFree(image);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static nuint Pack(SplashStartup.Rgb color) => (nuint)((color.R << 16) | (color.G << 8) | color.B);
 
     private static void FillRound(nint gc, int x, int y, int width, int height, int radius)
     {
@@ -257,31 +310,33 @@ internal static partial class LinuxEarlySplash
         XFillArc(_display, _window, gc, x, y + height - (radius * 2), diameter, diameter, 180 * 64, 90 * 64);
     }
 
-    private static void DrawTitle(int screen, nint colormap, int width, int height, int pixelSize)
+    private static void DrawLine(int screen, nint colormap, nint font, string colorName, string text, int width, int centerY)
     {
-        nint font = 0;
+        if (font == 0 || string.IsNullOrEmpty(text))
+            return;
+
         nint draw = 0;
         try
         {
-            font = OpenTitleFont(screen, pixelSize);
-            if (font == 0)
-                return;
-
             var visual = XDefaultVisual(_display, screen);
             var color = new XftColor();
-            if (XftColorAllocName(_display, visual, colormap, "#1e4ddc", ref color) == 0)
+            if (XftColorAllocName(_display, visual, colormap, colorName, ref color) == 0)
                 return;
 
+            var length = System.Text.Encoding.UTF8.GetByteCount(text);
             var extents = new XGlyphInfo();
-            XftTextExtentsUtf8(_display, font, EarlySplash.Title, EarlySplash.Title.Length, ref extents);
+            XftTextExtentsUtf8(_display, font, text, length, ref extents);
             draw = XftDrawCreate(_display, _window, visual, colormap);
             if (draw == 0)
+            {
+                XftColorFree(_display, visual, colormap, ref color);
                 return;
+            }
 
             var ascent = Marshal.ReadInt32(font);
             var textX = Math.Max(0, (width - extents.XOff) / 2);
-            var textY = (height / 2) + (ascent / 4);
-            XftDrawStringUtf8(draw, ref color, font, textX, textY, EarlySplash.Title, EarlySplash.Title.Length);
+            var textY = centerY + (ascent / 3);
+            XftDrawStringUtf8(draw, ref color, font, textX, textY, text, length);
             XftColorFree(_display, visual, colormap, ref color);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
@@ -291,18 +346,17 @@ internal static partial class LinuxEarlySplash
         {
             if (draw != 0)
                 XftDrawDestroy(draw);
-            if (font != 0)
-                XftFontClose(_display, font);
         }
     }
 
-    private static nint OpenTitleFont(int screen, int pixelSize)
+    private static nint OpenFont(int screen, int pixelSize, bool bold)
     {
+        var weight = bold ? "bold" : "regular";
         string[] names =
         [
-            $"Liberation Sans:bold:pixelsize={pixelSize}",
-            $"DejaVu Sans:bold:pixelsize={pixelSize}",
-            $"sans:bold:pixelsize={pixelSize}"
+            $"Liberation Sans:{weight}:pixelsize={pixelSize}",
+            $"DejaVu Sans:{weight}:pixelsize={pixelSize}",
+            $"sans:{weight}:pixelsize={pixelSize}"
         ];
         foreach (var name in names)
         {
@@ -397,6 +451,38 @@ internal static partial class LinuxEarlySplash
 
     [LibraryImport("libX11.so.6")]
     private static partial int XDefaultScreen(nint display);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XDefaultDepth(nint display, int screen);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial nint XCreateImage(
+        nint display,
+        nint visual,
+        uint depth,
+        int format,
+        int offset,
+        nint data,
+        uint width,
+        uint height,
+        int bitmapPad,
+        int bytesPerLine);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XPutImage(
+        nint display,
+        nint drawable,
+        nint gc,
+        nint image,
+        int sourceX,
+        int sourceY,
+        int destX,
+        int destY,
+        uint width,
+        uint height);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XFree(nint data);
 
     [LibraryImport("libX11.so.6")]
     private static partial nint XRootWindow(nint display, int screen);

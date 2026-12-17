@@ -178,14 +178,16 @@ public class SplashThemeTests
         }
 
         var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "Adoracion.App", "App.axaml.cs"));
-        var show = source.IndexOf("splash.Show()", StringComparison.Ordinal);
-        var early = source.IndexOf("Dispatcher.UIThread.Post(EarlySplash.Close, DispatcherPriority.Background)", StringComparison.Ordinal);
+        var settings = source.IndexOf("EarlySplash.Report(SplashStartup.Settings)", StringComparison.Ordinal);
+        var theme = source.IndexOf("EarlySplash.Report(SplashStartup.Theme)", StringComparison.Ordinal);
+        var ui = source.IndexOf("EarlySplash.Report(SplashStartup.Interface)", StringComparison.Ordinal);
         var post = source.IndexOf("Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background)", StringComparison.Ordinal);
-        var hymns = source.IndexOf("Splash_Hymns", StringComparison.Ordinal);
-        var visualizer = source.IndexOf("Splash_Visualizer", StringComparison.Ordinal);
-        var close = source.IndexOf("splash.Close()", StringComparison.Ordinal);
+        var media = source.IndexOf("EarlySplash.Report(SplashStartup.Media)", StringComparison.Ordinal);
+        var visualizer = source.IndexOf("EarlySplash.Report(SplashStartup.Visualizer)", StringComparison.Ordinal);
+        var showMain = source.IndexOf("mainWindow.Show()", StringComparison.Ordinal);
+        var close = source.IndexOf("EarlySplash.Close()", StringComparison.Ordinal);
         var release = source.LastIndexOf("ShutdownMode.OnLastWindowClose", StringComparison.Ordinal);
-        Assert.True(show >= 0 && early > show && post > early && hymns > post && visualizer > hymns && close > visualizer && release > close);
+        Assert.True(settings >= 0 && theme > settings && ui > theme && post > ui && media > post && visualizer > media && showMain > visualizer && close > showMain && release > close);
     }
 
     private sealed class IdleSettings : ISettingsStore

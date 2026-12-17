@@ -110,13 +110,23 @@ namespace Adoracion.App
                 LibraryViewModel? operatorLibrary = null;
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                EarlySplash.Report(SplashStartup.Settings);
+                var savedLanguage = provider.GetRequiredService<ISettingsStore>()
+                    .GetSetting(SettingKeys.Language, Translations.DefaultLanguage);
+                EarlySplash.UseLanguage(savedLanguage);
+                EarlySplash.Report(SplashStartup.Theme);
                 ApplySavedTheme(provider);
+                EarlySplash.Report(SplashStartup.Interface);
 
-                var splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
-                var splash = new SplashWindow { DataContext = splashModel };
-                splash.Show();
-                // Background runs after Render, so the themed splash is on screen before the plain card goes away.
-                Dispatcher.UIThread.Post(EarlySplash.Close, DispatcherPriority.Background);
+                SplashViewModel? splashModel = null;
+                SplashWindow? splash = null;
+                if (!EarlySplash.IsShown)
+                {
+                    splashModel = new SplashViewModel(provider.GetRequiredService<Translations>());
+                    splash = new SplashWindow { DataContext = splashModel };
+                    splash.Show();
+                }
+
                 Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background);
 
                 void BuildOperatorShell()
@@ -188,7 +198,8 @@ namespace Adoracion.App
                                 ui: provider.GetRequiredService<IUiScheduler>()));
                     });
 
-                    splashModel.SetStatus("Splash_Hymns");
+                    splashModel?.SetStatus("Splash_Hymns");
+                    EarlySplash.Report(SplashStartup.Media);
                     Dispatcher.UIThread.Post(() => LoadHymns(mainWindow, playlist), DispatcherPriority.Background);
                 }
 
@@ -213,7 +224,8 @@ namespace Adoracion.App
                         }
                     }
 
-                    splashModel.SetStatus("Splash_Visualizer");
+                    splashModel?.SetStatus("Splash_Visualizer");
+                    EarlySplash.Report(SplashStartup.Visualizer);
                     Dispatcher.UIThread.Post(() => OpenAudience(mainWindow, playlist), DispatcherPriority.Background);
                 }
 
@@ -326,7 +338,8 @@ namespace Adoracion.App
                     desktop.MainWindow = mainWindow;
                     mainWindow.Show();
                     mediaWindow.Show();
-                    splash.Close();
+                    splash?.Close();
+                    EarlySplash.Close();
                     desktop.Exit += (_, _) => provider.Dispose();
                     desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
                 }

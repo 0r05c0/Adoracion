@@ -17,7 +17,7 @@ using System.Threading;
 namespace Adoracion.App.Services;
 
 /// <summary>
-/// Paints the plain splash card with Win32 before Avalonia creates a window.
+/// Paints <see cref="SplashStartup"/> with Win32 before Avalonia creates a window.
 /// </summary>
 internal static partial class WindowsEarlySplash
 {
@@ -40,6 +40,7 @@ internal static partial class WindowsEarlySplash
     private const uint DrawVCenter = 0x0004;
     private const uint DrawSingleLine = 0x0020;
     private const string ClassName = "AdoracionEarlySplash";
+    private const uint GradientVertical = 1;
 
     private static readonly WndProc WindowProc = OnMessage;
 
@@ -49,16 +50,20 @@ internal static partial class WindowsEarlySplash
     private static nint _background;
     private static int _width;
     private static int _height;
-    private static int _phase;
-    private static int _step = 4;
+    private static int _shown;
     private static int _closing;
     private static double _scale = 1;
     private static Thread? _thread;
     private static ManualResetEventSlim? _ready;
 
     /// <summary>
+    /// Gets whether the card's window has been created.
+    /// </summary>
+    internal static bool IsShown => Volatile.Read(ref _shown) != 0;
+
+    /// <summary>
     /// Opens the card on the primary work area. Per-monitor DPI is set first so Avalonia keeps it.
-    /// The bar keeps moving on this window's thread while Avalonia loads on the main thread.
+    /// This window's thread keeps painting <see cref="SplashStartup.Current"/> while the main thread loads.
     /// </summary>
     internal static void Show()
     {
@@ -105,6 +110,7 @@ internal static partial class WindowsEarlySplash
 
         thread.Join(TimeSpan.FromMilliseconds(400));
         _thread = null;
+        Volatile.Write(ref _shown, 0);
     }
 
     private static void Run()
@@ -117,9 +123,6 @@ internal static partial class WindowsEarlySplash
             _scale = EarlySplash.ScaleOf(SystemDpi());
             _width = EarlySplash.Scaled(EarlySplash.CardWidth, _scale);
             _height = EarlySplash.Scaled(EarlySplash.CardHeight, _scale);
-            var trackWidth = EarlySplash.Scaled(EarlySplash.BarWidth, _scale);
-            _phase = trackWidth / 3;
-            _step = Math.Max(3, trackWidth / 28);
             _instance = GetModuleHandleW(null);
             if (!EnsureClass())
                 return;
@@ -139,7 +142,13 @@ internal static partial class WindowsEarlySplash
                 _instance,
                 0);
             if (_hwnd == 0 || Volatile.Read(ref _closing) != 0)
+            {
+                if (_hwnd != 0)
+                    DestroyWindow(_hwnd);
                 return;
+            }
+
+            Volatile.Write(ref _shown, 1);
 
             var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, _scale);
             var region = CreateRoundRectRgn(0, 0, _width + 1, _height + 1, radius * 2, radius * 2);
@@ -181,7 +190,8 @@ internal static partial class WindowsEarlySplash
         if (_className != 0)
             return true;
 
-        _background = CreateSolidBrush(Rgb(EarlySplash.BackgroundRed, EarlySplash.BackgroundGreen, EarlySplash.BackgroundBlue));
+        var top = SplashStartup.Gradient(0, 1);
+        _background = CreateSolidBrush(Rgb(top.R, top.G, top.B));
         _className = Marshal.StringToHGlobalUni(ClassName);
         var info = new WndClassW
         {
@@ -210,7 +220,6 @@ internal static partial class WindowsEarlySplash
 
         if (message == WmTimer)
         {
-            _phase += _step;
             InvalidateRect(hwnd, 0, 0);
             return 0;
         }
@@ -233,73 +242,110 @@ internal static partial class WindowsEarlySplash
 
     private static void Draw(nint hdc)
     {
-        var border = EarlySplash.Scaled(EarlySplash.BorderThickness, _scale);
-        var primary = CreateSolidBrush(Rgb(EarlySplash.PrimaryRed, EarlySplash.PrimaryGreen, EarlySplash.PrimaryBlue));
-        var background = CreateSolidBrush(Rgb(EarlySplash.BackgroundRed, EarlySplash.BackgroundGreen, EarlySplash.BackgroundBlue));
-        var track = CreateSolidBrush(Rgb(EarlySplash.TrackRed, EarlySplash.TrackGreen, EarlySplash.TrackBlue));
-        var font = CreateFontW(
-            -EarlySplash.Scaled(28, _scale),
-            0,
-            0,
-            0,
-            700,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            "Segoe UI");
-        var previous = SelectObject(hdc, font);
+        var state = SplashStartup.Current;
+        var place = SplashStartup.Place(_width, _height, state.Percent);
+        FillGradient(hdc);
+        PaintLogo(hdc, place);
+        var titleFont = CreateFontW(-place.TitleSize, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        var statusFont = CreateFontW(-place.StatusSize, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        var white = CreateSolidBrush(Rgb(255, 255, 255));
+        var trackColor = SplashStartup.Mix(SplashStartup.Gradient(place.BarY, _height), new SplashStartup.Rgb(255, 255, 255), 100);
+        var track = CreateSolidBrush(Rgb(trackColor.R, trackColor.G, trackColor.B));
+        var previous = SelectObject(hdc, titleFont);
         try
         {
-            var outer = new Rect(0, 0, _width, _height);
-            FillRect(hdc, ref outer, primary);
-            var radius = EarlySplash.Scaled(EarlySplash.CornerRadius, _scale);
-            var innerRadius = EarlySplash.InnerRadius(radius, border);
-            var innerRegion = CreateRoundRectRgn(
-                border,
-                border,
-                _width - border + 1,
-                _height - border + 1,
-                innerRadius * 2,
-                innerRadius * 2);
-            if (innerRegion != 0)
-                SelectClipRgn(hdc, innerRegion);
-            FillRect(hdc, ref outer, background);
-            SelectClipRgn(hdc, 0);
-            if (innerRegion != 0)
-                DeleteObject(innerRegion);
-
             SetBkMode(hdc, Transparent);
-            SetTextColor(hdc, Rgb(EarlySplash.PrimaryRed, EarlySplash.PrimaryGreen, EarlySplash.PrimaryBlue));
-            var title = new Rect(border, border, _width - border, _height - EarlySplash.Scaled(48, _scale));
-            DrawTextW(hdc, EarlySplash.Title, -1, ref title, DrawCenter | DrawVCenter | DrawSingleLine);
-
-            var barWidth = EarlySplash.Scaled(EarlySplash.BarWidth, _scale);
-            var barHeight = EarlySplash.Scaled(EarlySplash.BarHeight, _scale);
-            var barLeft = (_width - barWidth) / 2;
-            var barTop = (int)Math.Round(_height * 0.72);
-            var bar = new Rect(barLeft, barTop, barLeft + barWidth, barTop + barHeight);
-            FillRect(hdc, ref bar, track);
-            var piece = EarlySplash.Indicator(barLeft, barWidth, _phase);
-            if (piece.Width > 0)
-            {
-                var mark = new Rect(piece.X, barTop, piece.X + piece.Width, barTop + barHeight);
-                FillRect(hdc, ref mark, primary);
-            }
+            SetTextColor(hdc, Rgb(255, 255, 255));
+            DrawCentered(hdc, EarlySplash.Title, place.TitleCenter, place.TitleSize);
+            SelectObject(hdc, statusFont);
+            SetTextColor(hdc, Rgb(210, 204, 240));
+            DrawCentered(hdc, state.Status, place.StatusCenter, place.StatusSize);
+            FillPill(hdc, place.BarX, place.BarY, place.BarWidth, place.BarHeight, track);
+            if (place.FillWidth > 0)
+                FillPill(hdc, place.BarX, place.BarY, place.FillWidth, place.BarHeight, white);
         }
         finally
         {
             SelectObject(hdc, previous);
-            DeleteObject(font);
-            DeleteObject(primary);
-            DeleteObject(background);
+            DeleteObject(titleFont);
+            DeleteObject(statusFont);
+            DeleteObject(white);
             DeleteObject(track);
         }
     }
+
+    private static void FillGradient(nint hdc)
+    {
+        var top = SplashStartup.Gradient(0, _height);
+        var bottom = SplashStartup.Gradient(_height - 1, _height);
+        var vertices = new[]
+        {
+            new TriVertex { X = 0, Y = 0, Red = Spread(top.R), Green = Spread(top.G), Blue = Spread(top.B) },
+            new TriVertex { X = _width, Y = _height, Red = Spread(bottom.R), Green = Spread(bottom.G), Blue = Spread(bottom.B) }
+        };
+        var mesh = new[] { new GradientMesh { Upper = 0, Lower = 1 } };
+        if (GradientFill(hdc, vertices, 2, mesh, 1, GradientVertical) != 0)
+            return;
+
+        var brush = CreateSolidBrush(Rgb(top.R, top.G, top.B));
+        var rect = new Rect(0, 0, _width, _height);
+        FillRect(hdc, ref rect, brush);
+        DeleteObject(brush);
+    }
+
+    private static void PaintLogo(nint hdc, SplashStartup.Frame place)
+    {
+        if (place.LogoWidth < 1 || place.LogoHeight < 1)
+            return;
+
+        var pixels = new byte[place.LogoWidth * place.LogoHeight * 4];
+        SplashMark.Paint(pixels, place.LogoWidth, place.LogoHeight, place.LogoY, _height);
+        var info = new BitmapInfo
+        {
+            Size = 40,
+            Width = place.LogoWidth,
+            Height = -place.LogoHeight,
+            Planes = 1,
+            BitCount = 32
+        };
+        SetDIBitsToDevice(
+            hdc,
+            place.LogoX,
+            place.LogoY,
+            (uint)place.LogoWidth,
+            (uint)place.LogoHeight,
+            0,
+            0,
+            0,
+            (uint)place.LogoHeight,
+            pixels,
+            ref info,
+            0);
+    }
+
+    private static void DrawCentered(nint hdc, string text, int centerY, int size)
+    {
+        var band = Math.Max(size, 1);
+        var rect = new Rect(0, centerY - (band / 2), _width, centerY + (band / 2) + 2);
+        DrawTextW(hdc, text, -1, ref rect, DrawCenter | DrawVCenter | DrawSingleLine);
+    }
+
+    private static void FillPill(nint hdc, int x, int y, int width, int height, nint brush)
+    {
+        if (width < 1 || height < 1)
+            return;
+
+        var region = CreateRoundRectRgn(x, y, x + width + 1, y + height + 1, height, height);
+        if (region != 0)
+            SelectClipRgn(hdc, region);
+        var rect = new Rect(x, y, x + width, y + height);
+        FillRect(hdc, ref rect, brush);
+        SelectClipRgn(hdc, 0);
+        if (region != 0)
+            DeleteObject(region);
+    }
+
+    private static ushort Spread(byte channel) => (ushort)(channel * 257);
 
     private static int SystemDpi()
     {
@@ -445,6 +491,30 @@ internal static partial class WindowsEarlySplash
     [LibraryImport("gdi32")]
     private static partial int SelectClipRgn(nint hdc, nint region);
 
+    [LibraryImport("msimg32")]
+    private static partial int GradientFill(
+        nint hdc,
+        TriVertex[] vertices,
+        uint vertexCount,
+        GradientMesh[] meshes,
+        uint meshCount,
+        uint mode);
+
+    [LibraryImport("gdi32")]
+    private static partial int SetDIBitsToDevice(
+        nint hdc,
+        int xDest,
+        int yDest,
+        uint width,
+        uint height,
+        int xSrc,
+        int ySrc,
+        uint startScan,
+        uint scanLines,
+        byte[] bits,
+        ref BitmapInfo info,
+        uint colorUse);
+
     [LibraryImport("gdi32")]
     private static partial int SetBkMode(nint hdc, int mode);
 
@@ -487,6 +557,40 @@ internal static partial class WindowsEarlySplash
         public int Top;
         public int Right;
         public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TriVertex
+    {
+        public int X;
+        public int Y;
+        public ushort Red;
+        public ushort Green;
+        public ushort Blue;
+        public ushort Alpha;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GradientMesh
+    {
+        public uint Upper;
+        public uint Lower;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfo
+    {
+        public int Size;
+        public int Width;
+        public int Height;
+        public short Planes;
+        public short BitCount;
+        public int Compression;
+        public int SizeImage;
+        public int XPelsPerMeter;
+        public int YPelsPerMeter;
+        public int ClrUsed;
+        public int ClrImportant;
     }
 
     [StructLayout(LayoutKind.Sequential)]

@@ -12,6 +12,7 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Adoracion.App.Services;
 using Adoracion.Core.Localization;
 
 namespace Adoracion.App.ViewModels;
@@ -54,11 +55,5 @@ public partial class SplashViewModel : ObservableObject
         StatusText = _translations.GetString(key, Fallback(key));
     }
 
-    private static string Fallback(string key) => key switch
-    {
-        "Splash_InitUI" => "Initializing interface...",
-        "Splash_Hymns" => "Loading hymn files...",
-        "Splash_Visualizer" => "Preparing visualizer...",
-        _ => key
-    };
+    private static string Fallback(string key) => SplashStartup.TextForKey(key);
 }

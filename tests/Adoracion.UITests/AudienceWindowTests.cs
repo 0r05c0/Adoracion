@@ -12,9 +12,12 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Adoracion.App.Controls;
 using Adoracion.App.ViewModels;
 using Adoracion.App.Views;
@@ -31,6 +34,43 @@ namespace Adoracion.UITests;
 /// </summary>
 public class AudienceWindowTests
 {
+    /// <summary>
+    /// A light palette leaves the audience canvas and the transport miniature black, including the area a picture does not cover.
+    /// </summary>
+    [AvaloniaFact]
+    public void Light_palette_keeps_the_audience_fill_black()
+    {
+        var app = Application.Current!;
+        var overlay = new Styles();
+        overlay.Resources["Palette_Background"] = Color.Parse("#f6f6f8");
+        overlay.Resources["Palette_Surface"] = Colors.White;
+        app.Styles.Add(overlay);
+        try
+        {
+            var window = new MediaWindow { Width = 320, Height = 240 };
+            window.Show();
+            AssertBlack(window.Background);
+            AssertBlack(((Panel)window.Content!).Background);
+            AssertBlack(window.FindControl<ImageViewer>("ImgViewer")!.Background);
+            AssertBlack(window.FindControl<ImageViewer>("IncomingImage")!.Background);
+            AssertBlack(window.FindControl<ImageViewer>("IdleImage")!.Background);
+            AssertBlack(window.FindControl<VideoSurface>("VideoSurfaceControl")!.Background);
+            window.Shutdown();
+
+            Assert.True(app.TryGetResource("TransportBarTheme", null, out var theme));
+            var bar = new TransportBar { Theme = (ControlTheme)theme!, Width = 400, Height = 80 };
+            var host = new Window { Content = bar, Width = 420, Height = 120 };
+            host.Show();
+            var preview = bar.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Preview");
+            AssertBlack(preview.Background);
+            host.Close();
+        }
+        finally
+        {
+            app.Styles.Remove(overlay);
+        }
+    }
+
     /// <summary>
     /// The audience window paints the picture. It does not host visualizer bars.
     /// </summary>
@@ -349,6 +389,12 @@ public class AudienceWindowTests
         Assert.False(hold.IsVisible);
         Assert.True(surface.IsVisible);
         window.Shutdown();
+    }
+
+    private static void AssertBlack(IBrush? brush)
+    {
+        var fill = Assert.IsType<SolidColorBrush>(brush);
+        Assert.Equal(Colors.Black, fill.Color);
     }
 
     private static void Finish(ManualClock clock)

@@ -57,7 +57,13 @@ public enum RemoteCommandKind
     PlayLibrary,
 
     /// <summary>Gets a request to enqueue one library file. <see cref="RemoteCommand.TabId"/> and <see cref="RemoteCommand.Index"/> select it.</summary>
-    EnqueueLibrary
+    EnqueueLibrary,
+
+    /// <summary>Gets a request to remove one playlist row. <see cref="RemoteCommand.Index"/> is zero-based.</summary>
+    Remove,
+
+    /// <summary>Gets a request to clear the playlist. Playing keeps the current row; stopped clears every row.</summary>
+    Clear
 }
 
 /// <summary>
@@ -157,6 +163,8 @@ public static class RemoteCommandReader
                 "move" => Move(body),
                 "playLibrary" => PlayLibrary(body),
                 "enqueueLibrary" => EnqueueLibrary(body),
+                "remove" => Remove(body),
+                "clear" => new RemoteCommand(RemoteCommandKind.Clear),
                 _ => null
             };
         }
@@ -210,6 +218,14 @@ public static class RemoteCommandReader
             return null;
 
         return new RemoteCommand(RemoteCommandKind.Move, index: from, toIndex: to);
+    }
+
+    private static RemoteCommand? Remove(JsonElement body)
+    {
+        if (!TryInt32(body, "index", out var index) || index < 0)
+            return null;
+
+        return new RemoteCommand(RemoteCommandKind.Remove, index: index);
     }
 
     private static RemoteCommand? PlayLibrary(JsonElement body) =>

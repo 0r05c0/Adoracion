@@ -542,7 +542,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
             Text("Remote_Offline", "You're offline — Reconnect"),
             Text("Remote_TokenPrompt", "Enter the pairing code from Settings"),
             Text("Remote_TokenApply", "Connect"),
-            Text("Remote_TokenBad", "That code is not active. Create a new pairing code."));
+            Text("Remote_TokenBad", "That code is not active. Create a new pairing code."),
+            Text("Remote_ClearPlaylist", "Clear playlist"),
+            Text("Remote_ClearConfirm", "Clear the playlist?"));
 
     private bool ReadFlag(string key) =>
         string.Equals(_settings.GetSetting(key, "false"), "true", StringComparison.OrdinalIgnoreCase);

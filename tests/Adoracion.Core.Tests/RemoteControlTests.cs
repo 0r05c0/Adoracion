@@ -109,6 +109,10 @@ public class RemoteControlTests
         Assert.Equal(RemoteCommandKind.EnqueueLibrary, queued.Kind);
         Assert.Equal("favorites", queued.TabId);
         Assert.Equal(1, queued.Index);
+        var removed = RemoteCommandReader.Read("{\"command\":\"remove\",\"index\":2}")!;
+        Assert.Equal(RemoteCommandKind.Remove, removed.Kind);
+        Assert.Equal(2, removed.Index);
+        Assert.Equal(RemoteCommandKind.Clear, RemoteCommandReader.Read("{\"command\":\"clear\"}")!.Kind);
 
         Assert.Null(RemoteCommandReader.Read(null));
         Assert.Null(RemoteCommandReader.Read(""));
@@ -130,6 +134,8 @@ public class RemoteControlTests
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"playLibrary\",\"tab\":\"hymns\",\"index\":-1}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\"}"));
         Assert.Null(RemoteCommandReader.Read("{\"command\":\"enqueueLibrary\",\"tab\":\"hymns\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"remove\"}"));
+        Assert.Null(RemoteCommandReader.Read("{\"command\":\"remove\",\"index\":-1}"));
     }
 
     /// <summary>
@@ -234,6 +240,12 @@ public class RemoteControlTests
             Assert.Contains("id=\"pair-row\"", page, StringComparison.Ordinal);
             Assert.Contains("className = \"grip\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"move\"", page, StringComparison.Ordinal);
+            Assert.Contains("className = \"swipe-row\"", page, StringComparison.Ordinal);
+            Assert.Contains("className = \"swipe-delete\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"remove\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"clear-playlist\"", page, StringComparison.Ordinal);
+            Assert.Contains("id=\"menu\"", page, StringComparison.Ordinal);
+            Assert.Contains("command: \"clear\"", page, StringComparison.Ordinal);
             Assert.Contains("id=\"library-tabs\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"playLibrary\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"enqueueLibrary\"", page, StringComparison.Ordinal);
@@ -380,6 +392,17 @@ public class RemoteControlTests
         Assert.Equal("One", pair.Playlist.Items[1].Title);
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Move, index: 9, toIndex: 0));
         Assert.Equal("Two", pair.Playlist.Items[0].Title);
+        pair.Playlist.Add(Audio("Three"));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Remove, index: 2));
+        Assert.Equal(2, pair.Playlist.Items.Count);
+        Assert.Equal("Two", pair.Playlist.Items[0].Title);
+        Assert.Equal("One", pair.Playlist.Items[1].Title);
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Remove, index: 9));
+        Assert.Equal(2, pair.Playlist.Items.Count);
+        pair.Playlist.Add(Audio("Extra"));
+        recorded.Raise(new RemoteCommand(RemoteCommandKind.Clear));
+        Assert.Equal("One", Assert.Single(pair.Playlist.Items).Title);
+        pair.Playlist.Add(Audio("Two"));
 
         var beforeNext = pair.Playback.Calls.Count;
         recorded.Raise(new RemoteCommand(RemoteCommandKind.Next));
@@ -881,7 +904,15 @@ public class RemoteControlTests
 
         public void Publish(RemoteSnapshot snapshot) => Updates.Add(snapshot);
 
-        public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
+        public void SetPage(
+            string upNext,
+            string trackFormat,
+            string offline,
+            string tokenPrompt,
+            string tokenApply,
+            string tokenBad,
+            string clearPlaylist,
+            string clearConfirm)
         {
         }
 
@@ -935,7 +966,15 @@ public class RemoteControlTests
         {
         }
 
-        public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
+        public void SetPage(
+            string upNext,
+            string trackFormat,
+            string offline,
+            string tokenPrompt,
+            string tokenApply,
+            string tokenBad,
+            string clearPlaylist,
+            string clearConfirm)
         {
         }
 

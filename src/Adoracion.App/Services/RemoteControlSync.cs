@@ -236,6 +236,13 @@ public sealed class RemoteControlSync
             case RemoteCommandKind.EnqueueLibrary:
                 EnqueueLibrary(command.TabId, command.Index);
                 break;
+            case RemoteCommandKind.Remove:
+                if (command.Index >= 0 && command.Index < _playlist.Items.Count)
+                    _playlist.Remove(command.Index);
+                break;
+            case RemoteCommandKind.Clear:
+                _playlist.ClearPlaylist();
+                break;
         }
     }
 

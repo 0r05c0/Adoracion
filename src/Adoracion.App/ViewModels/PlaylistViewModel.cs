@@ -339,6 +339,17 @@ public partial class PlaylistViewModel : ObservableObject
         if (answer != DialogOutcome.Accept)
             return;
 
+        ClearPlaylist();
+    }
+
+    /// <summary>
+    /// Clears the playlist without a dialog. Playing keeps the current row; stopped clears every row.
+    /// </summary>
+    public void ClearPlaylist()
+    {
+        if (_session.Items.Count == 0)
+            return;
+
         _session.Clear();
         Reload();
     }

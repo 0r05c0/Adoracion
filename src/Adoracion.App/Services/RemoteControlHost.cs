@@ -61,6 +61,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private string _tokenPrompt = "Enter the pairing code from Settings";
     private string _tokenApply = "Connect";
     private string _tokenBad = "That code is not active. Create a new pairing code.";
+    private string _clearPlaylist = "Clear playlist";
+    private string _clearConfirm = "Clear the playlist?";
     private string? _page;
     private byte[]? _favicon;
     private RemoteSnapshot? _snapshot;
@@ -184,7 +186,15 @@ public sealed class RemoteControlHost : IRemoteControlHost
     }
 
     /// <inheritdoc />
-    public void SetPage(string upNext, string trackFormat, string offline, string tokenPrompt, string tokenApply, string tokenBad)
+    public void SetPage(
+        string upNext,
+        string trackFormat,
+        string offline,
+        string tokenPrompt,
+        string tokenApply,
+        string tokenBad,
+        string clearPlaylist,
+        string clearConfirm)
     {
         lock (_gate)
         {
@@ -196,6 +206,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
             _tokenBad = string.IsNullOrEmpty(tokenBad)
                 ? "That code is not active. Create a new pairing code."
                 : tokenBad;
+            _clearPlaylist = string.IsNullOrEmpty(clearPlaylist) ? "Clear playlist" : clearPlaylist;
+            _clearConfirm = string.IsNullOrEmpty(clearConfirm) ? "Clear the playlist?" : clearConfirm;
         }
     }
 
@@ -441,6 +453,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
         string tokenPrompt;
         string tokenApply;
         string tokenBad;
+        string clearPlaylist;
+        string clearConfirm;
         lock (_gate)
         {
             upNext = _upNext;
@@ -449,6 +463,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
             tokenPrompt = _tokenPrompt;
             tokenApply = _tokenApply;
             tokenBad = _tokenBad;
+            clearPlaylist = _clearPlaylist;
+            clearConfirm = _clearConfirm;
         }
 
         var copy = JsonSerializer.Serialize(new Dictionary<string, string>
@@ -458,7 +474,9 @@ public sealed class RemoteControlHost : IRemoteControlHost
             ["offline"] = offline,
             ["tokenPrompt"] = tokenPrompt,
             ["tokenApply"] = tokenApply,
-            ["tokenBad"] = tokenBad
+            ["tokenBad"] = tokenBad,
+            ["clearPlaylist"] = clearPlaylist,
+            ["clearConfirm"] = clearConfirm
         });
         var html = PageTemplate().Replace("__COPY__", copy, StringComparison.Ordinal);
         WriteStatus(

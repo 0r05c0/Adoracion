@@ -500,48 +500,56 @@ public sealed class RemoteControlHost : IRemoteControlHost
         method = string.Empty;
         target = string.Empty;
         body = string.Empty;
+        // Bound only the request parse. The event stream must not time out while the phone stays connected.
         stream.ReadTimeout = 5000;
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
-        var requestLine = reader.ReadLine();
-        if (string.IsNullOrEmpty(requestLine))
-            return false;
-
-        var parts = requestLine.Split(' ');
-        if (parts.Length < 2)
-            return false;
-
-        method = parts[0].ToUpperInvariant();
-        target = parts[1];
-        var contentLength = 0;
-        while (true)
+        try
         {
-            var line = reader.ReadLine();
-            if (line is null)
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
+            var requestLine = reader.ReadLine();
+            if (string.IsNullOrEmpty(requestLine))
                 return false;
-            if (line.Length == 0)
-                break;
 
-            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)
-                && int.TryParse(line.AsSpan(15).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var length))
-                contentLength = Math.Clamp(length, 0, 8192);
-        }
+            var parts = requestLine.Split(' ');
+            if (parts.Length < 2)
+                return false;
 
-        if (contentLength <= 0)
+            method = parts[0].ToUpperInvariant();
+            target = parts[1];
+            var contentLength = 0;
+            while (true)
+            {
+                var line = reader.ReadLine();
+                if (line is null)
+                    return false;
+                if (line.Length == 0)
+                    break;
+
+                if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(line.AsSpan(15).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var length))
+                    contentLength = Math.Clamp(length, 0, 8192);
+            }
+
+            if (contentLength <= 0)
+                return true;
+
+            var buffer = new char[contentLength];
+            var read = 0;
+            while (read < contentLength)
+            {
+                var next = reader.Read(buffer, read, contentLength - read);
+                if (next <= 0)
+                    break;
+
+                read += next;
+            }
+
+            body = new string(buffer, 0, read);
             return true;
-
-        var buffer = new char[contentLength];
-        var read = 0;
-        while (read < contentLength)
-        {
-            var next = reader.Read(buffer, read, contentLength - read);
-            if (next <= 0)
-                break;
-
-            read += next;
         }
-
-        body = new string(buffer, 0, read);
-        return true;
+        finally
+        {
+            stream.ReadTimeout = Timeout.Infinite;
+        }
     }
 
     private static string PathOf(string target)

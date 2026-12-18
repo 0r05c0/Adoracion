@@ -25,6 +25,7 @@ using Adoracion.Core.Media;
 using Adoracion.Core.Shell;
 using Adoracion.Core.Remote;
 using Adoracion.Infrastructure.Settings;
+using Adoracion.Infrastructure.Services;
 using Adoracion.Core.Updates;
 using Adoracion.Infrastructure.Updates;
 using Adoracion.App.Views;
@@ -35,6 +36,27 @@ namespace Adoracion.App
 {
     public partial class App : Application
     {
+        private readonly ILoggingService? _startupLog;
+        private readonly LoggingSwitch? _loggingSwitch;
+
+        /// <summary>
+        /// Creates the app for the designer. Infrastructure builds its own logger.
+        /// </summary>
+        public App()
+        {
+        }
+
+        /// <summary>
+        /// Creates the app with the logger that <see cref="Program"/> started before Avalonia.
+        /// </summary>
+        /// <param name="startupLog">The logger used since the first line of startup.</param>
+        /// <param name="loggingSwitch">The switch that <paramref name="startupLog"/> reads.</param>
+        public App(ILoggingService startupLog, LoggingSwitch loggingSwitch)
+        {
+            _startupLog = startupLog ?? throw new ArgumentNullException(nameof(startupLog));
+            _loggingSwitch = loggingSwitch ?? throw new ArgumentNullException(nameof(loggingSwitch));
+        }
+
         public override void Initialize()
         {
             AvaloniaXamlLoader.Load(this);
@@ -44,7 +66,10 @@ namespace Adoracion.App
         {
             // Setup DI container
             var services = new ServiceCollection();
-            services.AddAdoracionInfrastructure(); // registers logging and playback service
+            if (_startupLog is not null && _loggingSwitch is not null)
+                services.AddAdoracionInfrastructure(_startupLog, _loggingSwitch);
+            else
+                services.AddAdoracionInfrastructure();
             services.AddSingleton<IFilePickerService, FilePickerService>();
             services.AddSingleton<IDialogService, AvaloniaDialogService>();
             services.AddSingleton<IPlaylistFilePrompt, AvaloniaPlaylistFilePrompt>();
@@ -116,6 +141,17 @@ namespace Adoracion.App
                 provider.GetRequiredService<Translations>()));
 
             var provider = services.BuildServiceProvider();
+            var log = provider.GetRequiredService<ILoggingService>();
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+                log.Log("Unhandled UI exception: " + e.Exception);
+            void ReportStage(int step)
+            {
+                log.Log("Startup: " + SplashStartup.Text(step, "en"));
+                EarlySplash.Report(step);
+            }
+
+            log.Log("Startup: services built.");
+            provider.GetRequiredService<LoggingSettingSync>();
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
@@ -130,13 +166,13 @@ namespace Adoracion.App
                     mdns: provider.GetRequiredService<IRemoteMdns>());
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                EarlySplash.Report(SplashStartup.Settings);
+                ReportStage(SplashStartup.Settings);
                 var savedLanguage = provider.GetRequiredService<ISettingsStore>()
                     .GetSetting(SettingKeys.Language, Translations.DefaultLanguage);
                 EarlySplash.UseLanguage(savedLanguage);
-                EarlySplash.Report(SplashStartup.Theme);
+                ReportStage(SplashStartup.Theme);
                 ApplySavedTheme(provider);
-                EarlySplash.Report(SplashStartup.Interface);
+                ReportStage(SplashStartup.Interface);
 
                 Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background);
 
@@ -210,7 +246,7 @@ namespace Adoracion.App
                             remoteSettings);
                     });
 
-                    EarlySplash.Report(SplashStartup.Media);
+                    ReportStage(SplashStartup.Media);
                     Dispatcher.UIThread.Post(() => LoadHymns(mainWindow, playlist), DispatcherPriority.Background);
                 }
 
@@ -235,7 +271,7 @@ namespace Adoracion.App
                         }
                     }
 
-                    EarlySplash.Report(SplashStartup.Visualizer);
+                    ReportStage(SplashStartup.Visualizer);
                     Dispatcher.UIThread.Post(() => OpenAudience(mainWindow, playlist), DispatcherPriority.Background);
                 }
 
@@ -372,6 +408,7 @@ namespace Adoracion.App
                     mainWindow.Show();
                     mediaWindow.Show();
                     EarlySplash.Close();
+                    log.Log("Startup: operator and audience windows shown.");
                     desktop.Exit += (_, _) =>
                     {
                         remoteSettings.Stop();

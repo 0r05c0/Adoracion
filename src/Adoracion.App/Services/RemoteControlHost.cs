@@ -477,19 +477,28 @@ public sealed class RemoteControlHost : IRemoteControlHost
             playlistsLabel = _playlists;
         }
 
-        var copy = JsonSerializer.Serialize(new Dictionary<string, string>
+        // PublishTrimmed disables reflection serialization, so write the copy dictionary with Utf8JsonWriter.
+        string copy;
+        using (var buffer = new MemoryStream())
         {
-            ["upNext"] = upNext,
-            ["tracks"] = tracks,
-            ["offline"] = offline,
-            ["tokenPrompt"] = tokenPrompt,
-            ["tokenApply"] = tokenApply,
-            ["tokenBad"] = tokenBad,
-            ["clearPlaylist"] = clearPlaylist,
-            ["clearConfirm"] = clearConfirm,
-            ["openPlaylist"] = openPlaylist,
-            ["playlists"] = playlistsLabel
-        });
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("upNext", upNext);
+                writer.WriteString("tracks", tracks);
+                writer.WriteString("offline", offline);
+                writer.WriteString("tokenPrompt", tokenPrompt);
+                writer.WriteString("tokenApply", tokenApply);
+                writer.WriteString("tokenBad", tokenBad);
+                writer.WriteString("clearPlaylist", clearPlaylist);
+                writer.WriteString("clearConfirm", clearConfirm);
+                writer.WriteString("openPlaylist", openPlaylist);
+                writer.WriteString("playlists", playlistsLabel);
+                writer.WriteEndObject();
+            }
+
+            copy = Encoding.UTF8.GetString(buffer.ToArray());
+        }
         var html = PageTemplate().Replace("__COPY__", copy, StringComparison.Ordinal);
         WriteStatus(
             stream,

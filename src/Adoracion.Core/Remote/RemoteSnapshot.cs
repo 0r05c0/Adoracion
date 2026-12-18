@@ -65,6 +65,62 @@ public sealed class RemoteRow
 }
 
 /// <summary>
+/// One library file in a <see cref="RemoteLibraryTab"/>. The index is zero-based inside that tab.
+/// </summary>
+public sealed class RemoteLibraryFile
+{
+    /// <summary>
+    /// Creates a library file row.
+    /// </summary>
+    /// <param name="index">The zero-based position in the tab.</param>
+    /// <param name="title">The file title.</param>
+    /// <param name="durationText">The formatted length when known.</param>
+    public RemoteLibraryFile(int index, string title, string durationText)
+    {
+        Index = index;
+        Title = title ?? string.Empty;
+        DurationText = durationText ?? string.Empty;
+    }
+
+    /// <summary>Gets the zero-based position in the tab.</summary>
+    public int Index { get; }
+
+    /// <summary>Gets the file title.</summary>
+    public string Title { get; }
+
+    /// <summary>Gets the formatted length.</summary>
+    public string DurationText { get; }
+}
+
+/// <summary>
+/// One library tab published to the phone search UI.
+/// </summary>
+public sealed class RemoteLibraryTab
+{
+    /// <summary>
+    /// Creates a tab.
+    /// </summary>
+    /// <param name="id">A stable id such as <c>hymns</c>, <c>favorites</c>, <c>usb</c>, or <c>folder:0</c>.</param>
+    /// <param name="title">The label shown on the phone.</param>
+    /// <param name="files">The files in this tab.</param>
+    public RemoteLibraryTab(string id, string title, IReadOnlyList<RemoteLibraryFile> files)
+    {
+        Id = id ?? string.Empty;
+        Title = title ?? string.Empty;
+        Files = files ?? Array.Empty<RemoteLibraryFile>();
+    }
+
+    /// <summary>Gets the stable tab id.</summary>
+    public string Id { get; }
+
+    /// <summary>Gets the label shown on the phone.</summary>
+    public string Title { get; }
+
+    /// <summary>Gets the files in this tab.</summary>
+    public IReadOnlyList<RemoteLibraryFile> Files { get; }
+}
+
+/// <summary>
 /// The phone's picture of the transport. Artist and album are absent.
 /// </summary>
 public sealed class RemoteSnapshot
@@ -79,6 +135,8 @@ public sealed class RemoteSnapshot
     /// <param name="volume">The transport volume from 0 to 100.</param>
     /// <param name="shuffle">True when the session plays in shuffle order.</param>
     /// <param name="rows">The playlist rows. The list is empty when the session is empty.</param>
+    /// <param name="tabs">The library tabs for phone search. Empty when the library is not wired.</param>
+    /// <param name="playlists">Saved playlist names for the phone open-playlist list.</param>
     public RemoteSnapshot(
         RemotePlaybackState state,
         string title,
@@ -86,7 +144,9 @@ public sealed class RemoteSnapshot
         long durationMs,
         int volume,
         bool shuffle,
-        IReadOnlyList<RemoteRow> rows)
+        IReadOnlyList<RemoteRow> rows,
+        IReadOnlyList<RemoteLibraryTab>? tabs = null,
+        IReadOnlyList<string>? playlists = null)
     {
         State = state;
         Title = title ?? string.Empty;
@@ -95,6 +155,8 @@ public sealed class RemoteSnapshot
         Volume = volume;
         Shuffle = shuffle;
         Rows = rows ?? Array.Empty<RemoteRow>();
+        Tabs = tabs ?? Array.Empty<RemoteLibraryTab>();
+        Playlists = playlists ?? Array.Empty<string>();
     }
 
     /// <summary>Gets the playback state.</summary>
@@ -118,6 +180,12 @@ public sealed class RemoteSnapshot
     /// <summary>Gets the playlist rows.</summary>
     public IReadOnlyList<RemoteRow> Rows { get; }
 
+    /// <summary>Gets the library tabs for phone search.</summary>
+    public IReadOnlyList<RemoteLibraryTab> Tabs { get; }
+
+    /// <summary>Gets the saved playlist names for the phone open-playlist list.</summary>
+    public IReadOnlyList<string> Playlists { get; }
+
     /// <summary>
     /// Writes this snapshot as one JSON object. The object has no artist and no album.
     /// </summary>
@@ -137,6 +205,34 @@ public sealed class RemoteSnapshot
             };
         }
 
+        var tabs = new Dictionary<string, object?>[Tabs.Count];
+        for (var i = 0; i < Tabs.Count; i++)
+        {
+            var tab = Tabs[i];
+            var files = new Dictionary<string, object?>[tab.Files.Count];
+            for (var f = 0; f < tab.Files.Count; f++)
+            {
+                var file = tab.Files[f];
+                files[f] = new Dictionary<string, object?>
+                {
+                    ["index"] = file.Index,
+                    ["title"] = file.Title,
+                    ["durationText"] = file.DurationText
+                };
+            }
+
+            tabs[i] = new Dictionary<string, object?>
+            {
+                ["id"] = tab.Id,
+                ["title"] = tab.Title,
+                ["files"] = files
+            };
+        }
+
+        var playlists = new string[Playlists.Count];
+        for (var i = 0; i < Playlists.Count; i++)
+            playlists[i] = Playlists[i];
+
         var document = new Dictionary<string, object?>
         {
             ["state"] = StateText(State),
@@ -145,7 +241,9 @@ public sealed class RemoteSnapshot
             ["durationMs"] = DurationMs,
             ["volume"] = Volume,
             ["shuffle"] = Shuffle,
-            ["rows"] = rows
+            ["rows"] = rows,
+            ["tabs"] = tabs,
+            ["playlists"] = playlists
         };
         return JsonSerializer.Serialize(document);
     }

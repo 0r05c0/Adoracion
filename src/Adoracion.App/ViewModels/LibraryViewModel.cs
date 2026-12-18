@@ -170,6 +170,11 @@ public partial class LibraryViewModel : ObservableObject
     public Action? FavoritesChanged { get; set; }
 
     /// <summary>
+    /// Raised when tab contents change. The phone remote republishes its library list.
+    /// </summary>
+    public Action? LibraryChanged { get; set; }
+
+    /// <summary>
     /// Clears the search box.
     /// </summary>
     [RelayCommand]
@@ -484,6 +489,8 @@ public partial class LibraryViewModel : ObservableObject
 
             _favoritesTab.Files.Add(file);
         }
+
+        LibraryChanged?.Invoke();
     }
 
     private void RefreshVisible()

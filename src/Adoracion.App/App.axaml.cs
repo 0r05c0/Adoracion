@@ -67,10 +67,11 @@ namespace Adoracion.App
             var flatpak = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FLATPAK_ID"));
             services.AddSingleton<IRemoteControlHost, RemoteControlHost>();
             services.AddSingleton<IWirelessLink, NetworkWirelessLink>();
-            services.AddSingleton<IWirelessAccessPoint>(_ =>
+            services.AddSingleton<IRemoteMdns, RemoteMdns>();
+            services.AddSingleton<IWirelessAccessPoint>(sp =>
                 StartupSelection.AccessPoint(windows, linux, flatpak) switch
                 {
-                    StartupSelection.Windows => new WindowsWirelessAccessPoint(),
+                    StartupSelection.Windows => new WindowsWirelessAccessPoint(sp.GetService<ILoggingService>()),
                     StartupSelection.Linux => new LinuxWirelessAccessPoint(),
                     _ => new UnavailableWirelessAccessPoint()
                 });
@@ -124,7 +125,9 @@ namespace Adoracion.App
                     provider.GetRequiredService<IRemoteControlHost>(),
                     provider.GetRequiredService<IWirelessLink>(),
                     provider.GetRequiredService<IWirelessAccessPoint>(),
-                    provider.GetRequiredService<Translations>());
+                    provider.GetRequiredService<Translations>(),
+                    provider.GetRequiredService<IUiScheduler>(),
+                    mdns: provider.GetRequiredService<IRemoteMdns>());
                 // Closing the splash is the last window. OnLastWindowClose would exit before the operator opens.
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 EarlySplash.Report(SplashStartup.Settings);
@@ -260,7 +263,8 @@ namespace Adoracion.App
                             transport,
                             playlist,
                             provider.GetRequiredService<IRemoteControlHost>(),
-                            provider.GetRequiredService<IUiScheduler>());
+                            provider.GetRequiredService<IUiScheduler>(),
+                            library: operatorLibrary);
                         mainWindow.Closed += (_, _) =>
                         {
                             taskbar.Close();

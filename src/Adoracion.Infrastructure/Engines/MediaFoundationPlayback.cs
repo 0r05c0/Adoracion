@@ -135,7 +135,7 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     public void TogglePlayPause()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_reader is null && !IsPlaying)
+        if (ReachedEnd || (_reader is null && !IsPlaying))
             return;
 
         _paused = !_paused;

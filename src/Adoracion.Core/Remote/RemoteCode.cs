@@ -33,11 +33,32 @@ public static class RemoteCode
     public const int DefaultPort = 8765;
 
     /// <summary>
+    /// Gets how long a pairing PIN stays valid.
+    /// </summary>
+    public static readonly TimeSpan PairPinLifetime = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Gets how many wrong PIN attempts are allowed before the PIN is cleared.
+    /// </summary>
+    public const int PairPinMaxAttempts = 5;
+
+    /// <summary>
     /// Creates an 8-character token.
     /// </summary>
     /// <param name="random">The source of characters. Tests pass this. The app uses <see cref="Random.Shared"/>.</param>
     /// <returns>The token.</returns>
     public static string Token(Random? random = null) => Draw(8, random);
+
+    /// <summary>
+    /// Creates a 6-digit pairing PIN for a short window.
+    /// </summary>
+    /// <param name="random">The source of digits. Tests pass this.</param>
+    /// <returns>The PIN.</returns>
+    public static string PairPin(Random? random = null)
+    {
+        var source = random ?? Random.Shared;
+        return source.Next(0, 1_000_000).ToString("D6");
+    }
 
     /// <summary>
     /// Creates a 10-character WPA2 passphrase from the same alphabet as <see cref="Token"/>.

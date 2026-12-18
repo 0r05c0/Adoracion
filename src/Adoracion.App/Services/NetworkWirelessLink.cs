@@ -51,6 +51,35 @@ public sealed class NetworkWirelessLink : IWirelessLink
     }
 
     /// <inheritdoc />
+    public bool IsEthernetConnected
+    {
+        get
+        {
+            try
+            {
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up || !IsEthernet(nic))
+                        continue;
+
+                    foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
+                    {
+                        var address = unicast.Address;
+                        if (address.AddressFamily == AddressFamily.InterNetwork && RemoteCode.IsPrivate(address))
+                            return true;
+                    }
+                }
+            }
+            catch (NetworkInformationException)
+            {
+                return false;
+            }
+
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<string> PrivateAddresses
     {
         get
@@ -85,6 +114,48 @@ public sealed class NetworkWirelessLink : IWirelessLink
 
             return addresses;
         }
+    }
+
+    private static bool IsEthernet(NetworkInterface nic)
+    {
+        if (IsWireless(nic))
+            return false;
+
+        if (nic.NetworkInterfaceType is not (
+            NetworkInterfaceType.Ethernet
+            or NetworkInterfaceType.GigabitEthernet
+            or NetworkInterfaceType.FastEthernetT
+            or NetworkInterfaceType.FastEthernetFx
+            or NetworkInterfaceType.Ethernet3Megabit))
+            return false;
+
+        var name = nic.Name ?? string.Empty;
+        if (name.StartsWith("docker", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("br-", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("veth", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("virbr", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("tun", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("tap", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("wg", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("tailscale", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("zt", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var description = nic.Description ?? string.Empty;
+        if (description.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("Virtual", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("Loopback", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("VMware", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("WSL", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("TAP-", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("WireGuard", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("ZeroTier", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("Tailscale", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("VPN", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return true;
     }
 
     private static bool IsWireless(NetworkInterface nic)

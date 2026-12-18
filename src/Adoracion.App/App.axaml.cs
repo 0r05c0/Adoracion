@@ -68,10 +68,10 @@ namespace Adoracion.App
             services.AddSingleton<IRemoteControlHost, RemoteControlHost>();
             services.AddSingleton<IWirelessLink, NetworkWirelessLink>();
             services.AddSingleton<IRemoteMdns, RemoteMdns>();
-            services.AddSingleton<IWirelessAccessPoint>(_ =>
+            services.AddSingleton<IWirelessAccessPoint>(sp =>
                 StartupSelection.AccessPoint(windows, linux, flatpak) switch
                 {
-                    StartupSelection.Windows => new WindowsWirelessAccessPoint(),
+                    StartupSelection.Windows => new WindowsWirelessAccessPoint(sp.GetService<ILoggingService>()),
                     StartupSelection.Linux => new LinuxWirelessAccessPoint(),
                     _ => new UnavailableWirelessAccessPoint()
                 });

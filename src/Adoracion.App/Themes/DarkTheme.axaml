@@ -115,6 +115,8 @@
         <x:Double x:Key="Size_MiniVisualizerBarWidth">3</x:Double>
         <x:Double x:Key="Size_MiniVisualizerBarHeight">12</x:Double>
         <CornerRadius x:Key="Radius_VisualizerBar">1</CornerRadius>
+        <x:Double x:Key="Size_MiniPlayerWidth">380</x:Double>
+        <x:Double x:Key="Size_MiniPlayerListHeight">192</x:Double>
     </Styles.Resources>
 
     <!-- ############################################################################### -->
@@ -807,6 +809,35 @@
         <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
         <Setter Property="Padding" Value="{DynamicResource Spacing_Panel}"/>
     </Style>
+    <Style Selector="ListBoxItem.mini-row">
+        <Setter Property="Padding" Value="8,6"/>
+        <Setter Property="Margin" Value="0,2"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.mini-row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+    </Style>
+    <Style Selector="ListBoxItem.mini-row.current">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.mini-row.current:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="ListBoxItem.mini-row.current TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="ToggleButton.icon:checked">
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
+    <Style Selector="ToggleButton.icon:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
+    </Style>
     <Style Selector="Border.playlist-row.missing">
         <Setter Property="Background" Value="{DynamicResource MissingBackground}"/>
     </Style>
@@ -989,6 +1020,9 @@
                                 </Panel>
                             </Button>
                             <Slider Name="PART_Volume" Classes="flat" Width="100" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}"/>
+                            <Button Name="PART_MiniPlayer" Classes="icon" Command="{Binding ShowMiniPlayerCommand}" ToolTip.Tip="{Binding MiniPlayerTip}">
+                                <PathIcon Data="{DynamicResource CornerArrowIcon}"/>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Grid>
@@ -1060,6 +1094,74 @@
                             <Button Name="PART_Cancel" Classes="pill" Content="{Binding CancelText}" Command="{Binding CancelCommand}" MinWidth="100" IsCancel="True"/>
                             <Button Name="PART_Accept" Classes="primary" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}" IsEnabled="{Binding CanAccept}" MinWidth="100"/>
                         </StackPanel>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="MiniPlayerTheme" TargetType="controls:MiniPlayer">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Window}" Padding="16" x:DataType="vm:PlayerViewModel">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                        <Border Name="PART_DragArea" Background="Transparent">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Adoracion" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}" VerticalAlignment="Center"/>
+                                <TextBlock Name="PART_Count" Grid.Column="1" Text="{TemplateBinding CountText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <Panel Grid.Row="1" Margin="0,12,0,0">
+                            <TextBlock Text="{TemplateBinding EmptyText}" Classes="muted" IsVisible="{TemplateBinding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ListBox Name="PART_Rows" x:CompileBindings="False" ItemsSource="{TemplateBinding Items}" SelectedItem="{TemplateBinding SelectedItem, Mode=TwoWay}" MaxHeight="{DynamicResource Size_MiniPlayerListHeight}" Background="Transparent" BorderThickness="0" IsVisible="{Binding !IsEmpty, RelativeSource={RelativeSource TemplatedParent}}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PlaylistItem">
+                                        <Border Classes="playlist-row" Classes.missing="{Binding IsMissing}">
+                                            <Grid ColumnDefinitions="32,*,Auto">
+                                                <Panel>
+                                                    <TextBlock Text="{Binding Index}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !ShowsBars}"/>
+                                                    <StackPanel IsVisible="{Binding ShowsBars}" Orientation="Horizontal" Spacing="{DynamicResource Size_VisualizerBarGap}" HorizontalAlignment="Center" VerticalAlignment="Center" Height="{DynamicResource Size_MiniVisualizerBarHeight}">
+                                                        <Border Classes="mini-level-bar a"/>
+                                                        <Border Classes="mini-level-bar b"/>
+                                                        <Border Classes="mini-level-bar c"/>
+                                                    </StackPanel>
+                                                </Panel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding DurationText}" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                        <Border Grid.Row="2" Height="1" Background="{DynamicResource BorderColor}" Margin="0,12,0,0"/>
+                        <TextBlock Name="PART_NowPlaying" Grid.Row="3" Text="{TemplateBinding NowPlayingTitle}" FontSize="{DynamicResource FontSize_Title}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,0" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Row="4" Margin="0,8,0,0">
+                            <Slider Name="PART_Seek" Classes="flat" Minimum="0" Maximum="{Binding SeekMaximumMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}"/>
+                            <Grid ColumnDefinitions="*,*" Margin="0,4,0,0">
+                                <TextBlock Name="PART_Elapsed" Text="{Binding CurrentTimeText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}"/>
+                                <TextBlock Name="PART_Duration" Grid.Column="1" Text="{Binding DurationText}" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}"/>
+                            </Grid>
+                        </StackPanel>
+                        <Grid Grid.Row="5" ColumnDefinitions="Auto,*,Auto,Auto,Auto,*,Auto" Margin="0,12,0,0">
+                            <Button Name="PART_Return" Classes="icon" Command="{Binding ShowOperatorCommand}" ToolTip.Tip="{Binding RestoreTip}" VerticalAlignment="Center">
+                                <PathIcon Data="{DynamicResource ReturnArrowIcon}"/>
+                            </Button>
+                            <Button Name="PART_Previous" Grid.Column="2" Classes="player-control" Command="{TemplateBinding PreviousCommand}" VerticalAlignment="Center">
+                                <PathIcon Data="{DynamicResource SkipPreviousIcon}" Foreground="{DynamicResource TextPrimary}"/>
+                            </Button>
+                            <Button Name="PART_PlayPause" Grid.Column="3" Classes="round-large" Command="{Binding TogglePlayPauseCommand}" VerticalAlignment="Center">
+                                <Panel>
+                                    <PathIcon Data="{DynamicResource PlayArrowIcon}" Foreground="{DynamicResource OnPrimary}" Width="24" Height="24" IsVisible="{Binding !IsPlaying}"/>
+                                    <PathIcon Data="{DynamicResource PauseIcon}" Foreground="{DynamicResource OnPrimary}" Width="24" Height="24" IsVisible="{Binding IsPlaying}"/>
+                                </Panel>
+                            </Button>
+                            <Button Name="PART_Next" Grid.Column="4" Classes="player-control" Command="{TemplateBinding NextCommand}" VerticalAlignment="Center">
+                                <PathIcon Data="{DynamicResource SkipNextIcon}" Foreground="{DynamicResource TextPrimary}"/>
+                            </Button>
+                            <ToggleButton Name="PART_Shuffle" Grid.Column="6" Classes="icon" IsChecked="{TemplateBinding IsShuffleOn, Mode=TwoWay}" VerticalAlignment="Center">
+                                <PathIcon Data="{DynamicResource ShuffleIcon}"/>
+                            </ToggleButton>
+                        </Grid>
                     </Grid>
                 </Border>
             </ControlTemplate>

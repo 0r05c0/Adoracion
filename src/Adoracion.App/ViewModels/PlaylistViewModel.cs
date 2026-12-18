@@ -13,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -125,6 +126,28 @@ public partial class PlaylistViewModel : ObservableObject
     public bool IsEmpty => Items.Count == 0;
 
     /// <summary>
+    /// Gets the track count for the mini player, in the saved language.
+    /// </summary>
+    public string CountText => string.Format(CultureInfo.InvariantCulture, Text("Label_MiniPlayerCount", "{0} tracks"), Items.Count);
+
+    /// <summary>
+    /// Gets the large title. A current row wins. While nothing is current, the selected row is used.
+    /// </summary>
+    public string NowPlayingTitle
+    {
+        get
+        {
+            foreach (var item in Items)
+            {
+                if (item.IsCurrent)
+                    return item.Title;
+            }
+
+            return SelectedItem?.Title ?? string.Empty;
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the crossfade switch. The value is the story 16 setting.
     /// </summary>
     public bool IsCrossfadeOn
@@ -230,6 +253,8 @@ public partial class PlaylistViewModel : ObservableObject
                 _session.SelectRow(-1);
             else
                 _session.SelectRow(value.Index - 1);
+
+            OnPropertyChanged(nameof(NowPlayingTitle));
         }
     }
 
@@ -721,6 +746,8 @@ public partial class PlaylistViewModel : ObservableObject
         OnPropertyChanged(nameof(ColumnType));
         OnPropertyChanged(nameof(ColumnDuration));
         OnPropertyChanged(nameof(ColumnActions));
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(NowPlayingTitle));
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
@@ -737,6 +764,8 @@ public partial class PlaylistViewModel : ObservableObject
     {
         foreach (var item in Items)
             item.SetPlaying(item.IsCurrent);
+
+        OnPropertyChanged(nameof(NowPlayingTitle));
     }
 
     private bool IsFavoritePath(string? path) =>
@@ -759,6 +788,7 @@ public partial class PlaylistViewModel : ObservableObject
             _selectedItem = selectedIndex >= 0 && selectedIndex < Items.Count ? Items[selectedIndex] : null;
             OnPropertyChanged(nameof(SelectedItem));
             OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(CountText));
             ApplyPlayingRow();
             DurationsReady = FillDurationsAsync(++_durationPass);
         }

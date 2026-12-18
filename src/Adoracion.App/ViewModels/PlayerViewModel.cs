@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Adoracion.Core;
 using Adoracion.Core.Interfaces;
+using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
@@ -37,6 +38,8 @@ namespace Adoracion.App.ViewModels
         private readonly PlaylistSession _playlist;
         private readonly Crossfade? _crossfade;
         private readonly AudienceViewModel? _audience;
+        private readonly Translations? _translations;
+        private readonly LanguageWatch _language;
         private readonly LevelMark[] _cardBars = VisualizerBars.Marks(VisualizerBars.CardCount);
         private readonly EventHandler _playbackStateChangedHandler;
         private bool _isUpdatingFromClock;
@@ -54,6 +57,7 @@ namespace Adoracion.App.ViewModels
         /// <param name="playlist">The in-memory playlist for transport play and stop.</param>
         /// <param name="crossfade">Restores the volume when stop interrupts a fade. Tests omit it.</param>
         /// <param name="audience">Clears a still when the operator stops. Tests omit it.</param>
+        /// <param name="translations">Mini-player tooltips. Tests omit it.</param>
         public PlayerViewModel(
             IPlaybackService playbackService,
             IFilePickerService filePickerService,
@@ -61,7 +65,8 @@ namespace Adoracion.App.ViewModels
             IPlaybackClock clock,
             PlaylistSession playlist,
             Crossfade? crossfade = null,
-            AudienceViewModel? audience = null)
+            AudienceViewModel? audience = null,
+            Translations? translations = null)
         {
             _playbackService = playbackService ?? throw new ArgumentNullException(nameof(playbackService));
             _filePickerService = filePickerService ?? throw new ArgumentNullException(nameof(filePickerService));
@@ -70,6 +75,8 @@ namespace Adoracion.App.ViewModels
             _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
             _crossfade = crossfade;
             _audience = audience;
+            _translations = translations;
+            _language = new LanguageWatch(translations, RefreshMiniPlayerText);
 
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
@@ -87,6 +94,34 @@ namespace Adoracion.App.ViewModels
         /// Gets the time still to play, in the transport format.
         /// </summary>
         public string RemainingText => TimeText.Format(DurationMs - CurrentTimeMs);
+
+        /// <summary>
+        /// Gets whether the mini player is the window in front. The window code shows and hides the card.
+        /// </summary>
+        [ObservableProperty]
+        private bool _isMiniPlayerOpen;
+
+        /// <summary>
+        /// Gets the tooltip for the button that opens the mini player.
+        /// </summary>
+        public string MiniPlayerTip => Text("Tooltip_MiniPlayer", "Mini player");
+
+        /// <summary>
+        /// Gets the tooltip for the button that brings the operator window back.
+        /// </summary>
+        public string RestoreTip => Text("Tooltip_RestoreWindow", "Operator window");
+
+        /// <summary>
+        /// Shows the mini player. Playback is left as it is.
+        /// </summary>
+        [RelayCommand]
+        private void ShowMiniPlayer() => IsMiniPlayerOpen = true;
+
+        /// <summary>
+        /// Shows the operator window again. Playback is left as it is.
+        /// </summary>
+        [RelayCommand]
+        private void ShowOperator() => IsMiniPlayerOpen = false;
 
         /// <summary>
         /// Occurs once when the playhead reaches the end of the current item.
@@ -410,10 +445,19 @@ namespace Adoracion.App.ViewModels
                 return;
 
             _disposed = true;
+            _language.Dispose();
             _playbackService.PlaybackStateChanged -= _playbackStateChangedHandler;
             _playbackService.VisualizerChanged -= OnVisualizerChanged;
             _clock.Stop();
         }
+
+        private void RefreshMiniPlayerText()
+        {
+            OnPropertyChanged(nameof(MiniPlayerTip));
+            OnPropertyChanged(nameof(RestoreTip));
+        }
+
+        private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
 
         private void OnVisualizerChanged(object? sender, EventArgs e) => _scheduler.Post(PullBars);
 

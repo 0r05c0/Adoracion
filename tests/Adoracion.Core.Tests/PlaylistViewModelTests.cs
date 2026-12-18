@@ -10,9 +10,11 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
+using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
@@ -499,6 +501,64 @@ public class PlaylistViewModelTests
             clock.Tick();
 
         Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
+    /// The mini player title is the current row, and the selected row while nothing is current.
+    /// </summary>
+    [Fact]
+    public void Mini_player_title_follows_the_current_row_then_the_selection()
+    {
+        var playback = new FakePlaybackService();
+        var viewModel = Create(playback, out var session);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+
+        Assert.Equal("2 tracks", viewModel.CountText);
+        Assert.Equal(string.Empty, viewModel.NowPlayingTitle);
+
+        viewModel.SelectRowCommand.Execute(viewModel.Items[0]);
+        Assert.Equal("Holy", viewModel.NowPlayingTitle);
+
+        session.BeginPlayback(1);
+        viewModel.Refresh();
+        viewModel.SelectRowCommand.Execute(viewModel.Items[0]);
+        Assert.Equal("Worthy", viewModel.NowPlayingTitle);
+        Assert.Equal("Holy", viewModel.SelectedItem!.Title);
+
+        session.StopPlayback();
+        viewModel.Refresh();
+        Assert.Equal("Holy", viewModel.NowPlayingTitle);
+        Assert.Equal("2 tracks", viewModel.CountText);
+
+        viewModel.IsShuffleOn = true;
+        Assert.True(session.ShuffleEnabled);
+        viewModel.IsShuffleOn = false;
+        Assert.False(session.ShuffleEnabled);
+    }
+
+    /// <summary>
+    /// The track count uses the saved language.
+    /// </summary>
+    [Fact]
+    public void Mini_player_count_uses_the_saved_language()
+    {
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Language, "es");
+        var translations = new Translations(settings, new Dictionary<string, IReadOnlyDictionary<string, string>>
+        {
+            ["es"] = new Dictionary<string, string> { ["Label_MiniPlayerCount"] = "{0} pistas" }
+        });
+        var viewModel = new PlaylistViewModel(
+            new PlaylistSession(),
+            new FakePlaybackService(),
+            new ScriptedDialogs(DialogOutcome.Accept),
+            settings,
+            null,
+            translations);
+        viewModel.Add(File("Holy"));
+
+        Assert.Equal("1 pistas", viewModel.CountText);
     }
 
     private static void Finish(ManualPlaybackClock clock, Task transition)

@@ -284,6 +284,7 @@ namespace Adoracion.App
                         DataContext = audience
                     };
                     var appearanceStore = provider.GetRequiredService<ISettingsStore>();
+                    MiniPlayerWindow? miniPlayer = null;
                     if (transport is not null && playlist is not null)
                     {
                         var hotkeys = new OperatorHotkeys(
@@ -295,6 +296,8 @@ namespace Adoracion.App
                             mainWindow.Activate);
                         mainWindow.UseHotkeys(hotkeys);
                         mediaWindow.UseHotkeys(hotkeys);
+                        miniPlayer = new MiniPlayerWindow();
+                        miniPlayer.Attach(mainWindow, transport, playlist, hotkeys);
                     }
 
                     mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
@@ -329,8 +332,16 @@ namespace Adoracion.App
                             });
                     }
 
-                    mainWindow.Closed += (_, _) => mediaWindow.Shutdown();
-                    desktop.Exit += (_, _) => mediaWindow.Shutdown();
+                    mainWindow.Closed += (_, _) =>
+                    {
+                        mediaWindow.Shutdown();
+                        miniPlayer?.Shutdown();
+                    };
+                    desktop.Exit += (_, _) =>
+                    {
+                        mediaWindow.Shutdown();
+                        miniPlayer?.Shutdown();
+                    };
 
                     WindowArrangement? arrangement = null;
                     mainWindow.Opened += (_, _) =>

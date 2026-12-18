@@ -185,6 +185,28 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// Real engines clear IsPlaying before signaling end of stream, and may stop slightly before Duration.
+    /// </summary>
+    [Fact]
+    public void Media_ended_raises_end_of_track_when_engine_stops_before_duration()
+    {
+        using var playback = new FakePlaybackService { Duration = 5_000, Time = 4_950 };
+        var clock = new ManualPlaybackClock();
+        using var player = Create(playback, clock);
+        var signals = 0;
+        player.EndOfTrack += (_, _) => signals++;
+
+        player.TogglePlayPauseCommand.Execute(null);
+        playback.SimulateEndOfMedia();
+        Assert.Equal(1, signals);
+
+        // Starting the next track resets the guard so its end raises another signal.
+        player.TogglePlayPauseCommand.Execute(null);
+        playback.SimulateEndOfMedia();
+        Assert.Equal(2, signals);
+    }
+
+    /// <summary>
     /// Stop restores the operator volume and leaves the next item unstarted.
     /// </summary>
     [Fact]

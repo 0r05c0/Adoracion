@@ -87,6 +87,11 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
     /// </summary>
     public event EventHandler? PlaybackStateChanged;
 
+    /// <summary>
+    /// Occurs when the current stream reaches the end on its own.
+    /// </summary>
+    public event EventHandler? MediaEnded;
+
     /// <summary>Gets the levels read in front of the audio renderer. Pause and stop clear them.</summary>
     public IReadOnlyList<double> VisualizerLevels => _levels.Levels;
 
@@ -458,6 +463,7 @@ public sealed class MediaFoundationPlayback : IPlaybackService, IDurationProbe
         IsPlaying = false;
         ReachedEnd = true;
         PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        MediaEnded?.Invoke(this, EventArgs.Empty);
     }
 
     private void WaitUntil(Func<bool> due, Action whileWaiting)

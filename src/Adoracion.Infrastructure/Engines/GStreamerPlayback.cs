@@ -77,6 +77,11 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
     /// </summary>
     public event EventHandler? PlaybackStateChanged;
 
+    /// <summary>
+    /// Occurs when the current stream reaches the end on its own.
+    /// </summary>
+    public event EventHandler? MediaEnded;
+
     /// <summary>Gets the levels from the level branch. Pause and stop clear them.</summary>
     public IReadOnlyList<double> VisualizerLevels => _levels.Levels;
 
@@ -338,6 +343,7 @@ public sealed class GStreamerPlayback : IPlaybackService, Adoracion.Core.Media.I
                     IsPlaying = false;
                     ReachedEnd = true;
                     PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+                    MediaEnded?.Invoke(this, EventArgs.Empty);
                     return;
                 }
 

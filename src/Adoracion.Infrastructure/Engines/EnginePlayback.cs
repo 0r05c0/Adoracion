@@ -58,6 +58,11 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     /// </summary>
     public event EventHandler? PlaybackStateChanged;
 
+    /// <summary>
+    /// Occurs when the active engine finishes playing the current media on its own.
+    /// </summary>
+    public event EventHandler? MediaEnded;
+
     /// <summary>Gets the levels from the active engine.</summary>
     public IReadOnlyList<double> VisualizerLevels => _engine?.VisualizerLevels ?? [];
 
@@ -193,10 +198,13 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
         }
 
         _engine!.VisualizerChanged += OnVisualizer;
+        _engine.MediaEnded += OnMediaEnded;
         _engine.SetVolume(_volume);
     }
 
     private void OnVisualizer(object? sender, EventArgs args) => VisualizerChanged?.Invoke(this, EventArgs.Empty);
+
+    private void OnMediaEnded(object? sender, EventArgs args) => MediaEnded?.Invoke(this, EventArgs.Empty);
 
     private bool AttachLibVlc()
     {
@@ -244,7 +252,10 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
     private void ReleaseEngine()
     {
         if (_engine is not null)
+        {
             _engine.VisualizerChanged -= OnVisualizer;
+            _engine.MediaEnded -= OnMediaEnded;
+        }
 
         switch (_engine)
         {

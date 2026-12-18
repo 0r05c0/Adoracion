@@ -81,6 +81,7 @@ namespace Adoracion.App.ViewModels
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
             _playbackService.PlaybackStateChanged += _playbackStateChangedHandler;
+            _playbackService.MediaEnded += OnMediaEnded;
             _playbackService.VisualizerChanged += OnVisualizerChanged;
             PullBars();
         }
@@ -436,6 +437,18 @@ namespace Adoracion.App.ViewModels
             }
         }
 
+        private void OnMediaEnded(object? sender, EventArgs e) =>
+            _scheduler.Post(HandleMediaEnded);
+
+        private void HandleMediaEnded()
+        {
+            if (_endOfTrackRaised)
+                return;
+
+            _endOfTrackRaised = true;
+            EndOfTrack?.Invoke(this, EventArgs.Empty);
+        }
+
         /// <summary>
         /// Stops listening to the playback port and the clock.
         /// </summary>
@@ -447,6 +460,7 @@ namespace Adoracion.App.ViewModels
             _disposed = true;
             _language.Dispose();
             _playbackService.PlaybackStateChanged -= _playbackStateChangedHandler;
+            _playbackService.MediaEnded -= OnMediaEnded;
             _playbackService.VisualizerChanged -= OnVisualizerChanged;
             _clock.Stop();
         }

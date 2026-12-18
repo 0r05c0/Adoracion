@@ -52,6 +52,22 @@ public sealed class FakePlaybackService : IPlaybackService
     public event EventHandler? PlaybackStateChanged;
 
     /// <summary>
+    /// Occurs when simulated playback reaches the end of the current item.
+    /// </summary>
+    public event EventHandler? MediaEnded;
+
+    /// <summary>
+    /// Simulates an engine finishing the current item on its own.
+    /// </summary>
+    public void SimulateEndOfMedia()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        IsPlaying = false;
+        PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        MediaEnded?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Records a play request for <paramref name="filePath"/>.
     /// </summary>
     /// <param name="filePath">The media path the caller asked to play.</param>

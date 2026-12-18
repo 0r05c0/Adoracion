@@ -16,6 +16,7 @@ using Adoracion.App.ViewModels;
 using Adoracion.Core.Media;
 using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
+using Adoracion.Core.Scheduling;
 using Adoracion.Core.Settings;
 using Adoracion.Core.Tests.Fakes;
 
@@ -142,6 +143,50 @@ public class PlaylistDoubleClickTests
         Assert.Equal(80, playback.Volume);
         Assert.Equal(1, session.NowPlayingIndex);
         Assert.False(clock.IsRunning);
+    }
+
+    /// <summary>
+    /// Double-clicking another video after a crossfade pause restores the operator volume instead of staying muted.
+    /// </summary>
+    [Fact]
+    public async Task Double_click_after_crossfade_pause_restores_volume()
+    {
+        var playback = new FakePlaybackService();
+        playback.SetVolume(80);
+        var clock = new ManualPlaybackClock();
+        var settings = new FakeSettingsStore();
+        settings.SetSetting(SettingKeys.Crossfade, "true");
+        var fade = new Crossfade(playback, settings, clock);
+        var session = new PlaylistSession();
+        using var player = new PlayerViewModel(
+            playback,
+            new IdlePicker(),
+            new ImmediateScheduler(),
+            clock,
+            session,
+            crossfade: fade);
+        var viewModel = Create(playback, session, settings: settings, crossfade: fade, fileExists: _ => true);
+        viewModel.Add(Video("First"));
+        viewModel.Add(Video("Second"));
+
+        var startFirst = viewModel.PlayRowAsync(viewModel.Items[0]);
+        Finish(clock, startFirst);
+        await startFirst;
+        Assert.Equal(80, playback.Volume);
+
+        var pause = player.TogglePlayPauseCommand.ExecuteAsync(null);
+        Finish(clock, pause);
+        await pause;
+        Assert.False(playback.IsPlaying);
+        Assert.Equal(0, playback.Volume);
+
+        var startSecond = viewModel.PlayRowAsync(viewModel.Items[1]);
+        Finish(clock, startSecond);
+        await startSecond;
+
+        Assert.Equal(1, session.NowPlayingIndex);
+        Assert.Contains("play:second.mp4", playback.Calls);
+        Assert.Equal(80, playback.Volume);
     }
 
     /// <summary>
@@ -281,5 +326,15 @@ public class PlaylistDoubleClickTests
             Errors.Add(message);
             return Task.FromResult(DialogOutcome.Accept);
         }
+    }
+
+    private sealed class IdlePicker : IFilePickerService
+    {
+        public Task<string?> PickMediaFileAsync() => Task.FromResult<string?>(null);
+    }
+
+    private sealed class ImmediateScheduler : IUiScheduler
+    {
+        public void Post(Action action) => action();
     }
 }

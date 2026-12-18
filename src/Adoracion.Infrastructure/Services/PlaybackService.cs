@@ -382,6 +382,9 @@ namespace Adoracion.Infrastructure.Services
                 await Task.Run(() =>
                 {
                     _mediaPlayer.Media = media;
+                    // LibVLC does not call OnAudioResume when replacing a paused item, so waveOut would stay paused.
+                    _speaker?.Flush();
+                    _speaker?.Resume();
                     _mediaPlayer.Play();
                 });
 
@@ -420,6 +423,8 @@ namespace Adoracion.Infrastructure.Services
         public void Stop()
         {
             _mediaPlayer?.Stop();
+            _speaker?.Flush();
+            _speaker?.Resume();
             _levels.Clear();
         }
 

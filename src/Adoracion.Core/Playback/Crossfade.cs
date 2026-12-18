@@ -37,6 +37,7 @@ public sealed class Crossfade
     private int _generation;
     private bool _running;
     private bool _active;
+    private bool _fadedOut;
     private TaskCompletionSource? _rampDone;
 
     /// <summary>
@@ -90,6 +91,7 @@ public sealed class Crossfade
     {
         _target = targetVolume;
         _active = true;
+        _fadedOut = false;
         _running = false;
         _beforePlay = null;
         _clock.Stop();
@@ -119,7 +121,7 @@ public sealed class Crossfade
     /// <returns>The transition task.</returns>
     public async Task TransitionAsync(string path, int volume, bool fadeOut, Action? beforePlay = null)
     {
-        var target = _active ? _target : Math.Clamp(volume, 0, 100);
+        var target = _active || _fadedOut ? _target : Math.Clamp(volume, 0, 100);
         var from = Math.Clamp(_playback.Volume, 0, 100);
         var generation = Begin(target);
         _beforePlay = beforePlay;
@@ -174,7 +176,11 @@ public sealed class Crossfade
         if (from <= 0)
         {
             if (generation == _generation)
+            {
                 _active = false;
+                _fadedOut = true;
+            }
+
             return generation == _generation;
         }
 
@@ -183,6 +189,7 @@ public sealed class Crossfade
             return false;
 
         _active = false;
+        _fadedOut = true;
         return true;
     }
 
@@ -219,10 +226,11 @@ public sealed class Crossfade
     /// <param name="volume">The operator volume, from 0 to 100.</param>
     public void Follow(int volume)
     {
-        if (!_active)
+        if (!_active && !_fadedOut)
             return;
 
         _target = Math.Clamp(volume, 0, 100);
+        _fadedOut = false;
     }
 
     /// <summary>
@@ -230,7 +238,7 @@ public sealed class Crossfade
     /// </summary>
     public void Cancel()
     {
-        var restore = _active;
+        var restore = _active || _fadedOut;
         var target = _target;
         Abort();
         if (restore)
@@ -243,6 +251,7 @@ public sealed class Crossfade
     public void Abort()
     {
         _active = false;
+        _fadedOut = false;
         _generation++;
         _playCancel.Cancel();
         FinishRamp();
@@ -272,6 +281,7 @@ public sealed class Crossfade
     {
         _target = target;
         _active = true;
+        _fadedOut = false;
         _beforePlay = null;
         var generation = ++_generation;
         _playCancel.Cancel();

@@ -12,6 +12,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using System.Text.Json;
 
 namespace Adoracion.Core.Remote;
@@ -192,60 +194,62 @@ public sealed class RemoteSnapshot
     /// <returns>The JSON text.</returns>
     public string ToJson()
     {
-        var rows = new Dictionary<string, object?>[Rows.Count];
-        for (var i = 0; i < Rows.Count; i++)
+        // PublishTrimmed disables reflection serialization, so write the snapshot with Utf8JsonWriter.
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
         {
-            var row = Rows[i];
-            rows[i] = new Dictionary<string, object?>
-            {
-                ["index"] = row.Index,
-                ["title"] = row.Title,
-                ["durationText"] = row.DurationText,
-                ["current"] = row.Current
-            };
-        }
+            writer.WriteStartObject();
+            writer.WriteString("state", StateText(State));
+            writer.WriteString("title", Title);
+            writer.WriteNumber("positionMs", PositionMs);
+            writer.WriteNumber("durationMs", DurationMs);
+            writer.WriteNumber("volume", Volume);
+            writer.WriteBoolean("shuffle", Shuffle);
 
-        var tabs = new Dictionary<string, object?>[Tabs.Count];
-        for (var i = 0; i < Tabs.Count; i++)
-        {
-            var tab = Tabs[i];
-            var files = new Dictionary<string, object?>[tab.Files.Count];
-            for (var f = 0; f < tab.Files.Count; f++)
+            writer.WriteStartArray("rows");
+            for (var i = 0; i < Rows.Count; i++)
             {
-                var file = tab.Files[f];
-                files[f] = new Dictionary<string, object?>
-                {
-                    ["index"] = file.Index,
-                    ["title"] = file.Title,
-                    ["durationText"] = file.DurationText
-                };
+                var row = Rows[i];
+                writer.WriteStartObject();
+                writer.WriteNumber("index", row.Index);
+                writer.WriteString("title", row.Title);
+                writer.WriteString("durationText", row.DurationText);
+                writer.WriteBoolean("current", row.Current);
+                writer.WriteEndObject();
             }
+            writer.WriteEndArray();
 
-            tabs[i] = new Dictionary<string, object?>
+            writer.WriteStartArray("tabs");
+            for (var i = 0; i < Tabs.Count; i++)
             {
-                ["id"] = tab.Id,
-                ["title"] = tab.Title,
-                ["files"] = files
-            };
+                var tab = Tabs[i];
+                writer.WriteStartObject();
+                writer.WriteString("id", tab.Id);
+                writer.WriteString("title", tab.Title);
+                writer.WriteStartArray("files");
+                for (var f = 0; f < tab.Files.Count; f++)
+                {
+                    var file = tab.Files[f];
+                    writer.WriteStartObject();
+                    writer.WriteNumber("index", file.Index);
+                    writer.WriteString("title", file.Title);
+                    writer.WriteString("durationText", file.DurationText);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+
+            writer.WriteStartArray("playlists");
+            for (var i = 0; i < Playlists.Count; i++)
+                writer.WriteStringValue(Playlists[i]);
+            writer.WriteEndArray();
+
+            writer.WriteEndObject();
         }
 
-        var playlists = new string[Playlists.Count];
-        for (var i = 0; i < Playlists.Count; i++)
-            playlists[i] = Playlists[i];
-
-        var document = new Dictionary<string, object?>
-        {
-            ["state"] = StateText(State),
-            ["title"] = Title,
-            ["positionMs"] = PositionMs,
-            ["durationMs"] = DurationMs,
-            ["volume"] = Volume,
-            ["shuffle"] = Shuffle,
-            ["rows"] = rows,
-            ["tabs"] = tabs,
-            ["playlists"] = playlists
-        };
-        return JsonSerializer.Serialize(document);
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
     private static string StateText(RemotePlaybackState state) => state switch

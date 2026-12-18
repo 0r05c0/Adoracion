@@ -58,6 +58,11 @@ namespace Adoracion.Infrastructure.Services
 
         public event EventHandler? PlaybackStateChanged;
 
+        /// <summary>
+        /// Occurs when LibVLC reaches the end of the current media item.
+        /// </summary>
+        public event EventHandler? MediaEnded;
+
         /// <summary>Gets the levels copied from the audio callback. Pause and stop clear them.</summary>
         public IReadOnlyList<double> VisualizerLevels => _levels.Levels;
 
@@ -329,7 +334,7 @@ namespace Adoracion.Infrastructure.Services
             _mediaPlayer.Playing += OnStateChanged;
             _mediaPlayer.Paused += OnStateChanged;
             _mediaPlayer.Stopped += OnStateChanged;
-            _mediaPlayer.EndReached += OnStateChanged;
+            _mediaPlayer.EndReached += OnEndReached;
             _mediaPlayer.EncounteredError += OnStateChanged;
         }
 
@@ -339,7 +344,7 @@ namespace Adoracion.Infrastructure.Services
             _mediaPlayer.Playing -= OnStateChanged;
             _mediaPlayer.Paused -= OnStateChanged;
             _mediaPlayer.Stopped -= OnStateChanged;
-            _mediaPlayer.EndReached -= OnStateChanged;
+            _mediaPlayer.EndReached -= OnEndReached;
             _mediaPlayer.EncounteredError -= OnStateChanged;
         }
 
@@ -347,6 +352,13 @@ namespace Adoracion.Infrastructure.Services
         {
             _logger.Log($"LibVLC State Change Detected: {_mediaPlayer?.State}");
             PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void OnEndReached(object? sender, EventArgs e)
+        {
+            _logger.Log($"LibVLC State Change Detected: {_mediaPlayer?.State}");
+            PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
+            MediaEnded?.Invoke(this, EventArgs.Empty);
         }
 
         public async Task PlayAsync(string filePath, CancellationToken token = default)

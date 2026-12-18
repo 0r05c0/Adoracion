@@ -15,6 +15,15 @@ namespace Adoracion.Core.Interfaces
 
         event EventHandler? PlaybackStateChanged;
 
+        /// <summary>
+        /// Occurs when the current media finishes playing on its own, rather than when the operator stops it.
+        /// </summary>
+        event EventHandler? MediaEnded
+        {
+            add { }
+            remove { }
+        }
+
         Task PlayAsync(string filePath, CancellationToken token = default);
         void TogglePlayPause();
         void Stop();

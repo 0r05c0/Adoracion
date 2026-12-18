@@ -127,6 +127,36 @@ public class PlaylistViewModelTests
     }
 
     /// <summary>
+    /// Next and previous while paused advance and start playing the target row.
+    /// </summary>
+    [Fact]
+    public async Task Next_and_previous_while_paused_start_playing()
+    {
+        var playback = new FakePlaybackService();
+        var viewModel = Create(playback, out var session);
+        viewModel.Add(File("Holy"));
+        viewModel.Add(File("Worthy"));
+        await viewModel.PlayFromLibraryAsync(File("Holy"));
+        playback.TogglePlayPause();
+        Assert.False(playback.IsPlaying);
+
+        await viewModel.PlayNextCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, session.NowPlayingIndex);
+        Assert.True(playback.IsPlaying);
+        Assert.Equal("play:worthy.mp3", playback.Calls[^1]);
+
+        playback.TogglePlayPause();
+        Assert.False(playback.IsPlaying);
+
+        await viewModel.PlayPreviousCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, session.NowPlayingIndex);
+        Assert.True(playback.IsPlaying);
+        Assert.Equal("play:holy.mp3", playback.Calls[^1]);
+    }
+
+    /// <summary>
     /// A drop moves the row to the new index.
     /// </summary>
     [Fact]

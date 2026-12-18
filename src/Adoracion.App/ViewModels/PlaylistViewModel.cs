@@ -709,12 +709,12 @@ public partial class PlaylistViewModel : ObservableObject
         }
     }
 
-    private bool RowIsActive => _playback.IsPlaying || IsHoldingImage;
+    private bool RowIsActive => _playback.IsPlaying || IsHoldingImage || _session.NowPlayingIndex >= 0;
 
     private void ReplaceWith(IReadOnlyList<MediaFile> items)
     {
         // The v1 window drops the playing item. Stop a running file or a held still so the transport matches that cleared row.
-        if (_playback.IsPlaying || IsHoldingImage)
+        if (RowIsActive)
             StopPlayback();
 
         _session.ClearAll();

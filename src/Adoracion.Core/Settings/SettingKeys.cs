@@ -141,4 +141,9 @@ public static class SettingKeys
     /// Gets whether the phone remote advertises <c>adoracion-remote.local</c>. A missing value is on.
     /// </summary>
     public const string RemoteMdns = "RemoteMdns";
+
+    /// <summary>
+    /// Gets whether the phone remote creates a Wi-Fi access point when no Ethernet or Wi-Fi network is connected.
+    /// </summary>
+    public const string RemoteAccessPoint = "RemoteAccessPoint";
 }

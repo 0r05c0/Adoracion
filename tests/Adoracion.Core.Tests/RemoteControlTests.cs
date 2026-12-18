@@ -664,31 +664,64 @@ public class RemoteControlTests
     }
 
     /// <summary>
-    /// A joined station does not start an access point. No station shows the Wi-Fi payload. A failed start keeps the ethernet address.
+    /// The access-point option is only offered when neither Wi-Fi nor Ethernet is connected, and starts only when enabled.
     /// </summary>
     [Fact]
-    public void Access_point_follows_the_station_and_keeps_ethernet()
+    public void Access_point_is_offered_only_without_network_and_starts_when_enabled()
     {
+        var joinedPoint = new FakePoint();
         var joined = new RemoteSettingsViewModel(
             new FakeSettingsStore(),
             new FakeHost(),
             new FakeLink { Associated = true, Addresses = ["192.168.1.42"] },
-            new FakePoint());
+            joinedPoint);
+        Assert.False(joined.ShowAccessPointOption);
+        joined.IsAccessPointEnabled = true;
         joined.IsEnabled = true;
+        Assert.Equal(0, joinedPoint.Starts);
         Assert.Contains("192.168.1.42", joined.AddressText, StringComparison.Ordinal);
         Assert.Null(joined.WifiPayload);
+
+        var ethernetPoint = new FakePoint();
+        var ethernet = new RemoteSettingsViewModel(
+            new FakeSettingsStore(),
+            new FakeHost(),
+            new FakeLink { Associated = false, Ethernet = true, Addresses = ["192.168.0.20"] },
+            ethernetPoint);
+        Assert.False(ethernet.ShowAccessPointOption);
+        ethernet.IsAccessPointEnabled = true;
+        ethernet.IsEnabled = true;
+        Assert.Equal(0, ethernetPoint.Starts);
+        Assert.Contains("192.168.0.20:8765", ethernet.AddressText, StringComparison.Ordinal);
+        Assert.Null(ethernet.WifiPayload);
 
         var point = new FakePoint
         {
             Result = WirelessStart.Ready("DIRECT-Adoracion-0042", "abcdefghij", "10.42.0.1")
         };
+        var offlineStore = new FakeSettingsStore();
         var open = new RemoteSettingsViewModel(
-            new FakeSettingsStore(),
+            offlineStore,
             new FakeHost { Captive = false },
-            new FakeLink { Associated = false, Addresses = ["192.168.0.20"] },
+            new FakeLink { Associated = false, Ethernet = false },
             point);
-        open.IsEnabled = true;
+        Assert.True(open.ShowAccessPointOption);
+        Assert.False(open.IsAccessPointEnabled);
+        Assert.False(open.CanUseRemoteControl);
+        Assert.True(open.ShowNoNetworkNotice);
 
+        open.IsEnabled = true;
+        Assert.Equal(0, point.Starts);
+        Assert.Null(open.WifiPayload);
+        Assert.False(open.ShowAddress);
+        Assert.False(open.ShowQr);
+
+        open.IsAccessPointEnabled = true;
+        Assert.Equal("true", offlineStore.GetSetting(SettingKeys.RemoteAccessPoint, "false"));
+        Assert.True(open.CanUseRemoteControl);
+        Assert.False(open.ShowNoNetworkNotice);
+        Assert.True(open.ShowAddress);
+        Assert.True(open.ShowQr);
         Assert.Equal(1, point.Starts);
         Assert.True(point.Up);
         Assert.Equal("WIFI:T:WPA;S:DIRECT-Adoracion-0042;P:abcdefghij;;", open.WifiPayload);
@@ -696,28 +729,31 @@ public class RemoteControlTests
         Assert.NotNull(open.QrPng);
         Assert.Contains("adoracion-remote.local:8765", open.UrlText, StringComparison.Ordinal);
         Assert.Contains("10.42.0.1:8765", open.AddressText, StringComparison.Ordinal);
-        Assert.Contains("192.168.0.20:8765", open.AddressText, StringComparison.Ordinal);
         Assert.Equal("The browser will not open by itself. Scan the page code.", open.CaptiveText);
         Assert.Equal("abcdefghij", open.PassphraseText);
 
-        open.IsEnabled = false;
+        open.IsAccessPointEnabled = false;
+        Assert.Equal("false", offlineStore.GetSetting(SettingKeys.RemoteAccessPoint, "true"));
         Assert.False(point.Up);
         Assert.Null(open.WifiQrPng);
-        Assert.Null(open.QrPng);
+        Assert.NotNull(open.QrPng);
         Assert.Equal(string.Empty, open.PassphraseText);
 
+        open.IsEnabled = false;
+        Assert.Null(open.QrPng);
+
         var failed = new FakePoint { Result = WirelessStart.Failed("No radio") };
-        var ethernet = new RemoteSettingsViewModel(
+        var failedPage = new RemoteSettingsViewModel(
             new FakeSettingsStore(),
             new FakeHost(),
-            new FakeLink { Associated = false, Addresses = ["192.168.0.20"] },
+            new FakeLink { Associated = false, Ethernet = false },
             failed);
-        ethernet.IsEnabled = true;
+        failedPage.IsAccessPointEnabled = true;
+        failedPage.IsEnabled = true;
 
-        Assert.Equal("No radio", ethernet.AccessPointError);
-        Assert.Contains("192.168.0.20:8765", ethernet.AddressText, StringComparison.Ordinal);
-        Assert.NotNull(ethernet.QrPng);
-        Assert.Null(ethernet.WifiPayload);
+        Assert.Equal("No radio", failedPage.AccessPointError);
+        Assert.NotNull(failedPage.QrPng);
+        Assert.Null(failedPage.WifiPayload);
         Assert.False(failed.Up);
     }
 
@@ -1106,9 +1142,13 @@ public class RemoteControlTests
     {
         public bool Associated { get; set; }
 
+        public bool Ethernet { get; set; }
+
         public IReadOnlyList<string> Addresses { get; set; } = [];
 
         public bool IsStationAssociated => Associated;
+
+        public bool IsEthernetConnected => Ethernet;
 
         public IReadOnlyList<string> PrivateAddresses => Addresses;
     }

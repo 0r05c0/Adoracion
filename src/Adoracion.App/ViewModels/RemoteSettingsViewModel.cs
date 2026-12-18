@@ -42,6 +42,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private DateTime _pairPinExpiresUtc;
     private bool _enabled;
     private bool _mdnsEnabled;
+    private bool _accessPointEnabled;
     private bool _listening;
     private string _port;
     private string _token = string.Empty;
@@ -80,6 +81,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         _enabled = ReadFlag(SettingKeys.RemoteEnabled);
         _mdnsEnabled = ReadFlag(SettingKeys.RemoteMdns, defaultValue: true);
         _settings.SetSetting(SettingKeys.RemoteMdns, _mdnsEnabled ? "true" : "false");
+        _accessPointEnabled = ReadFlag(SettingKeys.RemoteAccessPoint);
         _port = RemoteCode.PortOrDefault(_settings.GetSetting(SettingKeys.RemotePort, "")).ToString();
         _settings.SetSetting(SettingKeys.RemotePort, _port);
         PublishPageText();
@@ -100,6 +102,27 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets the mDNS switch label.</summary>
     public string MdnsLabel => Text("Label_RemoteMdns", "Use adoracion-remote.local");
+
+    /// <summary>Gets the access-point switch label.</summary>
+    public string AccessPointLabel => Text("Label_RemoteAccessPoint", "Create Wi-Fi connection");
+
+    /// <summary>Gets the Wi-Fi Direct column heading.</summary>
+    public string WifiDirectTitle => Text("Label_RemoteWifiDirect", "Wi-Fi Direct");
+
+    /// <summary>Gets the control-connection column heading.</summary>
+    public string ControlConnectionTitle => Text("Label_RemoteControlConnection", "Control connection");
+
+    /// <summary>Gets the notice shown when no network is connected and Wi-Fi Direct is off.</summary>
+    public string NoNetworkNotice => Text("Label_RemoteNoNetwork", "Connect to a network or create a Wi-Fi Direct connection.");
+
+    /// <summary>Gets whether the Wi-Fi Direct column is shown (when no Ethernet or Wi-Fi is connected, or while Wi-Fi Direct is active).</summary>
+    public bool ShowAccessPointOption => ShowWifi || (!_link.IsStationAssociated && !_link.IsEthernetConnected);
+
+    /// <summary>Gets whether the control-connection controls are enabled (a network is connected or Wi-Fi Direct is enabled).</summary>
+    public bool CanUseRemoteControl => _link.IsStationAssociated || _link.IsEthernetConnected || _accessPointEnabled;
+
+    /// <summary>Gets whether the no-network notice is shown.</summary>
+    public bool ShowNoNetworkNotice => !CanUseRemoteControl;
 
     /// <summary>Gets the address label.</summary>
     public string AddressLabel => Text("Label_RemoteAddress", "Address");
@@ -170,6 +193,34 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
             OnPropertyChanged();
             if (_listening)
                 PublishAddresses();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets whether to create a temporary Wi-Fi access point when no Ethernet or Wi-Fi network is connected.
+    /// Off by default. Changing it while listening restarts the host to start or stop the access point.
+    /// </summary>
+    public bool IsAccessPointEnabled
+    {
+        get => _accessPointEnabled;
+        set
+        {
+            if (_accessPointEnabled == value)
+                return;
+
+            _accessPointEnabled = value;
+            _settings.SetSetting(SettingKeys.RemoteAccessPoint, _accessPointEnabled ? "true" : "false");
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanUseRemoteControl));
+            OnPropertyChanged(nameof(ShowNoNetworkNotice));
+            OnPropertyChanged(nameof(ShowAddress));
+            OnPropertyChanged(nameof(ShowQr));
+            if (_listening && !TryStart())
+            {
+                _enabled = false;
+                _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
+                OnPropertyChanged(nameof(IsEnabled));
+            }
         }
     }
 
@@ -254,10 +305,10 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private string _captiveText = string.Empty;
 
     /// <summary>Gets whether the address card is shown.</summary>
-    public bool ShowAddress => AddressText.Length > 0;
+    public bool ShowAddress => CanUseRemoteControl && AddressText.Length > 0;
 
     /// <summary>Gets whether the page QR is shown.</summary>
-    public bool ShowQr => QrPng is { Length: > 0 };
+    public bool ShowQr => CanUseRemoteControl && QrPng is { Length: > 0 };
 
     /// <summary>Gets whether a pairing PIN is shown.</summary>
     public bool ShowPairPin => PairPinText.Length > 0;
@@ -355,7 +406,11 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     partial void OnPairPinSecondsLeftChanged(int value) => OnPropertyChanged(nameof(PairPinExpiresText));
 
-    partial void OnWifiQrPngChanged(byte[]? value) => OnPropertyChanged(nameof(ShowWifi));
+    partial void OnWifiQrPngChanged(byte[]? value)
+    {
+        OnPropertyChanged(nameof(ShowWifi));
+        OnPropertyChanged(nameof(ShowAccessPointOption));
+    }
 
     partial void OnPassphraseTextChanged(string value) => OnPropertyChanged(nameof(ShowPassphrase));
 
@@ -381,8 +436,13 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
                 addresses.Add(address);
         }
 
+        OnPropertyChanged(nameof(ShowAccessPointOption));
+        OnPropertyChanged(nameof(CanUseRemoteControl));
+        OnPropertyChanged(nameof(ShowNoNetworkNotice));
+        OnPropertyChanged(nameof(ShowAddress));
+        OnPropertyChanged(nameof(ShowQr));
         WirelessStart? point = null;
-        if (!_link.IsStationAssociated)
+        if (_accessPointEnabled && !_link.IsStationAssociated && !_link.IsEthernetConnected)
         {
             point = _accessPoint.Start();
             if (!point.Started || string.IsNullOrEmpty(point.Gateway) || !RemoteCode.IsListenAddress(point.Gateway))
@@ -590,6 +650,10 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(SwitchLabel));
         OnPropertyChanged(nameof(PortLabel));
         OnPropertyChanged(nameof(MdnsLabel));
+        OnPropertyChanged(nameof(AccessPointLabel));
+        OnPropertyChanged(nameof(WifiDirectTitle));
+        OnPropertyChanged(nameof(ControlConnectionTitle));
+        OnPropertyChanged(nameof(NoNetworkNotice));
         OnPropertyChanged(nameof(AddressLabel));
         OnPropertyChanged(nameof(SsidLabel));
         OnPropertyChanged(nameof(PassphraseLabel));

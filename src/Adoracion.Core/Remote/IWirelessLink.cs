@@ -25,6 +25,11 @@ public interface IWirelessLink
     bool IsStationAssociated { get; }
 
     /// <summary>
+    /// Gets whether a wired Ethernet interface is connected to a private network.
+    /// </summary>
+    bool IsEthernetConnected { get; }
+
+    /// <summary>
     /// Gets the private IPv4 addresses. Loopback and public addresses are absent.
     /// </summary>
     IReadOnlyList<string> PrivateAddresses { get; }

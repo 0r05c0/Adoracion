@@ -3,51 +3,71 @@
              xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
              x:Class="Adoracion.App.Views.RemoteSettingsView"
              x:DataType="vm:RemoteSettingsViewModel">
-    <StackPanel Spacing="0" MaxWidth="560" HorizontalAlignment="Left">
+    <StackPanel Spacing="0" MaxWidth="920" HorizontalAlignment="Left">
         <TextBlock Classes="title" Text="{Binding Title}" Margin="0,0,0,8"/>
         <TextBlock Classes="subtitle" Text="{Binding Description}" TextWrapping="Wrap" Margin="0,0,0,24"/>
 
-        <Border Classes="card" Padding="16,12">
-            <StackPanel Spacing="14">
-                <ToggleButton Classes="pill" Content="{Binding SwitchLabel}" IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="field" Text="{Binding PortLabel}"/>
-                    <TextBox Text="{Binding Port, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left"/>
-                </StackPanel>
-                <ToggleButton Classes="pill" Content="{Binding MdnsLabel}" IsChecked="{Binding IsMdnsEnabled, Mode=TwoWay}"/>
-            </StackPanel>
-        </Border>
+        <Grid ColumnDefinitions="Auto,*">
+            <!-- Column 1: Wi-Fi Direct (shown only when no network is connected) -->
+            <StackPanel Grid.Column="0" Width="360" Margin="0,0,20,0" Spacing="0" IsVisible="{Binding ShowAccessPointOption}">
+                <TextBlock Classes="field" Text="{Binding WifiDirectTitle}" Margin="0,0,0,8"/>
+                <Border Classes="card" Padding="16,12">
+                    <StackPanel Spacing="14">
+                        <ToggleSwitch Content="{Binding AccessPointLabel}" IsChecked="{Binding IsAccessPointEnabled, Mode=TwoWay}"/>
+                    </StackPanel>
+                </Border>
 
-        <TextBlock Classes="subtitle" Text="{Binding HostError}" TextWrapping="Wrap" IsVisible="{Binding ShowHostError}" Margin="0,16,0,0"/>
-        <TextBlock Classes="subtitle" Text="{Binding AccessPointError}" TextWrapping="Wrap" IsVisible="{Binding ShowAccessPointError}" Margin="0,8,0,0"/>
-        <TextBlock Classes="subtitle" Text="{Binding CaptiveText}" TextWrapping="Wrap" IsVisible="{Binding ShowCaptive}" Margin="0,8,0,0"/>
+                <TextBlock Classes="subtitle" Text="{Binding AccessPointError}" TextWrapping="Wrap" IsVisible="{Binding ShowAccessPointError}" Margin="0,12,0,0"/>
+                <TextBlock Classes="subtitle" Text="{Binding CaptiveText}" TextWrapping="Wrap" IsVisible="{Binding ShowCaptive}" Margin="0,8,0,0"/>
 
-        <Border Classes="card" Padding="16" Margin="0,16,0,0" IsVisible="{Binding ShowAddress}">
-            <StackPanel Spacing="12">
-                <TextBlock Classes="field" Text="{Binding AddressLabel}"/>
-                <TextBlock Classes="subtitle" Text="{Binding AddressText}" TextWrapping="Wrap"/>
-                <Button Classes="primary" Content="{Binding PairPinButtonLabel}" Command="{Binding CreatePairPinCommand}"
-                        HorizontalAlignment="Left" IsVisible="{Binding ShowQr}"/>
-                <StackPanel Spacing="4" IsVisible="{Binding ShowPairPin}">
-                    <TextBlock Classes="field" Text="{Binding PairPinLabel}"/>
-                    <TextBlock Classes="title" Text="{Binding PairPinText}"/>
-                    <TextBlock Classes="muted" Text="{Binding PairPinExpiresText}"/>
-                </StackPanel>
-                <Image Width="180" Height="180" HorizontalAlignment="Left"
-                       Source="{Binding QrPng, Converter={StaticResource PngBytesConverter}}"
-                       IsVisible="{Binding ShowQr}"/>
+                <Border Classes="card" Padding="16" Margin="0,16,0,0" IsVisible="{Binding ShowWifi}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="field" Text="{Binding SsidLabel}"/>
+                        <TextBlock Classes="subtitle" Text="{Binding SsidText}"/>
+                        <TextBlock Classes="field" Text="{Binding PassphraseLabel}" IsVisible="{Binding ShowPassphrase}"/>
+                        <TextBlock Classes="subtitle" Text="{Binding PassphraseText}" IsVisible="{Binding ShowPassphrase}"/>
+                        <Image Width="180" Height="180" HorizontalAlignment="Left"
+                               Source="{Binding WifiQrPng, Converter={StaticResource PngBytesConverter}}"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </Border>
 
-        <Border Classes="card" Padding="16" Margin="0,16,0,0" IsVisible="{Binding ShowWifi}">
-            <StackPanel Spacing="12">
-                <TextBlock Classes="field" Text="{Binding SsidLabel}"/>
-                <TextBlock Classes="subtitle" Text="{Binding SsidText}"/>
-                <TextBlock Classes="field" Text="{Binding PassphraseLabel}" IsVisible="{Binding ShowPassphrase}"/>
-                <TextBlock Classes="subtitle" Text="{Binding PassphraseText}" IsVisible="{Binding ShowPassphrase}"/>
-                <Image Width="180" Height="180" HorizontalAlignment="Left"
-                       Source="{Binding WifiQrPng, Converter={StaticResource PngBytesConverter}}"/>
+            <!-- Column 2: Control connection -->
+            <StackPanel Grid.Column="1" MinWidth="360" Spacing="0">
+                <TextBlock Classes="field" Text="{Binding ControlConnectionTitle}" Margin="0,0,0,8"/>
+                <TextBlock Classes="subtitle" Text="{Binding NoNetworkNotice}" TextWrapping="Wrap"
+                           IsVisible="{Binding ShowNoNetworkNotice}" Margin="0,0,0,12"/>
+
+                <Border Classes="card" Padding="16,12" IsEnabled="{Binding CanUseRemoteControl}">
+                    <StackPanel Spacing="14">
+                        <ToggleSwitch Content="{Binding SwitchLabel}" IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="field" Text="{Binding PortLabel}"/>
+                            <TextBox Text="{Binding Port, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <ToggleSwitch Content="{Binding MdnsLabel}" IsChecked="{Binding IsMdnsEnabled, Mode=TwoWay}"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Classes="subtitle" Text="{Binding HostError}" TextWrapping="Wrap" IsVisible="{Binding ShowHostError}" Margin="0,16,0,0"/>
+
+                <Border Classes="card" Padding="16" Margin="0,16,0,0" IsVisible="{Binding ShowAddress}" IsEnabled="{Binding CanUseRemoteControl}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="field" Text="{Binding AddressLabel}"/>
+                        <TextBlock Classes="subtitle" Text="{Binding AddressText}" TextWrapping="Wrap"/>
+                        <Button Classes="primary" Content="{Binding PairPinButtonLabel}" Command="{Binding CreatePairPinCommand}"
+                                HorizontalAlignment="Left" IsVisible="{Binding ShowQr}"/>
+                        <StackPanel Spacing="4" IsVisible="{Binding ShowPairPin}">
+                            <TextBlock Classes="field" Text="{Binding PairPinLabel}"/>
+                            <TextBlock Classes="title" Text="{Binding PairPinText}"/>
+                            <TextBlock Classes="muted" Text="{Binding PairPinExpiresText}"/>
+                        </StackPanel>
+                        <Image Width="180" Height="180" HorizontalAlignment="Left"
+                               Source="{Binding QrPng, Converter={StaticResource PngBytesConverter}}"
+                               IsVisible="{Binding ShowQr}"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </Border>
+        </Grid>
     </StackPanel>
 </UserControl>

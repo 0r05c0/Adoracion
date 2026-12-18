@@ -11,28 +11,37 @@
  */
 
 using System;
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using Adoracion.Core.Interfaces;
 using Adoracion.Core.Remote;
 
 namespace Adoracion.App.Services;
 
 /// <summary>
-/// Starts a Windows hosted network through wlanapi. A failure sets no gateway and does not throw.
-/// There is no Windows target framework and no WinRT type in this adapter.
+/// Starts a Windows access point through Wi-Fi Direct Legacy AP in a helper PowerShell process.
+/// A failure sets no gateway and does not throw.
 /// </summary>
 public sealed class WindowsWirelessAccessPoint : IWirelessAccessPoint
 {
-    private const uint EnableOpcode = 3;
-    private const uint ConnectionOpcode = 0;
+    // Used when Windows has not published an address on the virtual adapter within the wait.
+    private const string DefaultGateway = "192.168.137.1";
 
-    // The hosted-network adapter uses this address when Windows does not publish another.
-    private const string HostedGateway = "192.168.173.1";
-
+    private readonly ILoggingService? _log;
     private readonly object _gate = new();
-    private IntPtr _handle;
+    private Process? _wifiDirectProcess;
+
+    /// <summary>
+    /// Creates a Windows access-point adapter.
+    /// </summary>
+    /// <param name="log">Optional logger for diagnostics.</param>
+    public WindowsWirelessAccessPoint(ILoggingService? log = null)
+    {
+        _log = log;
+    }
 
     /// <inheritdoc />
     public WirelessStart Start()
@@ -45,131 +54,210 @@ public sealed class WindowsWirelessAccessPoint : IWirelessAccessPoint
             Stop();
             var ssid = RemoteCode.Ssid();
             var passphrase = RemoteCode.Passphrase();
-            var handle = Open();
-            if (handle == IntPtr.Zero)
-                return WirelessStart.Failed("The access point did not start.");
-
-            try
-            {
-                if (!Enable(handle) || !SetSsid(handle, ssid) || !SetKey(handle, passphrase) || !StartUsing(handle))
-                {
-                    ForceStop(handle);
-                    Native.WlanCloseHandle(handle, IntPtr.Zero);
-                    return WirelessStart.Failed("The access point did not start.");
-                }
-            }
-            catch (Exception)
-            {
-                ForceStop(handle);
-                Native.WlanCloseHandle(handle, IntPtr.Zero);
-                return WirelessStart.Failed("The access point did not start.");
-            }
-
-            lock (_gate)
-                _handle = handle;
-
-            return WirelessStart.Ready(ssid, passphrase, Gateway());
+            return TryStartWifiDirect(ssid, passphrase);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log($"Windows AP start failed: {ex.Message}");
             Stop();
-            return WirelessStart.Failed("The access point did not start.");
+            return WirelessStart.Failed($"The access point did not start ({ex.Message}).");
         }
     }
 
     /// <inheritdoc />
     public void Stop()
     {
-        IntPtr handle;
+        Process? process;
         lock (_gate)
         {
-            handle = _handle;
-            _handle = IntPtr.Zero;
+            process = _wifiDirectProcess;
+            _wifiDirectProcess = null;
         }
 
-        if (handle == IntPtr.Zero)
+        if (process is null)
             return;
 
         try
         {
-            ForceStop(handle);
-            Native.WlanCloseHandle(handle, IntPtr.Zero);
+            if (!process.HasExited)
+            {
+                try
+                {
+                    process.StandardInput.WriteLine("STOP");
+                    process.StandardInput.Close();
+                }
+                catch (Exception)
+                {
+                    // Stdin may already be closed.
+                }
+
+                if (!process.WaitForExit(1500))
+                    process.Kill(entireProcessTree: true);
+            }
         }
         catch (Exception)
         {
-            // The hosted network is already down. Playback continues.
-        }
-    }
-
-    private static IntPtr Open()
-    {
-        var opened = Native.WlanOpenHandle(2, IntPtr.Zero, out _, out var handle);
-        return opened == 0 ? handle : IntPtr.Zero;
-    }
-
-    private static bool Enable(IntPtr handle)
-    {
-        var data = Marshal.AllocHGlobal(4);
-        try
-        {
-            Marshal.WriteInt32(data, 1);
-            return Native.WlanHostedNetworkSetProperty(handle, EnableOpcode, 4, data, out _, IntPtr.Zero) == 0
-                && Native.WlanHostedNetworkInitSettings(handle, out _, IntPtr.Zero) == 0;
+            // The helper process is already gone.
         }
         finally
         {
-            Marshal.FreeHGlobal(data);
+            process.Dispose();
         }
     }
 
-    private static bool SetSsid(IntPtr handle, string ssid)
+    private WirelessStart TryStartWifiDirect(string ssid, string passphrase)
     {
-        var bytes = Encoding.UTF8.GetBytes(ssid);
-        if (bytes.Length is 0 or > 32)
-            return false;
+        // Escape single quotes for PowerShell single-quoted literals.
+        var safeSsid = ssid.Replace("'", "''", StringComparison.Ordinal);
+        var safePass = passphrase.Replace("'", "''", StringComparison.Ordinal);
 
-        // DOT11_SSID is a 4-byte length and 32 name bytes. The peer count follows it.
-        var data = Marshal.AllocHGlobal(40);
+        var script = $$"""
+            $ErrorActionPreference = 'Stop'
+            try {
+                [Windows.Devices.WiFiDirect.WiFiDirectAdvertisementPublisher, Windows.Devices.WiFiDirect, ContentType=WindowsRuntime] | Out-Null
+                [Windows.Security.Credentials.PasswordCredential, Windows.Security.Credentials, ContentType=WindowsRuntime] | Out-Null
+                $pub = [Windows.Devices.WiFiDirect.WiFiDirectAdvertisementPublisher]::new()
+                $pub.Advertisement.IsAutonomousGroupOwnerEnabled = $true
+                $pub.Advertisement.LegacySettings.IsEnabled = $true
+                $pub.Advertisement.LegacySettings.Ssid = '{{safeSsid}}'
+                $cred = [Windows.Security.Credentials.PasswordCredential]::new()
+                $cred.Password = '{{safePass}}'
+                $pub.Advertisement.LegacySettings.Passphrase = $cred
+
+                $pub.Start()
+                $deadline = [DateTime]::UtcNow.AddSeconds(5)
+                $status = $pub.Status.ToString()
+                while ($status -ne 'Started' -and $status -ne 'Aborted' -and [DateTime]::UtcNow -lt $deadline) {
+                    Start-Sleep -Milliseconds 100
+                    $status = $pub.Status.ToString()
+                }
+
+                if ($status -eq 'Started') {
+                    [Console]::Out.WriteLine('STARTED')
+                    [Console]::Out.Flush()
+                    [Console]::In.ReadLine() | Out-Null
+                    try { $pub.Stop() } catch {}
+                } else {
+                    $iface = (netsh wlan show interfaces 2>$null | Out-String)
+                    if ($iface -match 'Software Off|Hardware Off') {
+                        [Console]::Out.WriteLine('ABORTED:RadioNotAvailable')
+                    } else {
+                        [Console]::Out.WriteLine('ABORTED:' + $status)
+                    }
+                    [Console]::Out.Flush()
+                }
+            } catch {
+                [Console]::Out.WriteLine('ERROR:' + $_.Exception.Message)
+                [Console]::Out.Flush()
+            }
+            """;
+
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = $"-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand {encoded}",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        Process? process = null;
         try
         {
-            for (var i = 0; i < 40; i++)
-                Marshal.WriteByte(data, i, 0);
+            process = Process.Start(startInfo);
+            if (process is null)
+            {
+                Log("Windows Wi-Fi Direct AP failed: could not start powershell.exe.");
+                return WirelessStart.Failed("The access point did not start (could not launch Wi-Fi Direct helper).");
+            }
 
-            Marshal.WriteInt32(data, bytes.Length);
-            for (var i = 0; i < bytes.Length; i++)
-                Marshal.WriteByte(data, 4 + i, bytes[i]);
+            var lineTask = process.StandardOutput.ReadLineAsync();
+            if (!lineTask.Wait(TimeSpan.FromSeconds(8)))
+            {
+                Log("Windows Wi-Fi Direct AP timed out waiting for status.");
+                KillQuietly(process);
+                return WirelessStart.Failed("The access point timed out while starting.");
+            }
 
-            Marshal.WriteInt32(data, 36, 16);
-            return Native.WlanHostedNetworkSetProperty(handle, ConnectionOpcode, 40, data, out _, IntPtr.Zero) == 0;
+            var line = lineTask.Result ?? string.Empty;
+            if (string.Equals(line, "STARTED", StringComparison.Ordinal))
+            {
+                lock (_gate)
+                    _wifiDirectProcess = process;
+
+                var gateway = WaitForGateway();
+                Log($"Windows Wi-Fi Direct AP started (SSID: {ssid}, Gateway: {gateway}).");
+                return WirelessStart.Ready(ssid, passphrase, gateway);
+            }
+
+            var stderr = process.StandardError.ReadToEnd().Trim();
+            KillQuietly(process);
+            Log($"Windows Wi-Fi Direct AP did not start: {line} {stderr}".Trim());
+
+            if (line.Contains("RadioNotAvailable", StringComparison.OrdinalIgnoreCase))
+                return WirelessStart.Failed("Wi-Fi is turned off. Turn on Wi-Fi and try again.");
+
+            if (line.Contains("ResourceInUse", StringComparison.OrdinalIgnoreCase))
+                return WirelessStart.Failed("Wi-Fi is busy. Turn off Mobile Hotspot or disconnect Wi-Fi Direct and try again.");
+
+            if (line.StartsWith("ABORTED:", StringComparison.Ordinal))
+                return WirelessStart.Failed($"The access point did not start ({line["ABORTED:".Length..]}).");
+
+            if (line.StartsWith("ERROR:", StringComparison.Ordinal))
+                return WirelessStart.Failed($"The access point did not start ({line["ERROR:".Length..]}).");
+
+            return WirelessStart.Failed("The access point did not start.");
         }
-        finally
+        catch (Exception ex)
         {
-            Marshal.FreeHGlobal(data);
+            if (process is not null)
+                KillQuietly(process);
+            Log($"Windows Wi-Fi Direct AP exception: {ex.Message}");
+            return WirelessStart.Failed($"The access point did not start ({ex.Message}).");
         }
     }
 
-    private static bool SetKey(IntPtr handle, string passphrase)
+    private void Log(string message)
     {
-        var key = Encoding.UTF8.GetBytes(passphrase);
-        return Native.WlanHostedNetworkSetSecondaryKey(handle, (uint)key.Length, key, true, false, out _, IntPtr.Zero) == 0;
+        _log?.Log(message);
+        Console.Error.WriteLine($"[AP] {message}");
     }
 
-    private static bool StartUsing(IntPtr handle) =>
-        Native.WlanHostedNetworkStartUsing(handle, out _, IntPtr.Zero) == 0;
-
-    private static void ForceStop(IntPtr handle)
+    private static void KillQuietly(Process process)
     {
         try
         {
-            Native.WlanHostedNetworkForceStop(handle, out _, IntPtr.Zero);
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
         }
         catch (Exception)
         {
-            // Stopping a network that never started is the failure path.
+            // Process already exited.
+        }
+        finally
+        {
+            process.Dispose();
         }
     }
 
-    private static string Gateway()
+    private static string WaitForGateway()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var found = FindVirtualGateway();
+            if (found is not null)
+                return found;
+
+            Thread.Sleep(250);
+        }
+
+        return DefaultGateway;
+    }
+
+    private static string? FindVirtualGateway()
     {
         try
         {
@@ -194,46 +282,9 @@ public sealed class WindowsWirelessAccessPoint : IWirelessAccessPoint
         }
         catch (NetworkInformationException)
         {
-            return HostedGateway;
+            return null;
         }
 
-        return HostedGateway;
-    }
-
-    private static class Native
-    {
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanOpenHandle(uint clientVersion, IntPtr reserved, out uint negotiatedVersion, out IntPtr clientHandle);
-
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanCloseHandle(IntPtr clientHandle, IntPtr reserved);
-
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanHostedNetworkSetProperty(
-            IntPtr clientHandle,
-            uint opCode,
-            uint dataSize,
-            IntPtr data,
-            out int failReason,
-            IntPtr reserved);
-
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanHostedNetworkInitSettings(IntPtr clientHandle, out int failReason, IntPtr reserved);
-
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanHostedNetworkSetSecondaryKey(
-            IntPtr clientHandle,
-            uint keyLength,
-            byte[] keyData,
-            [MarshalAs(UnmanagedType.Bool)] bool isPassPhrase,
-            [MarshalAs(UnmanagedType.Bool)] bool persistent,
-            out int failReason,
-            IntPtr reserved);
-
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanHostedNetworkStartUsing(IntPtr clientHandle, out int failReason, IntPtr reserved);
-
-        [DllImport("wlanapi.dll")]
-        public static extern int WlanHostedNetworkForceStop(IntPtr clientHandle, out int failReason, IntPtr reserved);
+        return null;
     }
 }

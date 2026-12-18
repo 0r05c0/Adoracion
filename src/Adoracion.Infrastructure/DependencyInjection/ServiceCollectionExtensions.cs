@@ -23,7 +23,30 @@ namespace Adoracion.Infrastructure.DependencyInjection
         /// </summary>
         public static IServiceCollection AddAdoracionInfrastructure(this IServiceCollection services)
         {
-            services.AddSingleton<ILoggingService, LoggingService>();
+            var loggingSwitch = new LoggingSwitch(UserSettingsFile.ForAppData().ReadLogging());
+            return services.AddAdoracionInfrastructure(
+                new LoggingService(Path.Combine(AppDataLocation.GetDirectory(), "logs"), loggingSwitch),
+                loggingSwitch);
+        }
+
+        /// <summary>
+        /// Registers all infrastructure services with a logger that was created before the container.
+        /// </summary>
+        /// <param name="services">The service collection.</param>
+        /// <param name="logger">The logger already used during startup.</param>
+        /// <param name="loggingSwitch">The switch that <paramref name="logger"/> reads.</param>
+        public static IServiceCollection AddAdoracionInfrastructure(
+            this IServiceCollection services,
+            ILoggingService logger,
+            LoggingSwitch loggingSwitch)
+        {
+            services.AddSingleton(logger);
+            services.AddSingleton(loggingSwitch);
+            services.AddSingleton(_ => UserSettingsFile.ForAppData());
+            services.AddSingleton(provider => new LoggingSettingSync(
+                provider.GetRequiredService<ISettingsStore>(),
+                provider.GetRequiredService<LoggingSwitch>(),
+                provider.GetRequiredService<UserSettingsFile>()));
             services.AddSingleton<IEngineAvailability>(_ => new InstalledEngineAvailability(AppContext.BaseDirectory));
             services.AddSingleton<IPlaybackService>(provider => new EnginePlayback(
                 new Lazy<ISettingsStore>(() => provider.GetRequiredService<ISettingsStore>()),

@@ -93,12 +93,12 @@ public class SplashThemeTests
     public void Native_splash_stays_until_the_operator_window()
     {
         var source = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "Adoracion.App", "App.axaml.cs"));
-        var settings = source.IndexOf("EarlySplash.Report(SplashStartup.Settings)", StringComparison.Ordinal);
-        var theme = source.IndexOf("EarlySplash.Report(SplashStartup.Theme)", StringComparison.Ordinal);
-        var ui = source.IndexOf("EarlySplash.Report(SplashStartup.Interface)", StringComparison.Ordinal);
+        var settings = source.IndexOf("ReportStage(SplashStartup.Settings)", StringComparison.Ordinal);
+        var theme = source.IndexOf("ReportStage(SplashStartup.Theme)", StringComparison.Ordinal);
+        var ui = source.IndexOf("ReportStage(SplashStartup.Interface)", StringComparison.Ordinal);
         var post = source.IndexOf("Dispatcher.UIThread.Post(BuildOperatorShell, DispatcherPriority.Background)", StringComparison.Ordinal);
-        var media = source.IndexOf("EarlySplash.Report(SplashStartup.Media)", StringComparison.Ordinal);
-        var visualizer = source.IndexOf("EarlySplash.Report(SplashStartup.Visualizer)", StringComparison.Ordinal);
+        var media = source.IndexOf("ReportStage(SplashStartup.Media)", StringComparison.Ordinal);
+        var visualizer = source.IndexOf("ReportStage(SplashStartup.Visualizer)", StringComparison.Ordinal);
         var showMain = source.IndexOf("mainWindow.Show()", StringComparison.Ordinal);
         var close = source.IndexOf("EarlySplash.Close()", StringComparison.Ordinal);
         var release = source.LastIndexOf("ShutdownMode.OnLastWindowClose", StringComparison.Ordinal);

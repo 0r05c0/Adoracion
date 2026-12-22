@@ -108,6 +108,7 @@ namespace Adoracion.App
             services.AddTransient(provider =>
             {
                 var music = MusicRoot();
+                var settings = provider.GetRequiredService<ISettingsStore>();
                 return new LibraryViewModel(
                     provider.GetRequiredService<IPlaybackService>(),
                     provider.GetRequiredService<IFavoriteStore>(),
@@ -118,9 +119,10 @@ namespace Adoracion.App
                     HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
                     Array.Empty<string>(),
                     provider.GetRequiredService<Translations>(),
-                    MediaFolderList.Read(provider.GetRequiredService<ISettingsStore>()),
+                    MediaFolderList.Read(settings),
                     provider.GetRequiredService<IDriveSource>(),
-                    provider.GetRequiredService<IUiScheduler>());
+                    provider.GetRequiredService<IUiScheduler>(),
+                    hymnsFolder: HymnsFolder(settings));
             });
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();
@@ -213,10 +215,7 @@ namespace Adoracion.App
                     {
                         var translations = provider.GetRequiredService<Translations>();
                         var settings = provider.GetRequiredService<ISettingsStore>();
-                        var hymns = new HymnLibraryLocation().Resolve(
-                            MusicRoot(),
-                            HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
-                            _ => true);
+                        var hymns = HymnsFolder(settings);
                         return new SettingsViewModel(
                             translations,
                             new GeneralSettingsViewModel(
@@ -226,12 +225,12 @@ namespace Adoracion.App
                                 EngineHost()),
                             new FoldersSettingsViewModel(
                                 settings,
-                                provider.GetRequiredService<IDialogService>(),
                                 hymns,
                                 translations,
                                 () => filePicker.PickFolderAsync(),
                                 folderAdded: path => operatorLibrary?.ShowMediaFolder(path),
-                                folderRemoved: path => operatorLibrary?.HideMediaFolder(path)),
+                                folderRemoved: path => operatorLibrary?.HideMediaFolder(path),
+                                hymnsChanged: path => operatorLibrary?.RetargetHymns(path)),
                             new TextWallpaperViewModel(settings, translations, () => filePicker.PickImageAsync()),
                             new ScreenSettingsViewModel(
                                 settings,
@@ -265,6 +264,7 @@ namespace Adoracion.App
                     {
                         var library = provider.GetRequiredService<LibraryViewModel>();
                         operatorLibrary = library;
+                        library.OpenFolderSettings = mainWindow.OpenFolderSettings;
                         mainWindow.Library.DataContext = library;
                         // Drive arrival has no shared window message, so a short poll shows and hides the USB tab.
                         var driveWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -444,6 +444,13 @@ namespace Adoracion.App
 
             base.OnFrameworkInitializationCompleted();
         }
+
+        private static string HymnsFolder(ISettingsStore settings) =>
+            new HymnLibraryLocation().Resolve(
+                MusicRoot(),
+                HymnLibraryLocation.LegacyFolder(AppContext.BaseDirectory),
+                _ => true,
+                settings.GetSetting(SettingKeys.HymnsFolder, string.Empty));
 
         private static string MusicRoot()
         {

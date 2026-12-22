@@ -41,7 +41,9 @@ public class FoldersSettingsViewModelTests
 
         Assert.Single(page.Folders);
         Assert.False(page.Folders[0].CanDelete);
+        Assert.True(page.Folders[0].CanEdit);
         Assert.Equal(library.Hymns, page.Folders[0].Path);
+        Assert.Equal("Hymns", page.HymnsLabel);
         Assert.Equal("Tracked folder - 1 files", page.Folders[0].Detail);
         Assert.Empty(MediaFolderList.Read(library.Store));
         Assert.Empty(library.Dialogs.Alerts);
@@ -57,6 +59,7 @@ public class FoldersSettingsViewModelTests
         var page = library.Page;
         await page.AddCommand.ExecuteAsync(library.Extra);
 
+        Assert.Equal("Choir", page.Folders.Single(row => row.CanDelete).Name);
         var scanner = new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true));
         Assert.Contains(scanner.Scan(page.ScanRoots), file => file.Name == "choir.mp3");
 
@@ -70,7 +73,7 @@ public class FoldersSettingsViewModelTests
     }
 
     /// <summary>
-    /// Extra folders are accepted until three exist. The fourth shows a dialog. The hymns row is not counted.
+    /// Extra folders are accepted until three exist. The fourth is refused and the add button shows the cap tooltip. The hymns row is not counted.
     /// </summary>
     [Fact]
     public async Task Add_is_accepted_until_three_user_folders_and_then_refused()
@@ -93,14 +96,22 @@ public class FoldersSettingsViewModelTests
 
         Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
         Assert.Equal(4, page.Folders.Count);
+        Assert.False(page.CanAdd);
+        Assert.False(page.CanSubmitAdd);
+        Assert.Equal(FoldersSettingsViewModel.MaxFoldersMessage, page.MaxFoldersTip);
         Assert.Empty(library.Dialogs.Alerts);
         Assert.Equal(folders.Take(3), MediaFolderList.Read(library.Store));
 
         await page.AddCommand.ExecuteAsync(folders[3]);
 
         Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
-        Assert.Equal(new[] { FoldersSettingsViewModel.MaxFoldersMessage }, library.Dialogs.Alerts);
+        Assert.Empty(library.Dialogs.Alerts);
         Assert.DoesNotContain(folders[3], MediaFolderList.Read(library.Store));
+
+        page.RemoveCommand.Execute(page.Folders.Single(row => row.Path == folders[2]));
+        Assert.True(page.CanAdd);
+        Assert.True(page.CanSubmitAdd);
+        Assert.Equal(string.Empty, page.MaxFoldersTip);
     }
 
     /// <summary>
@@ -114,7 +125,6 @@ public class FoldersSettingsViewModelTests
         Directory.CreateDirectory(picked);
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             pickFolder: () => Task.FromResult<string?>(picked));
 
@@ -134,7 +144,6 @@ public class FoldersSettingsViewModelTests
         var added = new List<string>();
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             folderAdded: added.Add);
 
@@ -180,7 +189,6 @@ public class FoldersSettingsViewModelTests
         string? removed = null;
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             folderRemoved: path => removed = path);
         await page.AddCommand.ExecuteAsync(library.Extra);
@@ -189,6 +197,88 @@ public class FoldersSettingsViewModelTests
         page.RemoveCommand.Execute(page.Folders.Single(row => row.CanDelete));
 
         Assert.Equal(stored, removed);
+        Assert.Empty(MediaFolderList.Read(library.Store));
+    }
+
+    /// <summary>
+    /// The hymns path can be changed. A path that is not a folder is refused and the saved path stays. The row still cannot be removed.
+    /// </summary>
+    [Fact]
+    public void Hymns_path_can_be_edited_and_an_invalid_path_is_refused()
+    {
+        using var library = TempFolders.Create();
+        string? changed = null;
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Hymns,
+            hymnsChanged: path => changed = path);
+        var moved = Path.Combine(library.Root, "Moved");
+        Directory.CreateDirectory(moved);
+        File.WriteAllBytes(Path.Combine(moved, "moved.mp3"), []);
+
+        page.Folders[0].Path = Path.Combine(library.Root, "missing");
+        page.ApplyHymnsCommand.Execute(null);
+        Assert.True(page.Folders[0].HasPathError);
+        Assert.Equal(FoldersSettingsViewModel.InvalidFolderMessage, page.Folders[0].PathError);
+        Assert.Equal(string.Empty, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Null(changed);
+        Assert.False(page.Folders[0].CanDelete);
+
+        page.Folders[0].Path = moved;
+        page.ApplyHymnsCommand.Execute(null);
+
+        Assert.False(page.Folders[0].HasPathError);
+        Assert.Equal(moved, page.Folders[0].Path);
+        Assert.Equal("Tracked folder - 1 files", page.Folders[0].Detail);
+        Assert.Equal(moved, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Equal(moved, changed);
+        Assert.False(page.Folders[0].CanDelete);
+
+        var again = new FoldersSettingsViewModel(library.Store, library.Hymns);
+        Assert.Equal(moved, again.Folders[0].Path);
+        Assert.False(again.Folders[0].CanDelete);
+    }
+
+    /// <summary>
+    /// Typing a parent folder does not save it. The path is stored only when the edit is applied.
+    /// </summary>
+    [Fact]
+    public void Hymns_path_is_not_saved_until_the_edit_is_applied()
+    {
+        using var library = TempFolders.Create();
+        var page = library.Page;
+        var parent = library.Root;
+
+        page.Folders[0].Path = parent;
+
+        Assert.Equal(string.Empty, library.Store.GetSetting(SettingKeys.HymnsFolder));
+
+        page.ApplyHymnsCommand.Execute(null);
+
+        Assert.Equal(parent, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Equal(parent, page.Folders[0].Path);
+    }
+
+    /// <summary>
+    /// Browsing stores the chosen hymns folder. Choosing the same folder as an extra row drops that extra row.
+    /// </summary>
+    [Fact]
+    public async Task Browse_changes_the_hymns_folder_and_drops_a_matching_extra_row()
+    {
+        using var library = TempFolders.Create();
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Hymns,
+            pickFolder: () => Task.FromResult<string?>(library.Extra));
+        await page.AddCommand.ExecuteAsync(library.Extra);
+        Assert.Single(page.Folders, row => row.CanDelete);
+
+        await page.BrowseHymnsCommand.ExecuteAsync(null);
+
+        Assert.Equal(library.Extra, page.Folders[0].Path);
+        Assert.False(page.Folders[0].CanDelete);
+        Assert.DoesNotContain(page.Folders, row => row.CanDelete);
+        Assert.Equal(library.Extra, library.Store.GetSetting(SettingKeys.HymnsFolder));
         Assert.Empty(MediaFolderList.Read(library.Store));
     }
 
@@ -206,10 +296,11 @@ public class FoldersSettingsViewModelTests
         try
         {
             var resolved = new HymnLibraryLocation().Resolve(music, legacy, _ => true);
-            var page = new FoldersSettingsViewModel(new FakeSettingsStore(), new RecordingDialogs(), resolved);
+            var page = new FoldersSettingsViewModel(new FakeSettingsStore(), resolved);
 
             Assert.Equal(legacy, page.Folders[0].Path);
             Assert.False(page.Folders[0].CanDelete);
+            Assert.True(page.Folders[0].CanEdit);
         }
         finally
         {
@@ -227,7 +318,7 @@ public class FoldersSettingsViewModelTests
             Extra = extra;
             Store = store;
             Dialogs = dialogs;
-            Page = new FoldersSettingsViewModel(store, dialogs, hymns);
+            Page = new FoldersSettingsViewModel(store, hymns);
         }
 
         public string Root { get; }

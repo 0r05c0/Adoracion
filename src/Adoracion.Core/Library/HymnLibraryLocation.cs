@@ -50,11 +50,15 @@ public sealed class HymnLibraryLocation
     /// <param name="musicRoot">The user's Music directory. Tests pass a temporary root.</param>
     /// <param name="legacyFolder">The legacy Hymns folder, or null when there is none.</param>
     /// <param name="canWrite">Checks whether the legacy folder can be written. Tests pass a fake.</param>
-    /// <returns>The legacy folder when it has files and is writable; otherwise the Music library.</returns>
-    public string Resolve(string musicRoot, string? legacyFolder, Func<string, bool>? canWrite = null)
+    /// <param name="savedFolder">A path the operator saved. An empty or unreadable value is ignored.</param>
+    /// <returns>The saved folder when one is stored; otherwise the legacy folder when it has files and is writable; otherwise the Music library.</returns>
+    public string Resolve(string musicRoot, string? legacyFolder, Func<string, bool>? canWrite = null, string? savedFolder = null)
     {
         if (string.IsNullOrWhiteSpace(musicRoot))
             throw new ArgumentException("The music root is required.", nameof(musicRoot));
+
+        if (TrySavedFolder(savedFolder, out var saved))
+            return saved;
 
         var writable = canWrite ?? CanWrite;
         if (LegacyHasFiles(legacyFolder, writable))
@@ -69,6 +73,27 @@ public sealed class HymnLibraryLocation
         }
 
         return library;
+    }
+
+    private static bool TrySavedFolder(string? savedFolder, out string path)
+    {
+        path = string.Empty;
+        if (string.IsNullOrWhiteSpace(savedFolder))
+            return false;
+
+        var trimmed = savedFolder.Trim();
+        if (trimmed.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
+            return false;
+
+        try
+        {
+            path = Path.GetFullPath(trimmed);
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException)
+        {
+            return false;
+        }
     }
 
     private static bool LegacyHasFiles(string? legacyFolder, Func<string, bool> canWrite)

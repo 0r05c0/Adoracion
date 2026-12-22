@@ -224,7 +224,7 @@ public class SettingsLayoutTests
         {
             DataContext = new SettingsViewModel(
                 general: new GeneralSettingsViewModel(store, null, false, EnginePlatform.Linux),
-                folders: new FoldersSettingsViewModel(store, new IdleDialog(), "/tmp/hymns"),
+                folders: new FoldersSettingsViewModel(store, "/tmp/hymns"),
                 text: new TextWallpaperViewModel(store),
                 screen: new ScreenSettingsViewModel(store, new OneScreen())),
             Width = 1000,

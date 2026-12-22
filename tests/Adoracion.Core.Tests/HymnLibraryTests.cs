@@ -106,4 +106,25 @@ public class HymnLibraryTests
         var missingLegacy = location.Resolve(music, Path.Combine(root.Path, "no-such-hymns"), _ => true);
         Assert.Equal(created, missingLegacy);
     }
+
+    /// <summary>
+    /// A saved hymns folder wins over the legacy folder and the Music library. An unreadable saved value is ignored.
+    /// </summary>
+    [Fact]
+    public void Saved_hymns_folder_wins_when_it_is_readable()
+    {
+        using var root = new TempDirectory();
+        var music = Path.Combine(root.Path, "music");
+        var legacy = Path.Combine(root.Path, "Hymns");
+        var saved = Path.Combine(root.Path, "choir-library");
+        Directory.CreateDirectory(music);
+        Directory.CreateDirectory(legacy);
+        Directory.CreateDirectory(saved);
+        File.WriteAllText(Path.Combine(legacy, "old.mp3"), "a");
+
+        var location = new HymnLibraryLocation();
+        Assert.Equal(saved, location.Resolve(music, legacy, _ => true, saved));
+        Assert.Equal(legacy, location.Resolve(music, legacy, _ => true, "\0bad"));
+        Assert.Equal(legacy, location.Resolve(music, legacy, _ => true, "   "));
+    }
 }

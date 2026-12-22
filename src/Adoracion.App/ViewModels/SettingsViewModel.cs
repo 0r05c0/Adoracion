@@ -12,6 +12,7 @@
 
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Adoracion.Core.Localization;
 
@@ -94,6 +95,17 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Gets or sets the selected sidebar page.</summary>
     [ObservableProperty]
     private SettingsPage? _selectedPage;
+
+    /// <summary>
+    /// Selects a sidebar page by its id. An unknown id leaves the current page.
+    /// </summary>
+    /// <param name="id">The page id, such as <c>folders</c>.</param>
+    public void ShowPage(string id)
+    {
+        var page = Pages.FirstOrDefault(candidate => candidate.Id == id);
+        if (page is not null)
+            SelectedPage = page;
+    }
 
     /// <summary>Gets the view model shown in the content area.</summary>
     [ObservableProperty]

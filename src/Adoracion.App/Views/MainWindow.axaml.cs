@@ -444,20 +444,31 @@ namespace Adoracion.App.Views
                 UpdateFrame();
         }
 
-        private void OpenSettings()
+        /// <summary>
+        /// Opens Settings on the media folders page. A window that is already open is focused and moved to that page.
+        /// </summary>
+        public void OpenFolderSettings() => OpenSettings("folders");
+
+        private void OpenSettings() => OpenSettings(pageId: null);
+
+        private void OpenSettings(string? pageId)
         {
-            if (_settings is not null)
+            if (_settings is null)
+            {
+                _settings = new SettingsWindow
+                {
+                    DataContext = _createSettings?.Invoke() ?? new SettingsViewModel()
+                };
+                _settings.Closed += (_, _) => _settings = null;
+                _settings.Show(this);
+            }
+            else
             {
                 _settings.Activate();
-                return;
             }
 
-            _settings = new SettingsWindow
-            {
-                DataContext = _createSettings?.Invoke() ?? new SettingsViewModel()
-            };
-            _settings.Closed += (_, _) => _settings = null;
-            _settings.Show(this);
+            if (pageId is not null && _settings.DataContext is SettingsViewModel settings)
+                settings.ShowPage(pageId);
         }
 
         private sealed class WindowCommand : ICommand

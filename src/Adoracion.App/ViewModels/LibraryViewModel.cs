@@ -58,7 +58,6 @@ public partial class LibraryViewModel : ObservableObject
     private readonly MediaPathComparer _paths;
     private readonly string _musicRoot;
     private readonly string? _legacyFolder;
-    private readonly IReadOnlyList<string> _configuredFolders;
     private readonly LibraryTab _favoritesTab;
     private readonly Translations? _translations;
     private readonly DriveList? _drives;
@@ -79,11 +78,12 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="scanner">Lists media in a folder.</param>
     /// <param name="musicRoot">The user's Music directory. Tests pass a temporary root.</param>
     /// <param name="legacyFolder">The legacy Hymns folder, or null.</param>
-    /// <param name="configuredFolders">Folders the add-tab button can open.</param>
+    /// <param name="configuredFolders">Kept for callers. The add-tab button opens settings instead of these folders.</param>
     /// <param name="translations">Tab and search text. Tests omit it.</param>
     /// <param name="mediaFolders">Extra folders from settings. Each one that exists opens its own tab. Those files stay off the hymns tab.</param>
     /// <param name="drives">External volumes. Tests pass a snapshot. Null leaves the USB tab hidden.</param>
     /// <param name="scheduler">Posts a finished scan onto the operator thread. Tests omit it.</param>
+    /// <param name="hymnsFolder">The hymns folder to list. Tests omit it and the default library path is used.</param>
     public LibraryViewModel(
         IPlaybackService playback,
         IFavoriteStore favorites,
@@ -96,7 +96,8 @@ public partial class LibraryViewModel : ObservableObject
         Translations? translations = null,
         IReadOnlyList<string>? mediaFolders = null,
         IDriveSource? drives = null,
-        IUiScheduler? scheduler = null)
+        IUiScheduler? scheduler = null,
+        string? hymnsFolder = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _favorites = favorites ?? throw new ArgumentNullException(nameof(favorites));
@@ -106,12 +107,14 @@ public partial class LibraryViewModel : ObservableObject
         _paths = MediaPathComparer.ForCurrentSystem();
         _musicRoot = musicRoot;
         _legacyFolder = legacyFolder;
-        _configuredFolders = configuredFolders ?? Array.Empty<string>();
+        _ = configuredFolders;
         _translations = translations;
         _drives = drives is null ? null : new DriveList(drives);
         _scheduler = scheduler ?? new ImmediateScheduler();
 
-        var hymnsPath = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
+        var hymnsPath = string.IsNullOrWhiteSpace(hymnsFolder)
+            ? new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true)
+            : hymnsFolder;
         var customFolders = DistinctCustomFolders(mediaFolders, hymnsPath);
         Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, Array.Empty<MediaFile>(), canClose: false)
         {
@@ -269,17 +272,15 @@ public partial class LibraryViewModel : ObservableObject
     private LibraryTab? _selectedTab;
 
     /// <summary>
-    /// Opens the next configured folder that is not already a tab.
+    /// Runs when the add-tab button is pressed. The window opens Settings on the folders page.
+    /// </summary>
+    public Action? OpenFolderSettings { get; set; }
+
+    /// <summary>
+    /// Opens Settings on the media folders page. Extra folders are added there.
     /// </summary>
     [RelayCommand]
-    private void AddTab()
-    {
-        var folder = _configuredFolders.FirstOrDefault(candidate => !IsOpen(candidate));
-        if (string.IsNullOrWhiteSpace(folder))
-            return;
-
-        OpenFolderTab(folder, refreshFavorites: true);
-    }
+    private void AddTab() => OpenFolderSettings?.Invoke();
 
     /// <summary>
     /// Opens a tab for an extra media folder and selects it. Files in that folder stay off the hymns tab.
@@ -305,6 +306,35 @@ public partial class LibraryViewModel : ObservableObject
 
         if (tab is not null)
             SelectedTab = tab;
+    }
+
+    /// <summary>
+    /// Lists a new hymns folder. An extra tab for that same folder closes so the hymns tab is the one that remains.
+    /// </summary>
+    /// <param name="folder">The hymns folder the operator just saved.</param>
+    public void RetargetHymns(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+            return;
+
+        var hymns = Tabs.First(tab => tab.IsHymns);
+        if (hymns.Folder is not null && _paths.Equals(hymns.Folder, folder))
+            return;
+
+        var previous = hymns.Folder;
+        hymns.Folder = folder;
+        var duplicate = Tabs.FirstOrDefault(candidate =>
+            candidate.CanClose && candidate.Folder is not null && _paths.Equals(candidate.Folder, folder));
+        if (duplicate is not null)
+            CloseTab(duplicate);
+
+        if (!string.IsNullOrWhiteSpace(previous))
+            _scanner.Invalidate(previous);
+        _scanner.Invalidate(folder);
+        RescanHymns();
+        RebuildFavorites();
+        if (ReferenceEquals(SelectedTab, hymns))
+            RefreshVisible();
     }
 
     /// <summary>
@@ -430,12 +460,15 @@ public partial class LibraryViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Opens the hymns folder from story 7 in the file manager.
+    /// Opens the current hymns folder in the file manager.
     /// </summary>
     [RelayCommand]
     private void OpenHymnsFolder()
     {
-        var path = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
+        var hymns = Tabs.First(tab => tab.IsHymns);
+        var path = string.IsNullOrWhiteSpace(hymns.Folder)
+            ? new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true)
+            : hymns.Folder;
         _reveal.Reveal(path);
     }
 

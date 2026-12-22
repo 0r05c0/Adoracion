@@ -63,6 +63,11 @@ public static class SettingKeys
     public const string MediaFolders = "MediaFolders";
 
     /// <summary>
+    /// Gets the hymns folder path. A missing value uses the default library from <c>HymnLibraryLocation</c>.
+    /// </summary>
+    public const string HymnsFolder = "HymnsFolder";
+
+    /// <summary>
     /// Gets the overlay position key.
     /// </summary>
     public const string OverlayPosition = "OverlayPosition";

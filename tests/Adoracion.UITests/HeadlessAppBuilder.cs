@@ -54,10 +54,14 @@ public class HeadlessApp : Application
 public class HeadlessAppBuilder
 {
     /// <summary>
-    /// Starts Avalonia with the headless platform and no desktop windowing backend.
+    /// Starts Avalonia with Skia so a headless test can read bitmap pixels, and with no desktop windowing backend.
     /// </summary>
     /// <returns>The application builder used by the headless test runner.</returns>
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<HeadlessApp>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions());
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false
+            });
 }

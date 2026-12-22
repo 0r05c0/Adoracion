@@ -10,9 +10,12 @@
  * See the LICENSE file distributed with this project for full terms.
  */
 
+using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Adoracion.App.Controls;
 using Adoracion.Core.Media;
 
@@ -112,5 +115,45 @@ public class VideoSurfaceTests
         Assert.False(surface.HasFrame);
         Assert.Equal(0, surface.FrameWidth);
         Assert.Equal(0, surface.FrameHeight);
+    }
+
+    /// <summary>
+    /// Snapshot keeps the outgoing pixels after a later Present paints a different frame.
+    /// </summary>
+    [AvaloniaFact]
+    public void Snapshot_keeps_the_outgoing_pixels_after_the_next_present()
+    {
+        var surface = new VideoSurface();
+        surface.Present(Filled(4, 4, 10));
+        var held = Assert.IsType<WriteableBitmap>(surface.Snapshot());
+        var outgoing = Pixels(held);
+
+        surface.Present(Filled(4, 4, 200));
+
+        Assert.Equal(outgoing, Pixels(held));
+        Assert.NotEqual(outgoing, Pixels(Assert.IsType<WriteableBitmap>(surface.Snapshot())));
+        Assert.Equal(10, outgoing[0]);
+        Assert.Equal(255, outgoing[3]);
+    }
+
+    private static byte[] Pixels(Bitmap bitmap)
+    {
+        var stride = bitmap.PixelSize.Width * 4;
+        var bytes = new byte[stride * bitmap.PixelSize.Height];
+        var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        try
+        {
+            bitmap.CopyPixels(
+                new PixelRect(bitmap.PixelSize),
+                handle.AddrOfPinnedObject(),
+                bytes.Length,
+                stride);
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        return bytes;
     }
 }

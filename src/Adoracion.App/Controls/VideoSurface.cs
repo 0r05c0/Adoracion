@@ -209,8 +209,15 @@ public class VideoSurface : UserControl
             AlphaFormat.Opaque);
         using var buffer = copy.Lock();
         var rowBytes = Math.Min(frame.Stride, buffer.RowBytes);
+        var opaqueRow = new byte[rowBytes];
         for (var row = 0; row < frame.Height; row++)
-            Marshal.Copy(frame.Bgra, row * frame.Stride, buffer.Address + (row * buffer.RowBytes), rowBytes);
+        {
+            Buffer.BlockCopy(frame.Bgra, row * frame.Stride, opaqueRow, 0, rowBytes);
+            for (var column = 3; column < rowBytes; column += 4)
+                opaqueRow[column] = 255;
+
+            Marshal.Copy(opaqueRow, 0, buffer.Address + (row * buffer.RowBytes), rowBytes);
+        }
 
         return copy;
     }

@@ -345,6 +345,7 @@ namespace Adoracion.App
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3)),
                         playPause: transport is null ? null : () => transport.TogglePlayPauseCommand.Execute(null),
                         settings: appearanceStore));
+                    var frames = playback is EnginePlayback ? new LatestVideoFrame() : null;
                     audience.PropertyChanged += (_, change) =>
                     {
                         if (change.PropertyName is nameof(AudienceViewModel.IsVideoVisible)
@@ -354,13 +355,16 @@ namespace Adoracion.App
                             Dispatcher.UIThread.Post(() =>
                             {
                                 if (!audience.IsVideoVisible)
+                                {
+                                    frames?.Cancel();
                                     mediaWindow.VideoSurface?.Clear();
+                                }
+
                                 mainWindow.MatchAudience(audience);
                             });
                     };
-                    if (playback is EnginePlayback engine)
+                    if (playback is EnginePlayback engine && frames is not null)
                     {
-                        var frames = new LatestVideoFrame();
                         engine.FrameReady += (_, frame) =>
                             frames.Offer(
                                 frame,

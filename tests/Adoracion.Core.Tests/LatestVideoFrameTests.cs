@@ -21,23 +21,79 @@ namespace Adoracion.Core.Tests;
 public class LatestVideoFrameTests
 {
     /// <summary>
-    /// Two frames offered before the paint runs leave only the second frame.
+    /// Three frames offered before the paint leave only the last frame, and both surfaces receive it.
     /// </summary>
     [Fact]
-    public void A_waiting_paint_keeps_only_the_newest_frame()
+    public void Three_frames_before_paint_present_only_the_last_one()
+    {
+        var mailbox = new LatestVideoFrame();
+        Action? queued = null;
+        VideoFrame? audience = null;
+        VideoFrame? preview = null;
+        var first = Frame(2);
+        var second = Frame(4);
+        var third = Frame(6);
+
+        void Offer(VideoFrame frame) =>
+            mailbox.Offer(
+                frame,
+                work => queued = work,
+                latest =>
+                {
+                    audience = latest;
+                    preview = latest;
+                });
+
+        Offer(first);
+        Offer(second);
+        Offer(third);
+
+        Assert.Null(audience);
+        Assert.NotNull(queued);
+        queued!();
+        Assert.Same(third, audience);
+        Assert.Same(third, preview);
+    }
+
+    /// <summary>
+    /// A frame offered after a paint is presented on the next paint.
+    /// </summary>
+    [Fact]
+    public void A_frame_offered_after_paint_is_presented_on_the_next_paint()
     {
         var mailbox = new LatestVideoFrame();
         Action? queued = null;
         VideoFrame? painted = null;
-        var first = new VideoFrame(2, 2, 8, new byte[16]);
-        var second = new VideoFrame(4, 4, 16, new byte[64]);
+        var first = Frame(2);
+        var second = Frame(4);
 
         mailbox.Offer(first, work => queued = work, frame => painted = frame);
-        mailbox.Offer(second, work => queued = work, frame => painted = frame);
+        queued!();
+        Assert.Same(first, painted);
 
-        Assert.Null(painted);
-        Assert.NotNull(queued);
+        mailbox.Offer(second, work => queued = work, frame => painted = frame);
+        Assert.Same(first, painted);
         queued!();
         Assert.Same(second, painted);
     }
+
+    /// <summary>
+    /// Cancel drops a waiting frame so a later paint does not show it.
+    /// </summary>
+    [Fact]
+    public void Cancel_drops_a_pending_frame()
+    {
+        var mailbox = new LatestVideoFrame();
+        Action? queued = null;
+        VideoFrame? painted = null;
+
+        mailbox.Offer(Frame(2), work => queued = work, frame => painted = frame);
+        mailbox.Cancel();
+        queued!();
+
+        Assert.Null(painted);
+    }
+
+    private static VideoFrame Frame(int size) =>
+        new(size, size, size * 4, new byte[size * size * 4]);
 }

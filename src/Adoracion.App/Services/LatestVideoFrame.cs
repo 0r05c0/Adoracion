@@ -21,8 +21,9 @@ namespace Adoracion.App.Services;
 /// </summary>
 internal sealed class LatestVideoFrame
 {
-    private VideoFrame? _latest;
+    private Pending? _pending;
     private int _posted;
+    private int _generation;
 
     /// <summary>
     /// Remembers <paramref name="frame"/> and posts one paint. A frame that arrives while a paint is queued replaces the waiting frame.
@@ -35,22 +36,44 @@ internal sealed class LatestVideoFrame
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentNullException.ThrowIfNull(post);
         ArgumentNullException.ThrowIfNull(present);
-        Volatile.Write(ref _latest, frame);
+        Volatile.Write(ref _pending, new Pending(frame, Volatile.Read(ref _generation)));
         if (Interlocked.Exchange(ref _posted, 1) == 1)
             return;
 
         post(() => Drain(post, present));
     }
 
+    /// <summary>
+    /// Drops the waiting frame. A paint already queued does not present it.
+    /// </summary>
+    public void Cancel()
+    {
+        Interlocked.Increment(ref _generation);
+        Volatile.Write(ref _pending, null);
+    }
+
     private void Drain(Action<Action> post, Action<VideoFrame> present)
     {
-        var frame = Interlocked.Exchange(ref _latest, null);
+        var pending = Interlocked.Exchange(ref _pending, null);
         Volatile.Write(ref _posted, 0);
-        if (frame is not null)
-            present(frame);
+        if (pending is not null && pending.Generation == Volatile.Read(ref _generation))
+            present(pending.Frame);
 
         // A frame that arrived during the paint is still waiting. Queue one more drain.
-        if (Volatile.Read(ref _latest) is not null && Interlocked.Exchange(ref _posted, 1) == 0)
+        if (Volatile.Read(ref _pending) is not null && Interlocked.Exchange(ref _posted, 1) == 0)
             post(() => Drain(post, present));
+    }
+
+    private sealed class Pending
+    {
+        public Pending(VideoFrame frame, int generation)
+        {
+            Frame = frame;
+            Generation = generation;
+        }
+
+        public VideoFrame Frame { get; }
+
+        public int Generation { get; }
     }
 }

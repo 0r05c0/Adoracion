@@ -350,21 +350,23 @@ public class LibraryViewModelTests
     }
 
     /// <summary>
-    /// Add opens one configured folder. A second add does nothing. Close removes it. Hymns stays.
+    /// The add-tab button asks the window to open Settings. Close still removes an extra folder tab. Hymns stays.
     /// </summary>
     [Fact]
-    public void Add_tab_refuses_a_duplicate_and_close_removes_it()
+    public void Add_tab_opens_folder_settings_and_close_removes_an_extra_tab()
     {
         using var library = TempLibrary.Create();
+        var opened = 0;
+        library.ViewModel.OpenFolderSettings = () => opened++;
         var before = library.ViewModel.Tabs.Count;
 
         library.ViewModel.AddTabCommand.Execute(null);
-        Assert.Equal(before + 1, library.ViewModel.Tabs.Count);
-        Assert.Contains(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
 
-        library.ViewModel.AddTabCommand.Execute(null);
-        Assert.Equal(before + 1, library.ViewModel.Tabs.Count);
+        Assert.Equal(1, opened);
+        Assert.Equal(before, library.ViewModel.Tabs.Count);
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
 
+        library.ViewModel.ShowMediaFolder(library.ExtraFolder);
         var added = library.ViewModel.Tabs.Single(tab => tab.Folder == library.ExtraFolder);
         library.ViewModel.CloseTabCommand.Execute(added);
         Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
@@ -372,6 +374,31 @@ public class LibraryViewModelTests
         var hymns = library.ViewModel.Tabs.Single(tab => tab.Title == LibraryViewModel.HymnsTitle);
         library.ViewModel.CloseTabCommand.Execute(hymns);
         Assert.Contains(library.ViewModel.Tabs, tab => tab.Title == LibraryViewModel.HymnsTitle);
+    }
+
+    /// <summary>
+    /// Changing the hymns folder lists that folder and reveals it. An extra tab for the same folder closes.
+    /// </summary>
+    [Fact]
+    public void Changing_the_hymns_folder_rescans_that_tab()
+    {
+        using var library = TempLibrary.Create();
+        var moved = Path.Combine(library.Root, "Moved");
+        Directory.CreateDirectory(moved);
+        File.WriteAllBytes(Path.Combine(moved, "moved.mp3"), []);
+        library.ViewModel.ShowMediaFolder(moved);
+
+        library.ViewModel.RetargetHymns(moved);
+        library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        library.ViewModel.WaitForSelectedTab();
+
+        Assert.Equal(moved, library.ViewModel.Tabs[0].Folder);
+        Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.CanClose && tab.Folder == moved);
+        Assert.Contains(library.ViewModel.Visible, row => row.Name == "moved.mp3");
+        Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
+
+        library.ViewModel.OpenHymnsFolderCommand.Execute(null);
+        Assert.Equal(moved, library.Reveal.Last);
     }
 
     /// <summary>

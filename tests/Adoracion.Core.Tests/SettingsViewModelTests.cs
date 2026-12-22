@@ -48,6 +48,12 @@ public class SettingsViewModelTests
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Media Folders", Page(viewModel).Title);
 
+        viewModel.SelectedPage = viewModel.Pages[1];
+        viewModel.ShowPage("folders");
+        Assert.Equal("folders", viewModel.SelectedPage!.Id);
+        viewModel.ShowPage("missing");
+        Assert.Equal("folders", viewModel.SelectedPage.Id);
+
         viewModel.SelectedPage = viewModel.Pages[4];
         Assert.Equal("Selección de Pantalla", Page(viewModel).Title);
         Assert.Equal("Coming soon", Page(viewModel).Description);

@@ -23,6 +23,7 @@ namespace Adoracion.App.ViewModels;
 public sealed class LibraryTab : INotifyPropertyChanged
 {
     private string _displayTitle;
+    private string? _folder;
     private bool _isLoading;
     private bool _isLoaded;
 
@@ -37,7 +38,7 @@ public sealed class LibraryTab : INotifyPropertyChanged
     {
         Title = title;
         _displayTitle = title;
-        Folder = folder;
+        _folder = folder;
         CanClose = canClose;
         Files = new List<MediaFile>(files);
     }
@@ -101,9 +102,20 @@ public sealed class LibraryTab : INotifyPropertyChanged
     public string Title { get; }
 
     /// <summary>
-    /// Gets the folder, or null for the favorites tab.
+    /// Gets or sets the folder, or null for the favorites tab. The hymns tab changes this when the operator edits that path.
     /// </summary>
-    public string? Folder { get; }
+    public string? Folder
+    {
+        get => _folder;
+        set
+        {
+            if (_folder == value)
+                return;
+
+            _folder = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Folder)));
+        }
+    }
 
     /// <summary>
     /// Gets the rows. The view model replaces the contents when favorites change.

@@ -22,7 +22,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <Button Grid.Column="1" Classes="icon" Command="{Binding AddTabCommand}">
+            <Button x:Name="AddLibraryTab" Grid.Column="1" Classes="icon" Command="{Binding AddTabCommand}">
                 <PathIcon Data="{DynamicResource AddIcon}"/>
             </Button>
         </Grid>

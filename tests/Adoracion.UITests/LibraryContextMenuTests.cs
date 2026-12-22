@@ -90,7 +90,8 @@ public class LibraryContextMenuTests
             Assert.Equal("Abrir en Explorador", viewModel.OpenInExplorerLabel);
 
             var tabs = library.FindControl<ListBox>("FavoritesTab")!;
-            viewModel.AddTabCommand.Execute(null);
+            viewModel.ShowMediaFolder(choir);
+            LibraryWait.UntilLoaded(viewModel);
             window.UpdateLayout();
 
             var hymnsTab = TabContainer(tabs, viewModel.Tabs.Single(tab => tab.IsHymns));

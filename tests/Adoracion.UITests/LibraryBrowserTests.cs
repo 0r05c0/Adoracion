@@ -11,6 +11,7 @@
  */
 
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -24,6 +25,7 @@ using Adoracion.Core.Favorites;
 using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
 using Adoracion.Core.Media;
+using Adoracion.Core.Settings;
 using Adoracion.App.Views;
 
 namespace Adoracion.UITests;
@@ -47,7 +49,69 @@ public class LibraryBrowserTests
         Assert.NotNull(library.FindControl<TextBox>("LibrarySearch"));
         Assert.NotNull(library.FindControl<Control>("FavoritesTab"));
         Assert.NotNull(library.FindControl<Button>("OpenHymnsFolderButton"));
+        Assert.NotNull(library.FindControl<Button>("AddLibraryTab"));
         window.Close();
+    }
+
+    /// <summary>
+    /// The add-tab button opens Settings on the folders page. A window that is already open moves back to that page.
+    /// The hymns path is editable, and the hymns row has no delete button.
+    /// </summary>
+    [AvaloniaFact]
+    public void Add_tab_button_opens_settings_folder_options()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "adoracion-add-tab-" + Guid.NewGuid().ToString("N"));
+        var music = Path.Combine(root, "Music");
+        var hymns = Path.Combine(music, HymnLibraryLocation.MusicFolderName);
+        Directory.CreateDirectory(hymns);
+        try
+        {
+            var store = new MemorySettings();
+            var window = new MainWindow { Width = 1100, Height = 720 };
+            window.UseSettings(() => new SettingsViewModel(
+                folders: new FoldersSettingsViewModel(store, new IdleDialog(), hymns)));
+            var viewModel = new LibraryViewModel(
+                new IdlePlayback(),
+                new EmptyFavorites(),
+                new IdleReveal(),
+                new IdleDialog(),
+                new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()),
+                music,
+                Path.Combine(root, "Hymns"),
+                Array.Empty<string>());
+            viewModel.OpenFolderSettings = window.OpenFolderSettings;
+            window.Show();
+            var library = window.FindControl<LibraryView>("Library")!;
+            library.DataContext = viewModel;
+            window.UpdateLayout();
+
+            var add = library.FindControl<Button>("AddLibraryTab")!;
+            add.Command!.Execute(null);
+            var opened = Assert.Single(window.OwnedWindows.OfType<SettingsWindow>());
+            var settings = Assert.IsType<SettingsViewModel>(opened.DataContext);
+            Assert.Equal("folders", settings.SelectedPage!.Id);
+
+            settings.ShowPage("language");
+            add.Command.Execute(null);
+            Assert.Same(opened, Assert.Single(window.OwnedWindows.OfType<SettingsWindow>()));
+            Assert.Equal("folders", settings.SelectedPage!.Id);
+            opened.UpdateLayout();
+
+            var folders = opened.GetVisualDescendants().OfType<FoldersSettingsView>().Single();
+            var pathBox = folders.GetVisualDescendants().OfType<TextBox>().First(box => box.IsVisible && box.Text == hymns);
+            Assert.Equal(hymns, pathBox.Text);
+            Assert.DoesNotContain(
+                folders.GetVisualDescendants().OfType<Button>(),
+                button => button.Classes.Contains("row-remove") && button.IsVisible);
+
+            opened.Close();
+            window.Close();
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
     }
 
     /// <summary>

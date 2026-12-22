@@ -41,6 +41,7 @@ public class FoldersSettingsViewModelTests
 
         Assert.Single(page.Folders);
         Assert.False(page.Folders[0].CanDelete);
+        Assert.True(page.Folders[0].CanEdit);
         Assert.Equal(library.Hymns, page.Folders[0].Path);
         Assert.Equal("Tracked folder - 1 files", page.Folders[0].Detail);
         Assert.Empty(MediaFolderList.Read(library.Store));
@@ -193,6 +194,68 @@ public class FoldersSettingsViewModelTests
     }
 
     /// <summary>
+    /// The hymns path can be changed. A path that is not a folder is refused and the saved path stays. The row still cannot be removed.
+    /// </summary>
+    [Fact]
+    public void Hymns_path_can_be_edited_and_an_invalid_path_is_refused()
+    {
+        using var library = TempFolders.Create();
+        string? changed = null;
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Dialogs,
+            library.Hymns,
+            hymnsChanged: path => changed = path);
+        var moved = Path.Combine(library.Root, "Moved");
+        Directory.CreateDirectory(moved);
+        File.WriteAllBytes(Path.Combine(moved, "moved.mp3"), []);
+
+        page.Folders[0].Path = Path.Combine(library.Root, "missing");
+        Assert.True(page.Folders[0].HasPathError);
+        Assert.Equal(FoldersSettingsViewModel.InvalidFolderMessage, page.Folders[0].PathError);
+        Assert.Equal(string.Empty, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Null(changed);
+        Assert.False(page.Folders[0].CanDelete);
+
+        page.Folders[0].Path = moved;
+
+        Assert.False(page.Folders[0].HasPathError);
+        Assert.Equal(moved, page.Folders[0].Path);
+        Assert.Equal("Tracked folder - 1 files", page.Folders[0].Detail);
+        Assert.Equal(moved, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Equal(moved, changed);
+        Assert.False(page.Folders[0].CanDelete);
+
+        var again = new FoldersSettingsViewModel(library.Store, library.Dialogs, library.Hymns);
+        Assert.Equal(moved, again.Folders[0].Path);
+        Assert.False(again.Folders[0].CanDelete);
+    }
+
+    /// <summary>
+    /// Browsing stores the chosen hymns folder. Choosing the same folder as an extra row drops that extra row.
+    /// </summary>
+    [Fact]
+    public async Task Browse_changes_the_hymns_folder_and_drops_a_matching_extra_row()
+    {
+        using var library = TempFolders.Create();
+        var page = new FoldersSettingsViewModel(
+            library.Store,
+            library.Dialogs,
+            library.Hymns,
+            pickFolder: () => Task.FromResult<string?>(library.Extra));
+        await page.AddCommand.ExecuteAsync(library.Extra);
+        Assert.Single(page.Folders, row => row.CanDelete);
+
+        await page.BrowseHymnsCommand.ExecuteAsync(null);
+
+        Assert.Equal(library.Extra, page.Folders[0].Path);
+        Assert.False(page.Folders[0].CanDelete);
+        Assert.DoesNotContain(page.Folders, row => row.CanDelete);
+        Assert.Equal(library.Extra, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Empty(MediaFolderList.Read(library.Store));
+    }
+
+    /// <summary>
     /// A legacy hymns folder that wins story 7 is the row the operator sees, and it still cannot be removed.
     /// </summary>
     [Fact]
@@ -210,6 +273,7 @@ public class FoldersSettingsViewModelTests
 
             Assert.Equal(legacy, page.Folders[0].Path);
             Assert.False(page.Folders[0].CanDelete);
+            Assert.True(page.Folders[0].CanEdit);
         }
         finally
         {

@@ -10,12 +10,30 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:MediaFolderRow">
                     <Border Classes="card" Padding="16" Margin="0,0,0,12">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
                             <StackPanel Margin="0,0,16,0">
-                                <TextBlock Text="{Binding Path}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBox Classes="field"
+                                         Classes.invalid="{Binding HasPathError}"
+                                         Text="{Binding Path, Mode=TwoWay}"
+                                         IsVisible="{Binding CanEdit}"/>
+                                <TextBlock Text="{Binding Path}"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding !CanEdit}"/>
                                 <TextBlock Classes="muted" Text="{Binding Detail}" Margin="0,4,0,0"/>
+                                <TextBlock Classes="muted"
+                                           Foreground="{DynamicResource Danger}"
+                                           Text="{Binding PathError}"
+                                           IsVisible="{Binding HasPathError}"/>
                             </StackPanel>
                             <Button Grid.Column="1"
+                                    Classes="icon"
+                                    Command="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).BrowseHymnsCommand}"
+                                    IsVisible="{Binding CanEdit}"
+                                    ToolTip.Tip="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).BrowseText}">
+                                <PathIcon Data="{DynamicResource FolderOpenIcon}"/>
+                            </Button>
+                            <Button Grid.Column="2"
                                     Classes="icon row-remove"
                                     Command="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).RemoveCommand}"
                                     CommandParameter="{Binding}"

@@ -258,7 +258,7 @@ A skinnable control is a lookless `TemplatedControl`. It owns no layout. The `Co
 - `Icons.axaml` is a `ResourceDictionary` of `StreamGeometry` resources. It copies the 36 WPF icons with the same key names and the same path data from `https://raw.githubusercontent.com/0r05c0/Adoracion/master/Themes/Icons.xaml`. Each WPF `<PathGeometry x:Key="X" Figures="..."/>` becomes `<StreamGeometry x:Key="X">...</StreamGeometry>` with the same data string.
 - Keys: `AppIcon`, `DesktopWindowsIcon`, `ExpandMoreIcon`, `MonitorIcon`, `LayoutIcon`, `SettingsIcon`, `MinimizeIcon`, `MaximizeIcon`, `CloseIcon`, `SkipPreviousIcon`, `PlayArrowIcon`, `StopIcon`, `SkipNextIcon`, `VolumeDownIcon`, `VolumeUpIcon`, `VolumeMuteIcon`, `PauseIcon`, `FolderIcon`, `LanguageIcon`, `PaletteIcon`, `InfoIcon`, `DeleteIcon`, `AddIcon`, `LightModeIcon`, `DarkModeIcon`, `SearchIcon`, `SaveIcon`, `UpdateIcon`, `FolderOpenIcon`, `MusicNoteIcon`, `StarFilledIcon`, `StarOutlineIcon`, `USBIcon`, `ImageIcon`, `QuestionMarkIcon`, `ClapperboardIcon`.
 - Story 27c adds `ContrastIcon` for the Apariencia page: a 24 by 24 circle outline with the right half filled, drawn as an original path. Icon data copied from another icon set needs its license in `THIRD-PARTY-NOTICES.md`.
-- Story 48 adds `CornerArrowIcon`, `ReturnArrowIcon`, and `ShuffleIcon` as original paths on that same 24-unit grid. `CornerArrowIcon` aims up and to the right. `ReturnArrowIcon` aims down and to the left. `ShuffleIcon` is two crossing arrows.
+- Story 48 adds `PictureInPictureIcon`, `ReturnArrowIcon`, and `ShuffleIcon` as original paths on that same 24-unit grid. `PictureInPictureIcon` is a large window with a smaller window in the corner. `ReturnArrowIcon` aims down and to the left. `ShuffleIcon` is two crossing arrows.
 - Views and templates draw icons with `<PathIcon Data="{DynamicResource PlayArrowIcon}"/>`. A theme may redefine any icon key in its own resources, and the new shape replaces the default everywhere.
 
 ### View rules
@@ -2091,7 +2091,7 @@ Opening the card hides the operator window. It does not close that window, so th
 - `CountText`, from `Label_MiniPlayerCount`. English `{0} tracks`. Spanish `{0} pistas`. `{0}` is `Items.Count`.
 - `NowPlayingTitle`. While a row is current, that row's `Title`. While stopped, `SelectedItem.Title`. Otherwise empty. `MediaFile` has no artist and no album. There is no second line under the title.
 
-**Operator window.** `TransportBar` gains `PART_MiniPlayer`, last in the right-hand cluster of `TransportBarTheme`, after `PART_Volume`, so the default skin sits it at the bottom-right of the operator window. The icon is `CornerArrowIcon`. The tooltip is `Tooltip_MiniPlayer`, English "Mini player", Spanish "Reproductor pequeño". The command is `ShowMiniPlayerCommand`.
+**Operator window.** `TransportBar` gains `PART_MiniPlayer`, last in the right-hand cluster of `TransportBarTheme`, after `PART_Volume`, so the default skin sits it at the bottom-right of the operator window. The icon is `PictureInPictureIcon`. The tooltip is `Tooltip_MiniPlayer`, English "Mini player", Spanish "Reproductor pequeño". The command is `ShowMiniPlayerCommand`.
 
 **Window.** `MiniPlayerWindow` is created once in `OpenAudience`, beside the operator window, and kept for the life of that window. `desktop.MainWindow` stays the operator window. The card is a lookless `MiniPlayer` with `MiniPlayerTheme` in section 6 of `DarkTheme.axaml`. The window background is transparent. The card paints `PanelBackground`, a 1 px `BorderColor` outline, and `Radius_Window`. The playing row and the round play button use `Primary`. No hex in the view.
 
@@ -2115,7 +2115,7 @@ Opening the card hides the operator window. It does not close that window, so th
 
 `MiniPlayer`'s data context is `PlayerViewModel`. Playlist values are styled properties the window sets from the shared `PlaylistViewModel`, and the template reads them with `TemplateBinding`: `Items`, `NowPlayingTitle`, `CountText`, `IsShuffleOn`, `PreviousCommand`, and `NextCommand`. Previous and next are the playlist commands `TransportBar` already uses. This is the same split story 27b uses for previous and next.
 
-The three icons are original `StreamGeometry` values in `Icons.axaml`, on the 24-unit grid. Do not copy them from an icon set. `CornerArrowIcon` points up and to the right. `ReturnArrowIcon` points down and to the left. `ShuffleIcon` is two arrows that cross.
+The three icons are original `StreamGeometry` values in `Icons.axaml`, on the 24-unit grid. Do not copy them from an icon set. `PictureInPictureIcon` is a large window with a smaller window in the corner. `ReturnArrowIcon` points down and to the left. `ShuffleIcon` is two arrows that cross.
 
 **Reference:**
 
@@ -2129,7 +2129,7 @@ The three icons are original `StreamGeometry` values in `Icons.axaml`, on the 24
 
 - `ShowMiniPlayerCommand` sets `IsMiniPlayerOpen` and hides the operator window without closing it. `ShowOperatorCommand` clears the flag, shows the operator window, and hides the card. Neither command calls the playback port.
 - The audience window stays visible in both states.
-- `PART_MiniPlayer` is the last control in the transport's right-hand cluster and uses `CornerArrowIcon`. `PART_Return` uses `ReturnArrowIcon`.
+- `PART_MiniPlayer` is the last control in the transport's right-hand cluster and uses `PictureInPictureIcon`. `PART_Return` uses `ReturnArrowIcon`.
 - The card is borderless, topmost, and not resizable. It is in the taskbar only while it is showing.
 - Closing the card restores the operator window and does not exit. Closing the operator window closes the card.
 - An owned settings window that is open hides with the operator window and returns with it. Its `Closed` handler does not run.
@@ -2141,7 +2141,7 @@ The three icons are original `StreamGeometry` values in `Icons.axaml`, on the 24
 **Required tests:**
 
 - View model, with a fake playback port: `ShowMiniPlayerCommand` sets `IsMiniPlayerOpen` and does not call play, pause, stop, or seek. `ShowOperatorCommand` clears the flag and does not call the port. `NowPlayingTitle` is the current row while one is current, and the selected row while stopped. `CountText` follows `Items.Count`. Setting `IsShuffleOn` still writes the session flag.
-- Headless: `PART_MiniPlayer` exists and its icon is `CornerArrowIcon`. The card's `PART_Return` icon is `ReturnArrowIcon`. The card window has no system decorations, `Topmost` is true, and `CanResize` is false. `ShowInTaskbar` is true while the card is showing and false while it is hidden.
+- Headless: `PART_MiniPlayer` exists and its icon is `PictureInPictureIcon`. The card's `PART_Return` icon is `ReturnArrowIcon`. The card window has no system decorations, `Topmost` is true, and `CanResize` is false. `ShowInTaskbar` is true while the card is showing and false while it is hidden.
 - Showing the card hides the operator window and leaves it unclosed. The return command shows the operator window and hides the card. An audience window opened beside them stays visible either way.
 - Closing the card restores the operator window. Closing the operator window closes the card. A settings window shown with the operator window as owner is hidden and shown again, and it is not closed.
 - A row shows the index, the title, and the duration. The playing row shows the bars and hides the index. The large title is that row. The control row order is return, previous, play/pause, next, shuffle.

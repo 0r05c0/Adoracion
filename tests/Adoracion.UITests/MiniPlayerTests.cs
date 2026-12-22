@@ -35,7 +35,7 @@ namespace Adoracion.UITests;
 public class MiniPlayerTests
 {
     /// <summary>
-    /// The transport button and the return button use the new arrows. The card is borderless and topmost.
+    /// The transport button uses the picture-in-picture icon. The return button uses the return arrow. The card is borderless and topmost.
     /// </summary>
     [AvaloniaFact]
     public void Card_is_borderless_and_the_arrows_match()
@@ -50,7 +50,7 @@ public class MiniPlayerTests
         var open = Named<Button>(main, "PART_MiniPlayer");
         var cluster = Assert.IsType<StackPanel>(open.Parent);
         Assert.Equal(cluster.Children.Count - 1, cluster.Children.IndexOf(open));
-        Assert.True(SameIcon(open.GetVisualDescendants().OfType<PathIcon>().Single(), "CornerArrowIcon"));
+        Assert.True(SameIcon(open.GetVisualDescendants().OfType<PathIcon>().Single(), "PictureInPictureIcon"));
         Assert.False(card.ShowInTaskbar);
 
         player.ShowMiniPlayerCommand.Execute(null);

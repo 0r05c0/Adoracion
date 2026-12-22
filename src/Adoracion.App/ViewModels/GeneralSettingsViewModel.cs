@@ -198,6 +198,9 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     /// <summary>Gets the 720p engine-cap switch label.</summary>
     public string CapVideo720Label => Text("Checkbox_CapVideo720", "Caps engine video output at 720p");
 
+    /// <summary>Gets the miniature switch label.</summary>
+    public string ShowMiniatureLabel => Text("Checkbox_ShowMiniature", "Show the miniature preview");
+
     /// <summary>Gets whether the operator can turn the 720p cap off. A machine under 5 GB keeps it on.</summary>
     public bool CanChangeCapVideo720 => !VideoMemoryBudget.IsLocked(_availableBytes);
 
@@ -290,6 +293,10 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _capVideo720;
 
+    /// <summary>Gets or sets whether the operator miniature is shown. A change is stored at once.</summary>
+    [ObservableProperty]
+    private bool _showMiniature = true;
+
     /// <summary>
     /// Gets or sets how far Next seeks into the new item when crossfade is on, in milliseconds.
     /// The slider runs from <see cref="PlaybackCrossfade.ForwardMinimumMs"/> to <see cref="PlaybackCrossfade.ForwardMaximumMs"/>.
@@ -311,6 +318,8 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     partial void OnLoggingChanged(bool value) => PersistFlag(SettingKeys.Logging, value, "false");
 
     partial void OnCrossfadeChanged(bool value) => PersistFlag(SettingKeys.Crossfade, value, "false");
+
+    partial void OnShowMiniatureChanged(bool value) => PersistFlag(SettingKeys.ShowMiniature, value, "true");
 
     partial void OnCapVideo720Changed(bool value)
     {
@@ -360,6 +369,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         PersistLanguage(Language);
         PersistFlag(SettingKeys.Logging, Logging, "false");
         PersistFlag(SettingKeys.Crossfade, Crossfade, "false");
+        PersistFlag(SettingKeys.ShowMiniature, ShowMiniature, "true");
         if (CanChangeCapVideo720)
             PersistFlag(SettingKeys.CapVideo720, CapVideo720, "false");
         PersistForward(CrossfadeForwardMs);
@@ -381,6 +391,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 
         Logging = string.Equals(_settings.GetSetting(SettingKeys.Logging, "false"), "true", StringComparison.OrdinalIgnoreCase);
         Crossfade = string.Equals(_settings.GetSetting(SettingKeys.Crossfade, "false"), "true", StringComparison.OrdinalIgnoreCase);
+        ShowMiniature = !string.Equals(_settings.GetSetting(SettingKeys.ShowMiniature, "true"), "false", StringComparison.OrdinalIgnoreCase);
         CapVideo720 = !CanChangeCapVideo720
             || string.Equals(_settings.GetSetting(SettingKeys.CapVideo720, "false"), "true", StringComparison.OrdinalIgnoreCase);
         CrossfadeForwardMs = PlaybackCrossfade.ReadForwardMs(_settings);
@@ -482,6 +493,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(LoggingLabel));
         OnPropertyChanged(nameof(CrossfadeLabel));
         OnPropertyChanged(nameof(CapVideo720Label));
+        OnPropertyChanged(nameof(ShowMiniatureLabel));
         OnPropertyChanged(nameof(CrossfadeForwardLabel));
         OnPropertyChanged(nameof(EngineLabel));
         OnPropertyChanged(nameof(SaveText));

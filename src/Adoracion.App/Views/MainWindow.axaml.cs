@@ -14,6 +14,7 @@ using System.Linq;
 using System.Windows.Input;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Displays;
+using Adoracion.Core.Media;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.Views
@@ -35,12 +36,17 @@ namespace Adoracion.App.Views
         private Func<SettingsViewModel>? _createSettings;
         private ISettingsStore? _screenSettings;
         private Border? _frame;
+        private PlayerViewModel? _player;
+        private AudienceViewModel? _audience;
+        private AudienceOverlayViewModel? _overlay;
+        private VideoFrame? _lastPreviewFrame;
         private const double RestoredWidth = 1100;
         private const double RestoredHeight = 720;
 
         public MainWindow()
         {
             InitializeComponent();
+            DataContextChanged += (_, _) => WatchPlayer();
             AddHandler(KeyDownEvent, OnOperatorKey, RoutingStrategies.Tunnel);
             PositionChanged += (_, _) => UpdateFrame();
             var title = this.FindControl<TitleBar>("TitleBar");
@@ -71,7 +77,18 @@ namespace Adoracion.App.Views
         /// <summary>
         /// Gets the operator preview that paints frames from the active engine.
         /// </summary>
-        public VideoSurface? Preview => this.GetVisualDescendants().OfType<VideoSurface>().FirstOrDefault();
+        public VideoSurface? Preview => VisiblePreview();
+
+        /// <summary>
+        /// Paints a video frame on the preview that is on screen, and keeps it for the next size change.
+        /// </summary>
+        /// <param name="frame">The BGRA frame from the engine.</param>
+        public void ShowPreviewFrame(VideoFrame frame)
+        {
+            ArgumentNullException.ThrowIfNull(frame);
+            _lastPreviewFrame = frame;
+            Preview?.PresentPreview(frame);
+        }
 
         /// <summary>
         /// Makes the operator miniature show the same picture as the audience window.
@@ -79,24 +96,180 @@ namespace Adoracion.App.Views
         /// <param name="audience">The audience state.</param>
         public void MatchAudience(AudienceViewModel audience)
         {
+            _audience = audience ?? throw new ArgumentNullException(nameof(audience));
+            if (!string.IsNullOrWhiteSpace(audience.MiniaturePath) || !audience.IsVideoVisible)
+                _lastPreviewFrame = null;
+
+            PaintPreview();
+            Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// Follows the audience idle wallpaper and verse, so the miniature shows them while nothing is playing.
+        /// </summary>
+        /// <param name="overlay">The audience overlay.</param>
+        public void UseOverlay(AudienceOverlayViewModel overlay)
+        {
+            if (_overlay is not null)
+                _overlay.PropertyChanged -= OnOverlayChanged;
+
+            _overlay = overlay ?? throw new ArgumentNullException(nameof(overlay));
+            _overlay.PropertyChanged += OnOverlayChanged;
+            PaintPreview();
+            Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
+        }
+
+        private void WatchPlayer()
+        {
+            if (_player is not null)
+                _player.PropertyChanged -= OnPlayerChanged;
+
+            _player = DataContext as PlayerViewModel;
+            if (_player is not null)
+                _player.PropertyChanged += OnPlayerChanged;
+        }
+
+        private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is not (nameof(PlayerViewModel.IsPreviewExpanded) or nameof(PlayerViewModel.ShowMiniature)))
+                return;
+
+            // The large preview is measured after the expanded flag reaches the theme.
+            Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
+        }
+
+        private void RepaintPreview()
+        {
+            UpdateLayout();
+            PaintPreview();
+        }
+
+        private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e) => PaintPreview();
+
+        private void PaintPreview()
+        {
+            if (_player is { ShowMiniature: false })
+                return;
+
             var preview = Preview;
             if (preview is null)
                 return;
 
-            var still = audience.MiniaturePath;
+            var host = preview.FindAncestorOfType<Border>();
+            var still = _audience?.MiniaturePath;
             if (!string.IsNullOrWhiteSpace(still))
             {
+                HideIdle(host);
                 preview.ShowStill(still);
                 return;
             }
 
-            if (audience.IsVideoVisible)
+            if (_lastPreviewFrame is not null && (_audience is null || _audience.IsVideoVisible))
             {
+                HideIdle(host);
+                preview.ClearStill();
+                preview.PresentPreview(_lastPreviewFrame);
+                return;
+            }
+
+            if (_audience?.IsVideoVisible == true)
+            {
+                HideIdle(host);
                 preview.ClearStill();
                 return;
             }
 
             preview.Clear();
+            if (_audience is null || !_audience.CoversIdle)
+                ShowIdle(host);
+            else
+                HideIdle(host);
+        }
+
+        private void ShowIdle(Border? host)
+        {
+            if (host is null || _overlay is null)
+                return;
+
+            var idle = host.GetVisualDescendants().OfType<ImageViewer>().FirstOrDefault();
+            var caption = host.GetVisualDescendants().OfType<AudienceCaption>().FirstOrDefault();
+            var width = host.Bounds.Width > 0 ? host.Bounds.Width : 100;
+            var height = host.Bounds.Height > 0 ? host.Bounds.Height : 56;
+            if (idle is not null)
+            {
+                if (_overlay.BackgroundPath is { Length: > 0 } path)
+                {
+                    var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+                    idle.SetImage(path, Math.Max(1, (int)Math.Round(width * scale)));
+                    idle.IsVisible = idle.DecodedWidth > 0;
+                }
+                else
+                {
+                    idle.Clear();
+                    idle.IsVisible = false;
+                }
+            }
+
+            if (caption is null)
+                return;
+
+            // The miniature is a small copy of the audience frame, so the verse uses the same placement at that size.
+            var place = AudienceTextPlacement.For(_overlay.Position, width, height);
+            var textScale = height / 600d;
+            caption.Text = _overlay.Text;
+            caption.FontSize = Math.Max(7, _overlay.FontSize * textScale);
+            caption.MaxLineWidth = Math.Max(1, width - place.Left - place.Right);
+            caption.CaptionColor = _overlay.TextColor;
+            caption.TextAlpha = _overlay.TextAlpha;
+            caption.ShowBorder = _overlay.Border;
+            caption.LineAlignment = _overlay.Position switch
+            {
+                "TopLeft" or "CenterLeft" or "BottomLeft" => Avalonia.Media.TextAlignment.Left,
+                "TopRight" or "CenterRight" or "BottomRight" => Avalonia.Media.TextAlignment.Right,
+                _ => Avalonia.Media.TextAlignment.Center
+            };
+            caption.HorizontalAlignment = place.Horizontal switch
+            {
+                "Left" => Avalonia.Layout.HorizontalAlignment.Left,
+                "Right" => Avalonia.Layout.HorizontalAlignment.Right,
+                _ => Avalonia.Layout.HorizontalAlignment.Center
+            };
+            caption.VerticalAlignment = place.Vertical switch
+            {
+                "Top" => Avalonia.Layout.VerticalAlignment.Top,
+                "Bottom" => Avalonia.Layout.VerticalAlignment.Bottom,
+                _ => Avalonia.Layout.VerticalAlignment.Center
+            };
+            caption.Margin = new Thickness(place.Left, place.Top, place.Right, place.Bottom);
+            caption.ShowShadow = _overlay.Shadow;
+            caption.ShadowColor = _overlay.ShadowColor;
+            caption.ShadowBlur = _overlay.ShadowBlur * textScale;
+            caption.ShadowDepth = _overlay.ShadowDepth * textScale;
+            caption.ShadowOpacity = _overlay.ShadowOpacity;
+            caption.IsVisible = true;
+        }
+
+        private static void HideIdle(Border? host)
+        {
+            if (host is null)
+                return;
+
+            var idle = host.GetVisualDescendants().OfType<ImageViewer>().FirstOrDefault();
+            if (idle is not null)
+            {
+                idle.Clear();
+                idle.IsVisible = false;
+            }
+
+            var caption = host.GetVisualDescendants().OfType<AudienceCaption>().FirstOrDefault();
+            if (caption is not null)
+                caption.IsVisible = false;
+        }
+
+        private VideoSurface? VisiblePreview()
+        {
+            var surfaces = this.GetVisualDescendants().OfType<VideoSurface>().ToList();
+            return surfaces.FirstOrDefault(surface => surface.IsEffectivelyVisible) ?? surfaces.FirstOrDefault();
         }
 
         /// <summary>
@@ -180,6 +353,10 @@ namespace Adoracion.App.Views
                 title.Screens = new AvaloniaDisplayLayout(Screens).Screens;
                 ShowSavedScreen();
             }
+
+            // Overlay and audience are attached before the window is shown, so the idle miniature is painted once the template exists.
+            PaintPreview();
+            Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
         }
 
         private void OnScreenChosen(object? sender, EventArgs e)

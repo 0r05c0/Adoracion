@@ -11,6 +11,7 @@ using Adoracion.Core.Media;
 using Adoracion.Core.Playback;
 using Adoracion.Core.Playlists;
 using Adoracion.Core.Scheduling;
+using Adoracion.Core.Settings;
 using Adoracion.App.Services;
 
 namespace Adoracion.App.ViewModels
@@ -39,6 +40,7 @@ namespace Adoracion.App.ViewModels
         private readonly Crossfade? _crossfade;
         private readonly AudienceViewModel? _audience;
         private readonly Translations? _translations;
+        private readonly ISettingsStore? _settings;
         private readonly LanguageWatch _language;
         private readonly LevelMark[] _cardBars = VisualizerBars.Marks(VisualizerBars.CardCount);
         private readonly EventHandler _playbackStateChangedHandler;
@@ -58,6 +60,7 @@ namespace Adoracion.App.ViewModels
         /// <param name="crossfade">Restores the volume when stop interrupts a fade. Tests omit it.</param>
         /// <param name="audience">Clears a still when the operator stops. Tests omit it.</param>
         /// <param name="translations">Mini-player tooltips. Tests omit it.</param>
+        /// <param name="settings">The store that holds whether the miniature is shown. Tests omit it and leave the miniature on.</param>
         public PlayerViewModel(
             IPlaybackService playbackService,
             IFilePickerService filePickerService,
@@ -66,7 +69,8 @@ namespace Adoracion.App.ViewModels
             PlaylistSession playlist,
             Crossfade? crossfade = null,
             AudienceViewModel? audience = null,
-            Translations? translations = null)
+            Translations? translations = null,
+            ISettingsStore? settings = null)
         {
             _playbackService = playbackService ?? throw new ArgumentNullException(nameof(playbackService));
             _filePickerService = filePickerService ?? throw new ArgumentNullException(nameof(filePickerService));
@@ -76,7 +80,12 @@ namespace Adoracion.App.ViewModels
             _crossfade = crossfade;
             _audience = audience;
             _translations = translations;
+            _settings = settings;
             _language = new LanguageWatch(translations, RefreshMiniPlayerText);
+            _showMiniature = settings is null
+                || !string.Equals(settings.GetSetting(SettingKeys.ShowMiniature, "true"), "false", StringComparison.OrdinalIgnoreCase);
+            if (_settings is not null)
+                _settings.SettingChanged += OnSettingChanged;
 
             _playbackService.SetVolume(_volume);
             _playbackStateChangedHandler = OnPlaybackStateChanged;
@@ -117,6 +126,65 @@ namespace Adoracion.App.ViewModels
         {
             _showsRemaining = !_showsRemaining;
             OnPropertyChanged(nameof(CardTimeText));
+        }
+
+        /// <summary>
+        /// Gets whether the operator preview is shown large in the library column.
+        /// </summary>
+        [ObservableProperty]
+        private bool _isPreviewExpanded;
+
+        /// <summary>
+        /// Gets or sets whether the operator miniature is shown. The playback settings page stores the choice.
+        /// </summary>
+        [ObservableProperty]
+        private bool _showMiniature = true;
+
+        /// <summary>
+        /// Gets whether the small transport miniature is on screen.
+        /// </summary>
+        public bool ShowSmallPreview => ShowMiniature && !IsPreviewExpanded;
+
+        /// <summary>
+        /// Gets whether the large preview under the library is on screen.
+        /// </summary>
+        public bool ShowLargePreview => ShowMiniature && IsPreviewExpanded;
+
+        /// <summary>
+        /// Moves the preview between the transport miniature and the library column.
+        /// </summary>
+        [RelayCommand]
+        private void TogglePreview()
+        {
+            if (!ShowMiniature)
+                return;
+
+            IsPreviewExpanded = !IsPreviewExpanded;
+        }
+
+        partial void OnIsPreviewExpandedChanged(bool value)
+        {
+            OnPropertyChanged(nameof(ShowSmallPreview));
+            OnPropertyChanged(nameof(ShowLargePreview));
+        }
+
+        partial void OnShowMiniatureChanged(bool value)
+        {
+            if (!value)
+                IsPreviewExpanded = false;
+
+            OnPropertyChanged(nameof(ShowSmallPreview));
+            OnPropertyChanged(nameof(ShowLargePreview));
+        }
+
+        private void OnSettingChanged(object? sender, SettingChangedEventArgs args)
+        {
+            if (args.Key != SettingKeys.ShowMiniature)
+                return;
+
+            var shown = _settings is null
+                || !string.Equals(_settings.GetSetting(SettingKeys.ShowMiniature, "true"), "false", StringComparison.OrdinalIgnoreCase);
+            _scheduler.Post(() => ShowMiniature = shown);
         }
 
         /// <summary>
@@ -484,6 +552,8 @@ namespace Adoracion.App.ViewModels
 
             _disposed = true;
             _language.Dispose();
+            if (_settings is not null)
+                _settings.SettingChanged -= OnSettingChanged;
             _playbackService.PlaybackStateChanged -= _playbackStateChangedHandler;
             _playbackService.MediaEnded -= OnMediaEnded;
             _playbackService.VisualizerChanged -= OnVisualizerChanged;

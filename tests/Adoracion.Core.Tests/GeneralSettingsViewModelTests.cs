@@ -209,6 +209,25 @@ public class GeneralSettingsViewModelTests
     }
 
     /// <summary>
+    /// The miniature starts shown, and turning the switch off is stored.
+    /// </summary>
+    [Fact]
+    public void Miniature_switch_is_stored()
+    {
+        var store = new FakeSettingsStore();
+        var page = new GeneralSettingsViewModel(store, null, true, EnginePlatform.Linux);
+
+        Assert.Equal("Show the miniature preview", page.ShowMiniatureLabel);
+        Assert.True(page.ShowMiniature);
+
+        page.ShowMiniature = false;
+        Assert.Equal("false", store.GetSetting(SettingKeys.ShowMiniature, "true"));
+
+        page.ShowMiniature = true;
+        Assert.Equal("true", store.GetSetting(SettingKeys.ShowMiniature, "true"));
+    }
+
+    /// <summary>
     /// A 4 GB machine shows the 720p cap checked and does not let the operator turn it off.
     /// </summary>
     [Fact]

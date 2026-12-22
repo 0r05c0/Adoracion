@@ -358,6 +358,56 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// The preview toggle only changes where the miniature is drawn.
+    /// </summary>
+    [Fact]
+    public void Preview_toggle_does_not_call_playback()
+    {
+        using var playback = new FakePlaybackService();
+        using var player = Create(playback, new ManualPlaybackClock());
+        var calls = playback.Calls.Count;
+
+        Assert.False(player.IsPreviewExpanded);
+        player.TogglePreviewCommand.Execute(null);
+        Assert.True(player.IsPreviewExpanded);
+        player.TogglePreviewCommand.Execute(null);
+        Assert.False(player.IsPreviewExpanded);
+
+        Assert.Equal(calls, playback.Calls.Count);
+    }
+
+    /// <summary>
+    /// Hiding the miniature follows the saved switch and closes the large preview.
+    /// </summary>
+    [Fact]
+    public void Hiding_the_miniature_follows_the_saved_switch()
+    {
+        var store = new FakeSettingsStore();
+        using var player = new PlayerViewModel(
+            new FakePlaybackService(),
+            new UnusedFilePicker(),
+            new ImmediateScheduler(),
+            new ManualPlaybackClock(),
+            new PlaylistSession(),
+            settings: store);
+
+        Assert.True(player.ShowMiniature);
+        Assert.True(player.ShowSmallPreview);
+        player.TogglePreviewCommand.Execute(null);
+        Assert.True(player.ShowLargePreview);
+
+        store.SetSetting(SettingKeys.ShowMiniature, "false");
+        Assert.False(player.ShowMiniature);
+        Assert.False(player.IsPreviewExpanded);
+        Assert.False(player.ShowSmallPreview);
+        Assert.False(player.ShowLargePreview);
+
+        store.SetSetting(SettingKeys.ShowMiniature, "true");
+        Assert.True(player.ShowMiniature);
+        Assert.True(player.ShowSmallPreview);
+    }
+
+    /// <summary>
     /// The transport view model source does not reference Avalonia.
     /// </summary>
     [Fact]

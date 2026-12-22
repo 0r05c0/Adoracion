@@ -14,6 +14,7 @@
                 <ToggleSwitch Content="{Binding CapVideo720Label}"
                               IsChecked="{Binding CapVideo720, Mode=TwoWay}"
                               IsEnabled="{Binding CanChangeCapVideo720}"/>
+                <ToggleSwitch Content="{Binding ShowMiniatureLabel}" IsChecked="{Binding ShowMiniature, Mode=TwoWay}"/>
                 <StackPanel Spacing="8">
                     <TextBlock Classes="field" Text="{Binding CrossfadeForwardLabel}"/>
                     <StackPanel Orientation="Horizontal">

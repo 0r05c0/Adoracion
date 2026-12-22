@@ -30,6 +30,8 @@ public class VideoSurface : UserControl
     private readonly Image _image = new() { Stretch = Avalonia.Media.Stretch.Uniform };
     private readonly StillImageLoader _stills = new();
     private Bitmap? _leased;
+    private WriteableBitmap? _video;
+    private VideoFrame? _lastFrame;
     private byte[] _opaqueRow = [];
     private bool _showingStill;
 
@@ -58,38 +60,31 @@ public class VideoSurface : UserControl
 
     /// <summary>
     /// Copies <paramref name="frame"/> into the image and records its size. The host decides how large the surface is.
+    /// The same bitmap is reused while the frame size stays the same.
     /// </summary>
     /// <param name="frame">The BGRA frame.</param>
     public void Present(VideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        // RV32 and RGB32 leave the alpha byte unused, often zero. Premultiplied compositing then adds the picture to the destination, which turns the frame white on a light fill.
-        var bitmap = new WriteableBitmap(
-            new PixelSize(frame.Width, frame.Height),
-            new Vector(96, 96),
-            PixelFormat.Bgra8888,
-            AlphaFormat.Opaque);
-        using (var buffer = bitmap.Lock())
+        PresentCore(frame);
+    }
+
+    /// <summary>
+    /// Copies a cheaper picture for the operator miniature. The frame is scaled to this control's pixel width.
+    /// </summary>
+    /// <param name="frame">The BGRA frame.</param>
+    public void PresentPreview(VideoFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        var width = PreviewPixelWidth();
+        if (width >= frame.Width)
         {
-            var rowBytes = Math.Min(frame.Stride, buffer.RowBytes);
-            if (_opaqueRow.Length < rowBytes)
-                _opaqueRow = new byte[rowBytes];
-
-            for (var row = 0; row < frame.Height; row++)
-            {
-                Buffer.BlockCopy(frame.Bgra, row * frame.Stride, _opaqueRow, 0, rowBytes);
-                for (var column = 3; column < rowBytes; column += 4)
-                    _opaqueRow[column] = 255;
-
-                Marshal.Copy(_opaqueRow, 0, buffer.Address + (row * buffer.RowBytes), rowBytes);
-            }
+            PresentCore(frame);
+            return;
         }
 
-        DropLease();
-        _showingStill = false;
-        _image.Source = bitmap;
-        FrameWidth = frame.Width;
-        FrameHeight = frame.Height;
+        var height = Math.Max(1, (int)Math.Round(frame.Height * (width / (double)frame.Width)));
+        PresentCore(VideoMemoryBudget.Scale(frame, width, height));
     }
 
     /// <summary>
@@ -135,10 +130,20 @@ public class VideoSurface : UserControl
     }
 
     /// <summary>
-    /// Gets the picture currently on the surface, so a fade can hold it while the next video starts.
+    /// Gets a copy of the picture currently on the surface, so a fade can hold it while the next video starts.
+    /// The live bitmap is reused for later frames, so the fade cannot share it.
     /// </summary>
-    /// <returns>The current bitmap, or null when the surface is empty.</returns>
-    public Bitmap? Snapshot() => _image.Source as Bitmap;
+    /// <returns>The current bitmap copy, or null when the surface is empty.</returns>
+    public Bitmap? Snapshot()
+    {
+        if (_image.Source is not Bitmap source)
+            return null;
+
+        if (_lastFrame is not null && !_showingStill)
+            return CopyFrame(_lastFrame);
+
+        return source;
+    }
 
     /// <summary>
     /// Removes the picture so the surface matches a hidden audience video.
@@ -148,8 +153,66 @@ public class VideoSurface : UserControl
         _showingStill = false;
         DropLease();
         _image.Source = null;
+        _video = null;
+        _lastFrame = null;
         FrameWidth = 0;
         FrameHeight = 0;
+    }
+
+    private void PresentCore(VideoFrame frame)
+    {
+        // RV32 and RGB32 leave the alpha byte unused, often zero. Premultiplied compositing then adds the picture to the destination, which turns the frame white on a light fill.
+        var size = new PixelSize(frame.Width, frame.Height);
+        if (_video is null || _video.PixelSize != size)
+        {
+            _video = new WriteableBitmap(
+                size,
+                new Vector(96, 96),
+                PixelFormat.Bgra8888,
+                AlphaFormat.Opaque);
+        }
+
+        using (var buffer = _video.Lock())
+        {
+            var rowBytes = Math.Min(frame.Stride, buffer.RowBytes);
+            if (_opaqueRow.Length < rowBytes)
+                _opaqueRow = new byte[rowBytes];
+
+            for (var row = 0; row < frame.Height; row++)
+            {
+                Buffer.BlockCopy(frame.Bgra, row * frame.Stride, _opaqueRow, 0, rowBytes);
+                for (var column = 3; column < rowBytes; column += 4)
+                    _opaqueRow[column] = 255;
+
+                Marshal.Copy(_opaqueRow, 0, buffer.Address + (row * buffer.RowBytes), rowBytes);
+            }
+        }
+
+        DropLease();
+        _showingStill = false;
+        if (!ReferenceEquals(_image.Source, _video))
+            _image.Source = _video;
+        else
+            _image.InvalidateVisual();
+
+        _lastFrame = frame;
+        FrameWidth = frame.Width;
+        FrameHeight = frame.Height;
+    }
+
+    private static WriteableBitmap CopyFrame(VideoFrame frame)
+    {
+        var copy = new WriteableBitmap(
+            new PixelSize(frame.Width, frame.Height),
+            new Vector(96, 96),
+            PixelFormat.Bgra8888,
+            AlphaFormat.Opaque);
+        using var buffer = copy.Lock();
+        var rowBytes = Math.Min(frame.Stride, buffer.RowBytes);
+        for (var row = 0; row < frame.Height; row++)
+            Marshal.Copy(frame.Bgra, row * frame.Stride, buffer.Address + (row * buffer.RowBytes), rowBytes);
+
+        return copy;
     }
 
     private int PreviewPixelWidth()

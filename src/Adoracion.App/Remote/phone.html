@@ -1488,10 +1488,11 @@ function setNowTitle(text) {
 }
 
 function apply(next) {
+  var previous = snapshot;
   snapshot = next || snapshot;
-  if (!snapshot.tabs) snapshot.tabs = [];
-  if (!snapshot.rows) snapshot.rows = [];
-  if (!snapshot.playlists) snapshot.playlists = [];
+  if (!snapshot.tabs) snapshot.tabs = previous.tabs || [];
+  if (!snapshot.rows) snapshot.rows = previous.rows || [];
+  if (!snapshot.playlists) snapshot.playlists = previous.playlists || [];
   var rows = snapshot.rows;
   document.getElementById("open-playlist").disabled = offline || snapshot.playlists.length === 0;
   var empty = rows.length === 0 || offline;

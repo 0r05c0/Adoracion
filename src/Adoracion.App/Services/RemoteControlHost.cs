@@ -68,6 +68,8 @@ public sealed class RemoteControlHost : IRemoteControlHost
     private string? _page;
     private byte[]? _favicon;
     private RemoteSnapshot? _snapshot;
+    private RemoteSnapshot? _pending;
+    private int _sending;
     private List<string> _addresses = new();
     private string? _captiveUrl;
 
@@ -165,26 +167,15 @@ public sealed class RemoteControlHost : IRemoteControlHost
     public void Publish(RemoteSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var bytes = Encoding.UTF8.GetBytes("data: " + snapshot.ToJson() + "\n\n");
-        List<NetworkStream> streams;
         lock (_gate)
         {
-            _snapshot = snapshot;
-            streams = new List<NetworkStream>(_events);
+            _snapshot = snapshot.Merge(_snapshot);
+            _pending = snapshot;
         }
 
-        foreach (var stream in streams)
-        {
-            try
-            {
-                stream.Write(bytes, 0, bytes.Length);
-                stream.Flush();
-            }
-            catch (Exception)
-            {
-                Drop(stream);
-            }
-        }
+        // A slow phone must not stall the caller. One worker writes the newest snapshot and drops any that arrived while it was writing.
+        if (Interlocked.CompareExchange(ref _sending, 1, 0) == 0)
+            _ = Task.Run(SendLoop);
     }
 
     /// <inheritdoc />
@@ -621,7 +612,7 @@ public sealed class RemoteControlHost : IRemoteControlHost
         {
             _events.Add(stream);
             if (_snapshot is not null)
-                pending = Encoding.UTF8.GetBytes("data: " + _snapshot.ToJson() + "\n\n");
+                pending = Encoding.UTF8.GetBytes("data: " + _snapshot.Merge(null).ToJson() + "\n\n");
         }
 
         if (pending is null)
@@ -895,6 +886,50 @@ public sealed class RemoteControlHost : IRemoteControlHost
         if (body.Length > 0)
             stream.Write(body, 0, body.Length);
         stream.Flush();
+    }
+
+    private void SendLoop()
+    {
+        try
+        {
+            while (true)
+            {
+                RemoteSnapshot? snapshot;
+                List<NetworkStream> streams;
+                lock (_gate)
+                {
+                    snapshot = _pending;
+                    _pending = null;
+                    streams = new List<NetworkStream>(_events);
+                }
+
+                if (snapshot is null)
+                    return;
+
+                var bytes = Encoding.UTF8.GetBytes("data: " + snapshot.ToJson() + "\n\n");
+                foreach (var stream in streams)
+                {
+                    try
+                    {
+                        stream.Write(bytes, 0, bytes.Length);
+                        stream.Flush();
+                    }
+                    catch (Exception)
+                    {
+                        Drop(stream);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _sending, 0);
+            lock (_gate)
+            {
+                if (_pending is not null && Interlocked.CompareExchange(ref _sending, 1, 0) == 0)
+                    _ = Task.Run(SendLoop);
+            }
+        }
     }
 
     private void Drop(NetworkStream stream)

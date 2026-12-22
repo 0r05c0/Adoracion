@@ -1,6 +1,6 @@
 # Media engines
 
-Adoracion plays with the native engine unless Settings stores `LibVLC` and that engine is present. A missing LibVLC at startup uses the native engine and leaves the saved choice unchanged.
+Adoracion plays with the native engine unless Settings stores `LibVLC` and that engine is present. A missing LibVLC at startup uses the native engine and leaves the saved choice unchanged. On a machine under 5 GB, engine video output is capped at 1280×720.
 
 ## Windows
 

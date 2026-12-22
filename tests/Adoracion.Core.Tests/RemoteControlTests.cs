@@ -167,6 +167,7 @@ public class RemoteControlTests
         var withRow = Snapshot(RemotePlaybackState.Paused, "Other", 1_200, volume: 20, shuffle: true, rows: [new RemoteRow(0, "Other", "1:00", true)]);
         Assert.True(pace.Accepts(withRow, 1_050));
         Assert.False(pace.Accepts(withRow, 1_200));
+        Assert.True(pace.Accepts(RemoteSnapshot.Playhead(RemotePlaybackState.Paused, "Other", 1_400, 90_000, 20, true), 1_200));
     }
 
     /// <summary>
@@ -198,6 +199,12 @@ public class RemoteControlTests
         Assert.Equal(JsonValueKind.Array, tabs.ValueKind);
         Assert.True(root.TryGetProperty("playlists", out var playlists));
         Assert.Equal(JsonValueKind.Array, playlists.ValueKind);
+        var playhead = RemoteSnapshot.Playhead(RemotePlaybackState.Playing, "Hymn", 2_000, 90_000, 80, false).ToJson();
+        using var playheadDocument = JsonDocument.Parse(playhead);
+        Assert.Equal(2_000, playheadDocument.RootElement.GetProperty("positionMs").GetInt64());
+        Assert.False(playheadDocument.RootElement.TryGetProperty("tabs", out _));
+        Assert.False(playheadDocument.RootElement.TryGetProperty("rows", out _));
+        Assert.False(playheadDocument.RootElement.TryGetProperty("playlists", out _));
         Assert.False(root.TryGetProperty("artist", out _));
         Assert.False(root.TryGetProperty("album", out _));
         Assert.DoesNotContain("artist", json, StringComparison.OrdinalIgnoreCase);
@@ -270,6 +277,7 @@ public class RemoteControlTests
             Assert.Contains("command: \"playLibrary\"", page, StringComparison.Ordinal);
             Assert.Contains("command: \"enqueueLibrary\"", page, StringComparison.Ordinal);
             Assert.Contains("libraryTabId = \"hymns\"", page, StringComparison.Ordinal);
+            Assert.Contains("snapshot.tabs = previous.tabs", page, StringComparison.Ordinal);
             Assert.Contains("serviceWorker", page, StringComparison.Ordinal);
             Assert.Contains("href=\"/favicon.ico\"", page, StringComparison.Ordinal);
             Assert.DoesNotContain("artist", page, StringComparison.OrdinalIgnoreCase);
@@ -356,6 +364,8 @@ public class RemoteControlTests
         pair.Player.CurrentTimeMs = 2_500;
         Assert.Equal(count + 1, recorded.Updates.Count);
         Assert.Equal(2_500, recorded.Updates[^1].PositionMs);
+        Assert.False(recorded.Updates[^1].IncludeRows);
+        Assert.False(recorded.Updates[^1].IncludeLibrary);
 
         pair.Player.TogglePlayPauseCommand.Execute(null);
         Assert.Equal(RemotePlaybackState.Paused, recorded.Updates[^1].State);
@@ -668,7 +678,7 @@ public class RemoteControlTests
     /// The access-point option is only offered when neither Wi-Fi nor Ethernet is connected, and starts only when enabled.
     /// </summary>
     [Fact]
-    public void Access_point_is_offered_only_without_network_and_starts_when_enabled()
+    public async Task Access_point_is_offered_only_without_network_and_starts_when_enabled()
     {
         var joinedPoint = new FakePoint();
         var joined = new RemoteSettingsViewModel(
@@ -721,6 +731,7 @@ public class RemoteControlTests
         Assert.Equal("true", offlineStore.GetSetting(SettingKeys.RemoteAccessPoint, "false"));
         Assert.True(open.CanUseRemoteControl);
         Assert.False(open.ShowNoNetworkNotice);
+        await WaitUntil(() => open.ShowQr);
         Assert.True(open.ShowAddress);
         Assert.True(open.ShowQr);
         Assert.Equal(1, point.Starts);
@@ -735,6 +746,7 @@ public class RemoteControlTests
 
         open.IsAccessPointEnabled = false;
         Assert.Equal("false", offlineStore.GetSetting(SettingKeys.RemoteAccessPoint, "true"));
+        await WaitUntil(() => open.WifiQrPng is null && open.QrPng is not null);
         Assert.False(point.Up);
         Assert.Null(open.WifiQrPng);
         Assert.NotNull(open.QrPng);
@@ -751,11 +763,41 @@ public class RemoteControlTests
             failed);
         failedPage.IsAccessPointEnabled = true;
         failedPage.IsEnabled = true;
+        await WaitUntil(() => failedPage.AccessPointError == "No radio");
 
         Assert.Equal("No radio", failedPage.AccessPointError);
         Assert.NotNull(failedPage.QrPng);
         Assert.Null(failedPage.WifiPayload);
         Assert.False(failed.Up);
+    }
+
+    /// <summary>
+    /// Turning the access point on returns before the radio finishes, so the operator thread can keep painting.
+    /// </summary>
+    [Fact]
+    public async Task Access_point_start_does_not_wait_on_the_caller()
+    {
+        var point = new FakePoint
+        {
+            Result = WirelessStart.Ready("DIRECT-Adoracion-0042", "abcdefghij", "10.42.0.1"),
+            Hold = new ManualResetEventSlim(false)
+        };
+        var page = new RemoteSettingsViewModel(
+            new FakeSettingsStore(),
+            new FakeHost(),
+            new FakeLink { Associated = false, Ethernet = false },
+            point);
+        page.IsAccessPointEnabled = true;
+        page.IsEnabled = true;
+
+        Assert.True(page.IsEnabled);
+        Assert.False(point.Up);
+        Assert.Null(page.QrPng);
+
+        point.Hold.Set();
+        await WaitUntil(() => page.QrPng is not null);
+        Assert.True(point.Up);
+        Assert.Equal(1, point.Starts);
     }
 
     /// <summary>
@@ -1180,8 +1222,11 @@ public class RemoteControlTests
 
         public WirelessStart Result { get; set; } = WirelessStart.Failed("down");
 
+        public ManualResetEventSlim? Hold { get; set; }
+
         public WirelessStart Start()
         {
+            Hold?.Wait();
             Starts++;
             Up = Result.Started;
             return Result;

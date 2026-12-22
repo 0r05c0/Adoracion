@@ -61,9 +61,9 @@ public sealed class RemotePace
         || left.DurationMs != right.DurationMs
         || left.Volume != right.Volume
         || left.Shuffle != right.Shuffle
-        || RowsDiffer(left, right)
-        || TabsDiffer(left, right)
-        || PlaylistsDiffer(left, right);
+        || (right.IncludeRows && RowsDiffer(left, right))
+        || (right.IncludeLibrary && TabsDiffer(left, right))
+        || (right.IncludeRows && PlaylistsDiffer(left, right));
 
     private static bool RowsDiffer(RemoteSnapshot left, RemoteSnapshot right)
     {

@@ -12,6 +12,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media.Imaging;
 using Adoracion.App.Controls;
 using Adoracion.Core.Media;
 
@@ -46,6 +47,55 @@ public class VideoSurfaceTests
         Assert.Equal(10, surface.FrameHeight);
 
         window.Close();
+    }
+
+    /// <summary>
+    /// A second frame of the same size paints into the bitmap already on the surface.
+    /// </summary>
+    [AvaloniaFact]
+    public void Present_reuses_the_bitmap_when_the_size_stays_the_same()
+    {
+        var surface = new VideoSurface();
+        surface.Present(Filled(8, 8, 10));
+        var held = Assert.IsType<WriteableBitmap>(surface.Snapshot());
+        surface.Present(Filled(8, 8, 200));
+        var latest = Assert.IsType<WriteableBitmap>(surface.Snapshot());
+
+        Assert.Equal(8, surface.FrameWidth);
+        Assert.Equal(8, surface.FrameHeight);
+        Assert.True(surface.HasFrame);
+        Assert.NotSame(held, latest);
+        Assert.Equal(held.PixelSize, latest.PixelSize);
+    }
+
+    /// <summary>
+    /// The operator preview scales a wide frame down to the miniature width.
+    /// </summary>
+    [AvaloniaFact]
+    public void Preview_scales_a_wide_frame_to_the_miniature()
+    {
+        var surface = new VideoSurface();
+        var window = new Window
+        {
+            Content = surface,
+            Width = 100,
+            Height = 56
+        };
+        window.Show();
+        surface.PresentPreview(new VideoFrame(1280, 720, 1280 * 4, new byte[1280 * 720 * 4]));
+
+        Assert.True(surface.FrameWidth > 0);
+        Assert.True(surface.FrameWidth < 1280);
+        Assert.True(surface.FrameHeight < 720);
+        window.Close();
+    }
+
+    private static VideoFrame Filled(int width, int height, byte value)
+    {
+        var stride = width * 4;
+        var bgra = new byte[stride * height];
+        Array.Fill(bgra, value);
+        return new VideoFrame(width, height, stride, bgra);
     }
 
     /// <summary>

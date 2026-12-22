@@ -139,6 +139,8 @@ public sealed class RemoteSnapshot
     /// <param name="rows">The playlist rows. The list is empty when the session is empty.</param>
     /// <param name="tabs">The library tabs for phone search. Empty when the library is not wired.</param>
     /// <param name="playlists">Saved playlist names for the phone open-playlist list.</param>
+    /// <param name="includeRows">False when this update is only the playhead and transport. The phone keeps the rows it already has.</param>
+    /// <param name="includeLibrary">False when the library tabs and saved playlists did not change. The phone keeps the lists it already has.</param>
     public RemoteSnapshot(
         RemotePlaybackState state,
         string title,
@@ -148,7 +150,9 @@ public sealed class RemoteSnapshot
         bool shuffle,
         IReadOnlyList<RemoteRow> rows,
         IReadOnlyList<RemoteLibraryTab>? tabs = null,
-        IReadOnlyList<string>? playlists = null)
+        IReadOnlyList<string>? playlists = null,
+        bool includeRows = true,
+        bool includeLibrary = true)
     {
         State = state;
         Title = title ?? string.Empty;
@@ -159,6 +163,8 @@ public sealed class RemoteSnapshot
         Rows = rows ?? Array.Empty<RemoteRow>();
         Tabs = tabs ?? Array.Empty<RemoteLibraryTab>();
         Playlists = playlists ?? Array.Empty<string>();
+        IncludeRows = includeRows;
+        IncludeLibrary = includeLibrary;
     }
 
     /// <summary>Gets the playback state.</summary>
@@ -188,6 +194,47 @@ public sealed class RemoteSnapshot
     /// <summary>Gets the saved playlist names for the phone open-playlist list.</summary>
     public IReadOnlyList<string> Playlists { get; }
 
+    /// <summary>Gets whether this update carries the playlist rows.</summary>
+    public bool IncludeRows { get; }
+
+    /// <summary>Gets whether this update carries the library tabs and the saved playlist names.</summary>
+    public bool IncludeLibrary { get; }
+
+    /// <summary>
+    /// Builds a playhead update. Rows, tabs, and saved playlists stay on the phone until they change.
+    /// </summary>
+    /// <param name="state">Stopped, playing, or paused.</param>
+    /// <param name="title">The current row title, or empty when nothing is current.</param>
+    /// <param name="positionMs">The playhead in milliseconds.</param>
+    /// <param name="durationMs">The item length in milliseconds.</param>
+    /// <param name="volume">The transport volume from 0 to 100.</param>
+    /// <param name="shuffle">True when the session plays in shuffle order.</param>
+    /// <returns>A snapshot that omits the lists.</returns>
+    public static RemoteSnapshot Playhead(
+        RemotePlaybackState state,
+        string title,
+        long positionMs,
+        long durationMs,
+        int volume,
+        bool shuffle) =>
+        new(state, title, positionMs, durationMs, volume, shuffle, [], includeRows: false, includeLibrary: false);
+
+    /// <summary>
+    /// Fills omitted lists from <paramref name="previous"/> so a new phone still receives the full picture.
+    /// </summary>
+    /// <param name="previous">The last stored snapshot, or null when none has been stored.</param>
+    /// <returns>A snapshot that includes every list.</returns>
+    public RemoteSnapshot Merge(RemoteSnapshot? previous)
+    {
+        if (IncludeRows && IncludeLibrary)
+            return this;
+
+        var rows = IncludeRows ? Rows : previous?.Rows ?? [];
+        var tabs = IncludeLibrary ? Tabs : previous?.Tabs ?? [];
+        var playlists = IncludeRows ? Playlists : previous?.Playlists ?? [];
+        return new RemoteSnapshot(State, Title, PositionMs, DurationMs, Volume, Shuffle, rows, tabs, playlists);
+    }
+
     /// <summary>
     /// Writes this snapshot as one JSON object. The object has no artist and no album.
     /// </summary>
@@ -206,45 +253,51 @@ public sealed class RemoteSnapshot
             writer.WriteNumber("volume", Volume);
             writer.WriteBoolean("shuffle", Shuffle);
 
-            writer.WriteStartArray("rows");
-            for (var i = 0; i < Rows.Count; i++)
+            if (IncludeRows)
             {
-                var row = Rows[i];
-                writer.WriteStartObject();
-                writer.WriteNumber("index", row.Index);
-                writer.WriteString("title", row.Title);
-                writer.WriteString("durationText", row.DurationText);
-                writer.WriteBoolean("current", row.Current);
-                writer.WriteEndObject();
-            }
-            writer.WriteEndArray();
-
-            writer.WriteStartArray("tabs");
-            for (var i = 0; i < Tabs.Count; i++)
-            {
-                var tab = Tabs[i];
-                writer.WriteStartObject();
-                writer.WriteString("id", tab.Id);
-                writer.WriteString("title", tab.Title);
-                writer.WriteStartArray("files");
-                for (var f = 0; f < tab.Files.Count; f++)
+                writer.WriteStartArray("rows");
+                for (var i = 0; i < Rows.Count; i++)
                 {
-                    var file = tab.Files[f];
+                    var row = Rows[i];
                     writer.WriteStartObject();
-                    writer.WriteNumber("index", file.Index);
-                    writer.WriteString("title", file.Title);
-                    writer.WriteString("durationText", file.DurationText);
+                    writer.WriteNumber("index", row.Index);
+                    writer.WriteString("title", row.Title);
+                    writer.WriteString("durationText", row.DurationText);
+                    writer.WriteBoolean("current", row.Current);
                     writer.WriteEndObject();
                 }
                 writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
-            writer.WriteEndArray();
 
-            writer.WriteStartArray("playlists");
-            for (var i = 0; i < Playlists.Count; i++)
-                writer.WriteStringValue(Playlists[i]);
-            writer.WriteEndArray();
+                writer.WriteStartArray("playlists");
+                for (var i = 0; i < Playlists.Count; i++)
+                    writer.WriteStringValue(Playlists[i]);
+                writer.WriteEndArray();
+            }
+
+            if (IncludeLibrary)
+            {
+                writer.WriteStartArray("tabs");
+                for (var i = 0; i < Tabs.Count; i++)
+                {
+                    var tab = Tabs[i];
+                    writer.WriteStartObject();
+                    writer.WriteString("id", tab.Id);
+                    writer.WriteString("title", tab.Title);
+                    writer.WriteStartArray("files");
+                    for (var f = 0; f < tab.Files.Count; f++)
+                    {
+                        var file = tab.Files[f];
+                        writer.WriteStartObject();
+                        writer.WriteNumber("index", file.Index);
+                        writer.WriteString("title", file.Title);
+                        writer.WriteString("durationText", file.DurationText);
+                        writer.WriteEndObject();
+                    }
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
 
             writer.WriteEndObject();
         }

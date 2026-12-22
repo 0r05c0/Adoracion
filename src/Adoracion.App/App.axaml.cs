@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -301,7 +302,8 @@ namespace Adoracion.App
                             playlist,
                             provider.GetRequiredService<IRemoteControlHost>(),
                             provider.GetRequiredService<IUiScheduler>(),
-                            library: operatorLibrary);
+                            library: operatorLibrary,
+                            worker: work => Task.Run(work));
                         mainWindow.Closed += (_, _) =>
                         {
                             taskbar.Close();
@@ -358,15 +360,19 @@ namespace Adoracion.App
                     };
                     if (playback is EnginePlayback engine)
                     {
+                        var frames = new LatestVideoFrame();
                         engine.FrameReady += (_, frame) =>
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                if (!audience.IsVideoVisible)
-                                    return;
+                            frames.Offer(
+                                frame,
+                                work => Dispatcher.UIThread.Post(work),
+                                latest =>
+                                {
+                                    if (!audience.IsVideoVisible)
+                                        return;
 
-                                mediaWindow.VideoSurface?.Present(frame);
-                                mainWindow.Preview?.Present(frame);
-                            });
+                                    mediaWindow.VideoSurface?.Present(latest);
+                                    mainWindow.Preview?.PresentPreview(latest);
+                                });
                     }
 
                     mainWindow.Closed += (_, _) =>

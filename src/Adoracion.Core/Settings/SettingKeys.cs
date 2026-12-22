@@ -146,4 +146,9 @@ public static class SettingKeys
     /// Gets whether the phone remote creates a Wi-Fi access point when no Ethernet or Wi-Fi network is connected.
     /// </summary>
     public const string RemoteAccessPoint = "RemoteAccessPoint";
+
+    /// <summary>
+    /// Gets whether engine video output is capped at 720p. A machine under 5 GB ignores this and keeps the cap on.
+    /// </summary>
+    public const string CapVideo720 = "CapVideo720";
 }

@@ -15,8 +15,8 @@ using System;
 namespace Adoracion.Core.Media;
 
 /// <summary>
-/// Caps engine video output on the same low-RAM line used for still images.
-/// A machine under 5 GB delivers at most 1280×720. A larger machine keeps the decoded size.
+/// Caps engine video output at 1280×720.
+/// A machine under 5 GB always uses the cap. A larger machine uses it when the playback switch is on.
 /// </summary>
 public static class VideoMemoryBudget
 {
@@ -31,16 +31,34 @@ public static class VideoMemoryBudget
     public const int LowRamHeight = 720;
 
     /// <summary>
-    /// Returns the frame the engine should publish. Low RAM scales a larger picture down to fit 1280×720.
+    /// Returns whether the 720p cap is locked on. A machine under 5 GB cannot turn it off.
+    /// </summary>
+    /// <param name="availableBytes">The bytes available to the process. Tests pass this. The app reads the runtime.</param>
+    /// <returns>True under 5 GB.</returns>
+    public static bool IsLocked(long? availableBytes = null) =>
+        ImageMemoryBudget.IsLowRam(availableBytes ?? ImageMemoryBudget.AvailableBytes());
+
+    /// <summary>
+    /// Returns whether the engine should publish a 720p frame.
+    /// </summary>
+    /// <param name="availableBytes">The bytes available to the process.</param>
+    /// <param name="requested">True when the playback switch is on.</param>
+    /// <returns>True when the machine is under 5 GB or the switch is on.</returns>
+    public static bool ShouldCap(long availableBytes, bool requested) =>
+        ImageMemoryBudget.IsLowRam(availableBytes) || requested;
+
+    /// <summary>
+    /// Returns the frame the engine should publish. Low RAM, or <paramref name="requested"/>, scales a larger picture down to fit 1280×720.
     /// </summary>
     /// <param name="frame">The decoded frame.</param>
     /// <param name="availableBytes">The bytes available to the process. Tests pass this. The app reads the runtime.</param>
+    /// <param name="requested">True when the playback switch asks for the cap on a larger machine.</param>
     /// <returns><paramref name="frame"/> when no cap applies, otherwise a scaled copy.</returns>
-    public static VideoFrame Cap(VideoFrame frame, long? availableBytes = null)
+    public static VideoFrame Cap(VideoFrame frame, long? availableBytes = null, bool requested = false)
     {
         ArgumentNullException.ThrowIfNull(frame);
         var bytes = availableBytes ?? ImageMemoryBudget.AvailableBytes();
-        if (!ImageMemoryBudget.IsLowRam(bytes))
+        if (!ShouldCap(bytes, requested))
             return frame;
 
         var (width, height) = Fit(frame.Width, frame.Height);

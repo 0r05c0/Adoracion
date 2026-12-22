@@ -278,6 +278,17 @@ public class SettingsLayoutTests
         var logging = Content(window).GetVisualDescendants().OfType<ToggleSwitch>().First();
         logging.IsChecked = true;
         Assert.Equal("true", store.GetSetting(SettingKeys.Logging, "false"));
+        var cap = Content(window).GetVisualDescendants().OfType<ToggleSwitch>()
+            .Single(toggle => Equals(toggle.Content, "Caps engine video output at 720p"));
+        if (cap.IsEnabled)
+        {
+            cap.IsChecked = true;
+            Assert.Equal("true", store.GetSetting(SettingKeys.CapVideo720, "false"));
+        }
+        else
+        {
+            Assert.True(cap.IsChecked);
+        }
         var engine = Content(window).GetVisualDescendants().OfType<ComboBox>().Single();
         engine.SelectedIndex = 1;
         Assert.Equal(EngineChoice.LibVlcSetting, store.GetSetting(SettingKeys.MediaEngine));
@@ -396,6 +407,9 @@ public class SettingsLayoutTests
         Assert.Contains("Save the current playlist", labels);
         Assert.Contains("Right Arrow", labels);
         Assert.Contains("Seek forward 5 seconds", labels);
+        Assert.Contains(
+            Content(window).GetVisualDescendants().OfType<ToggleSwitch>(),
+            toggle => Equals(toggle.Content, "Caps engine video output at 720p"));
         Assert.Equal(9, Content(window).GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("keycap")));
 
         window.Close();

@@ -67,6 +67,7 @@ public class LanguageRefreshTests
         Assert.Equal("Idioma", desk.General.Title);
         Assert.Equal("Idioma", desk.General.LanguageLabel);
         Assert.Equal("Registro", desk.General.LoggingLabel);
+        Assert.Equal("Limita la salida de video del motor a 720p", desk.General.CapVideo720Label);
         Assert.Equal("Avance del fundido al siguiente (ms)", desk.General.CrossfadeForwardLabel);
         Assert.Equal("Reproducción", desk.General.PlaybackTitle);
         Assert.Equal("Atajos de teclado", desk.General.ShortcutsTitle);
@@ -94,6 +95,7 @@ public class LanguageRefreshTests
         Assert.Equal("Sin novedades.", desk.Updates.StatusText);
         Assert.Contains(nameof(GeneralSettingsViewModel.Title), raised);
         Assert.Contains(nameof(GeneralSettingsViewModel.LoggingLabel), raised);
+        Assert.Contains(nameof(GeneralSettingsViewModel.CapVideo720Label), raised);
         Assert.Contains(nameof(GeneralSettingsViewModel.CrossfadeForwardLabel), raised);
         Assert.Contains(nameof(GeneralSettingsViewModel.Shortcuts), raised);
         Assert.Contains("settings:" + nameof(SettingsViewModel.WindowTitle), raised);
@@ -246,6 +248,7 @@ public class LanguageRefreshTests
                     ["Section_Language_Title"] = "Language",
                     ["Label_Language"] = "Language",
                     ["Checkbox_Logging"] = "Logging",
+                    ["Checkbox_CapVideo720"] = "Caps engine video output at 720p",
                     ["Label_CrossfadeForward"] = "Crossfade forward on next (ms)",
                     ["Section_Playback_Title"] = "Playback",
                     ["Section_Shortcuts_Title"] = "Keyboard Shortcuts (Hotkeys)",
@@ -279,6 +282,7 @@ public class LanguageRefreshTests
                     ["Section_Language_Title"] = "Idioma",
                     ["Label_Language"] = "Idioma",
                     ["Checkbox_Logging"] = "Registro",
+                    ["Checkbox_CapVideo720"] = "Limita la salida de video del motor a 720p",
                     ["Label_CrossfadeForward"] = "Avance del fundido al siguiente (ms)",
                     ["Section_Playback_Title"] = "Reproducción",
                     ["Section_Shortcuts_Title"] = "Atajos de teclado",

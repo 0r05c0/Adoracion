@@ -114,7 +114,7 @@ public sealed class ShortcutHint
 }
 
 /// <summary>
-/// Language, logging, crossfade, the forward skip on next, the media engine, and the operator shortcuts. A change is stored immediately, as in v1.
+/// Language, logging, crossfade, the 720p engine cap, the forward skip on next, the media engine, and the operator shortcuts. A change is stored immediately, as in v1.
 /// </summary>
 public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 {
@@ -134,6 +134,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     private readonly Translations? _translations;
     private readonly bool _libVlcAvailable;
     private readonly LanguageWatch _languageWatch;
+    private readonly long _availableBytes;
     private bool _loading = true;
 
     /// <summary>
@@ -143,15 +144,18 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     /// <param name="translations">The language catalog. Tests may omit it.</param>
     /// <param name="libVlcAvailable">Whether story 15 found LibVLC.</param>
     /// <param name="platform">Which native engine and which missing-LibVLC reason to show.</param>
+    /// <param name="availableBytes">The bytes available to the process. Tests pass this. The app reads the runtime.</param>
     public GeneralSettingsViewModel(
         ISettingsStore settings,
         Translations? translations,
         bool libVlcAvailable,
-        EnginePlatform platform)
+        EnginePlatform platform,
+        long? availableBytes = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _translations = translations;
         _libVlcAvailable = libVlcAvailable;
+        _availableBytes = availableBytes ?? ImageMemoryBudget.AvailableBytes();
         Platform = platform;
         NativeLabel = platform == EnginePlatform.Windows
             ? "Native (Media Foundation)"
@@ -190,6 +194,12 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets the crossfade switch label.</summary>
     public string CrossfadeLabel => Text("Checkbox_Crossfade", "Crossfade");
+
+    /// <summary>Gets the 720p engine-cap switch label.</summary>
+    public string CapVideo720Label => Text("Checkbox_CapVideo720", "Caps engine video output at 720p");
+
+    /// <summary>Gets whether the operator can turn the 720p cap off. A machine under 5 GB keeps it on.</summary>
+    public bool CanChangeCapVideo720 => !VideoMemoryBudget.IsLocked(_availableBytes);
 
     /// <summary>Gets the label for the forward skip on next, in milliseconds.</summary>
     public string CrossfadeForwardLabel => Text("Label_CrossfadeForward", "Crossfade forward on next (ms)");
@@ -274,6 +284,13 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     private bool _crossfade;
 
     /// <summary>
+    /// Gets or sets whether engine video output is capped at 720p.
+    /// A machine under 5 GB shows this checked and ignores a change.
+    /// </summary>
+    [ObservableProperty]
+    private bool _capVideo720;
+
+    /// <summary>
     /// Gets or sets how far Next seeks into the new item when crossfade is on, in milliseconds.
     /// The slider runs from <see cref="PlaybackCrossfade.ForwardMinimumMs"/> to <see cref="PlaybackCrossfade.ForwardMaximumMs"/>.
     /// </summary>
@@ -294,6 +311,18 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
     partial void OnLoggingChanged(bool value) => PersistFlag(SettingKeys.Logging, value, "false");
 
     partial void OnCrossfadeChanged(bool value) => PersistFlag(SettingKeys.Crossfade, value, "false");
+
+    partial void OnCapVideo720Changed(bool value)
+    {
+        if (!CanChangeCapVideo720)
+        {
+            if (!value)
+                CapVideo720 = true;
+            return;
+        }
+
+        PersistFlag(SettingKeys.CapVideo720, value, "false");
+    }
 
     partial void OnCrossfadeForwardMsChanged(double value)
     {
@@ -331,6 +360,8 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         PersistLanguage(Language);
         PersistFlag(SettingKeys.Logging, Logging, "false");
         PersistFlag(SettingKeys.Crossfade, Crossfade, "false");
+        if (CanChangeCapVideo720)
+            PersistFlag(SettingKeys.CapVideo720, CapVideo720, "false");
         PersistForward(CrossfadeForwardMs);
         PersistEngine(SelectedEngine?.Value ?? EngineChoice.NativeSetting);
     }
@@ -350,6 +381,8 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
 
         Logging = string.Equals(_settings.GetSetting(SettingKeys.Logging, "false"), "true", StringComparison.OrdinalIgnoreCase);
         Crossfade = string.Equals(_settings.GetSetting(SettingKeys.Crossfade, "false"), "true", StringComparison.OrdinalIgnoreCase);
+        CapVideo720 = !CanChangeCapVideo720
+            || string.Equals(_settings.GetSetting(SettingKeys.CapVideo720, "false"), "true", StringComparison.OrdinalIgnoreCase);
         CrossfadeForwardMs = PlaybackCrossfade.ReadForwardMs(_settings);
 
         var saved = _settings.GetSetting(SettingKeys.MediaEngine, EngineChoice.NativeSetting);
@@ -448,6 +481,7 @@ public partial class GeneralSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(LanguageLabel));
         OnPropertyChanged(nameof(LoggingLabel));
         OnPropertyChanged(nameof(CrossfadeLabel));
+        OnPropertyChanged(nameof(CapVideo720Label));
         OnPropertyChanged(nameof(CrossfadeForwardLabel));
         OnPropertyChanged(nameof(EngineLabel));
         OnPropertyChanged(nameof(SaveText));

@@ -15,7 +15,7 @@ using Adoracion.Core.Media;
 namespace Adoracion.Core.Tests;
 
 /// <summary>
-/// Engine video on a machine under 5 GB stays inside 1280×720. A larger machine keeps the decoded size.
+/// Engine video on a machine under 5 GB stays inside 1280×720. A larger machine keeps the decoded size unless the playback switch asks for the cap.
 /// </summary>
 public class VideoMemoryBudgetTests
 {
@@ -75,6 +75,24 @@ public class VideoMemoryBudgetTests
 
         Assert.Same(frame, VideoMemoryBudget.Cap(frame, edge));
         Assert.Equal(1280, VideoMemoryBudget.Cap(frame, edge - 1).Width);
+        Assert.False(VideoMemoryBudget.IsLocked(edge));
+        Assert.True(VideoMemoryBudget.IsLocked(edge - 1));
+    }
+
+    /// <summary>
+    /// Eight gigabytes scales a 1080p frame when the playback switch asks for 720p.
+    /// </summary>
+    [Fact]
+    public void Eight_gigabytes_caps_full_hd_when_the_switch_is_on()
+    {
+        var eightGigabytes = 8L * 1024 * 1024 * 1024;
+        var frame = Frame(1920, 1080);
+
+        var capped = VideoMemoryBudget.Cap(frame, eightGigabytes, requested: true);
+
+        Assert.False(ImageMemoryBudget.IsLowRam(eightGigabytes));
+        Assert.Equal(1280, capped.Width);
+        Assert.Equal(720, capped.Height);
     }
 
     private static VideoFrame Frame(int width, int height)

@@ -279,8 +279,14 @@ public sealed class EnginePlayback : IPlaybackService, IDurationProbe
         _active = null;
     }
 
-    private void OnFrame(object? sender, VideoFrame frame) =>
-        FrameReady?.Invoke(this, VideoMemoryBudget.Cap(frame));
+    private void OnFrame(object? sender, VideoFrame frame)
+    {
+        var requested = string.Equals(
+            _settings.Value.GetSetting(SettingKeys.CapVideo720, "false"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+        FrameReady?.Invoke(this, VideoMemoryBudget.Cap(frame, requested: requested));
+    }
 
     private void OnState(object? sender, EventArgs args) => PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
 }

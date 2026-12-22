@@ -187,6 +187,47 @@ public class GeneralSettingsViewModelTests
         Assert.Equal("Avanzar 5 segundos", page.Shortcuts[8].Action);
     }
 
+    /// <summary>
+    /// A machine with 8 GB can turn the 720p cap on and off. The choice is stored.
+    /// </summary>
+    [Fact]
+    public void Eight_gigabytes_can_toggle_the_720p_cap()
+    {
+        var store = new FakeSettingsStore();
+        var eightGigabytes = 8L * 1024 * 1024 * 1024;
+        var page = new GeneralSettingsViewModel(store, null, true, EnginePlatform.Linux, eightGigabytes);
+
+        Assert.Equal("Caps engine video output at 720p", page.CapVideo720Label);
+        Assert.True(page.CanChangeCapVideo720);
+        Assert.False(page.CapVideo720);
+
+        page.CapVideo720 = true;
+        Assert.Equal("true", store.GetSetting(SettingKeys.CapVideo720, "false"));
+
+        page.CapVideo720 = false;
+        Assert.Equal("false", store.GetSetting(SettingKeys.CapVideo720, "false"));
+    }
+
+    /// <summary>
+    /// A 4 GB machine shows the 720p cap checked and does not let the operator turn it off.
+    /// </summary>
+    [Fact]
+    public void Four_gigabytes_keeps_the_720p_cap_checked_and_locked()
+    {
+        var store = new FakeSettingsStore();
+        store.SetSetting(SettingKeys.CapVideo720, "false");
+        var fourGigabytes = 4L * 1024 * 1024 * 1024;
+        var page = new GeneralSettingsViewModel(store, null, true, EnginePlatform.Linux, fourGigabytes);
+
+        Assert.Equal("Caps engine video output at 720p", page.CapVideo720Label);
+        Assert.False(page.CanChangeCapVideo720);
+        Assert.True(page.CapVideo720);
+
+        page.CapVideo720 = false;
+        Assert.True(page.CapVideo720);
+        Assert.Equal("false", store.GetSetting(SettingKeys.CapVideo720, "false"));
+    }
+
     private static GeneralSettingsViewModel Page(
         FakeSettingsStore store,
         Translations? translations,

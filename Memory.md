@@ -26,7 +26,7 @@ Port WPF Adoracion to this Avalonia app. One feature per pull request, with test
 - .NET 10, Avalonia 12, CommunityToolkit.Mvvm, xUnit.
 - A test that checks a collection has one item uses `Assert.Single`, not `Assert.Equal(1, collection.Count)`. `Assert.Equal(1, …)` stays for indexes and counters. xUnit rule xUnit2013.
 - Official Avalonia and Flatpak notes live in the stories file.
-- A machine under 5 GB is low RAM. Still images stay at 1920 wide. Engine video output stays inside 1280×720. Wi-Fi Direct starts off the UI thread. The phone remote sends library tabs only when they change, and a playhead update carries transport state.
+- A machine under 5 GB is low RAM. Still images stay at 1920 wide. Engine video output stays inside 1280×720, and the playback switch for that cap stays checked and disabled. A larger machine can turn the 720p cap on. Wi-Fi Direct starts off the UI thread. The phone remote sends library tabs only when they change, and a playhead update carries transport state.
 
 ## Themes
 

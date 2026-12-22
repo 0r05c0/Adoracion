@@ -11,6 +11,9 @@
             <StackPanel Spacing="14">
                 <ToggleSwitch Content="{Binding LoggingLabel}" IsChecked="{Binding Logging, Mode=TwoWay}"/>
                 <ToggleSwitch Content="{Binding CrossfadeLabel}" IsChecked="{Binding Crossfade, Mode=TwoWay}"/>
+                <ToggleSwitch Content="{Binding CapVideo720Label}"
+                              IsChecked="{Binding CapVideo720, Mode=TwoWay}"
+                              IsEnabled="{Binding CanChangeCapVideo720}"/>
                 <StackPanel Spacing="8">
                     <TextBlock Classes="field" Text="{Binding CrossfadeForwardLabel}"/>
                     <StackPanel Orientation="Horizontal">

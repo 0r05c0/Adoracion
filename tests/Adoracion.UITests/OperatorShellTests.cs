@@ -75,24 +75,27 @@ public class OperatorShellTests
     }
 
     /// <summary>
-    /// The miniature sits to the right of the playback buttons and to the left of the volume slider.
+    /// The miniature sits to the right of the level card and to the left of the playback buttons.
     /// </summary>
     [AvaloniaFact]
-    public void Preview_sits_to_the_right_of_the_playback_controls()
+    public void Preview_sits_to_the_right_of_the_level_card()
     {
         var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
         var window = new MainWindow { DataContext = viewModel, Width = 900, Height = 600 };
         window.Show();
+        window.UpdateLayout();
 
-        var next = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PART_Next");
+        var levels = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Levels");
         var preview = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Preview");
-        var volume = window.GetVisualDescendants().OfType<Slider>().First(slider => slider.Name == "PART_Volume");
-        var nextRight = next.TranslatePoint(new Point(next.Bounds.Width, 0), window)!.Value.X;
+        var previous = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PART_Previous");
+        var levelsRight = levels.TranslatePoint(new Point(levels.Bounds.Width, 0), window)!.Value.X;
         var previewLeft = preview.TranslatePoint(new Point(0, 0), window)!.Value.X;
-        var volumeLeft = volume.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        var previewRight = preview.TranslatePoint(new Point(preview.Bounds.Width, 0), window)!.Value.X;
+        var previousLeft = previous.TranslatePoint(new Point(0, 0), window)!.Value.X;
 
-        Assert.True(previewLeft > nextRight, $"preview {previewLeft} is not right of next {nextRight}");
-        Assert.True(volumeLeft > previewLeft, $"volume {volumeLeft} is not right of preview {previewLeft}");
+        Assert.True(previewLeft > levelsRight, $"preview {previewLeft} is not right of the level card {levelsRight}");
+        Assert.True(previousLeft > previewRight, $"previous {previousLeft} is not right of preview {previewRight}");
+        Assert.Equal(levels.Bounds.Height, preview.Bounds.Height);
         window.Close();
     }
 

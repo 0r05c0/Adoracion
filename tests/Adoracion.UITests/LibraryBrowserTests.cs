@@ -70,7 +70,7 @@ public class LibraryBrowserTests
         try
         {
             var store = new MemorySettings();
-            var foldersPage = new FoldersSettingsViewModel(store, new IdleDialog(), hymns);
+            var foldersPage = new FoldersSettingsViewModel(store, hymns);
             var window = new MainWindow { Width = 1100, Height = 720 };
             window.UseSettings(() => new SettingsViewModel(folders: foldersPage));
             var viewModel = new LibraryViewModel(
@@ -118,6 +118,84 @@ public class LibraryBrowserTests
             Assert.Contains(
                 folders.GetVisualDescendants().OfType<Button>(),
                 button => button.Classes.Contains("row-remove") && button.IsVisible);
+
+            opened.Close();
+            window.Close();
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// At three extra folders the add box is hidden, the add button is disabled, and its tooltip is the cap notice.
+    /// Removing a folder shows the add box again. No dialog is opened.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Folder_cap_hides_the_add_box_and_disables_the_add_button()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "adoracion-folder-cap-" + Guid.NewGuid().ToString("N"));
+        var hymns = Path.Combine(root, "Adoracion");
+        var extras = new[]
+        {
+            Path.Combine(root, "One"),
+            Path.Combine(root, "Two"),
+            Path.Combine(root, "Three")
+        };
+        Directory.CreateDirectory(hymns);
+        foreach (var folder in extras)
+            Directory.CreateDirectory(folder);
+        try
+        {
+            var store = new MemorySettings();
+            var foldersPage = new FoldersSettingsViewModel(store, hymns);
+            var window = new MainWindow { Width = 1100, Height = 720 };
+            window.UseSettings(() => new SettingsViewModel(folders: foldersPage));
+            var viewModel = new LibraryViewModel(
+                new IdlePlayback(),
+                new EmptyFavorites(),
+                new IdleReveal(),
+                new IdleDialog(),
+                new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()),
+                hymns,
+                Path.Combine(root, "Hymns"),
+                Array.Empty<string>());
+            viewModel.OpenFolderSettings = window.OpenFolderSettings;
+            window.Show();
+            var library = window.FindControl<LibraryView>("Library")!;
+            library.DataContext = viewModel;
+            window.UpdateLayout();
+
+            library.FindControl<Button>("AddLibraryTab")!.Command!.Execute(null);
+            var opened = Assert.Single(window.OwnedWindows.OfType<SettingsWindow>());
+            opened.UpdateLayout();
+            var folders = opened.GetVisualDescendants().OfType<FoldersSettingsView>().Single();
+            var addBox = folders.GetVisualDescendants().OfType<TextBox>()
+                .Single(box => box.PlaceholderText == foldersPage.AddText);
+            var addButton = folders.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Classes.Contains("primary"));
+
+            Assert.True(addBox.IsVisible);
+            Assert.True(addButton.IsEnabled);
+
+            foreach (var folder in extras)
+                await foldersPage.AddCommand.ExecuteAsync(folder);
+            opened.UpdateLayout();
+
+            Assert.False(addBox.IsVisible);
+            Assert.False(addButton.IsEnabled);
+            Assert.Equal(FoldersSettingsViewModel.MaxFoldersMessage, ToolTip.GetTip(addButton));
+            Assert.True(ToolTip.GetShowOnDisabled(addButton));
+            Assert.Empty(opened.OwnedWindows);
+
+            foldersPage.RemoveCommand.Execute(foldersPage.Folders.Single(row => row.Path == extras[2]));
+            opened.UpdateLayout();
+
+            Assert.True(addBox.IsVisible);
+            Assert.True(addButton.IsEnabled);
+            Assert.Equal(string.Empty, ToolTip.GetTip(addButton));
 
             opened.Close();
             window.Close();

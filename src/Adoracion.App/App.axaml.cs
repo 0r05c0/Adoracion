@@ -225,7 +225,6 @@ namespace Adoracion.App
                                 EngineHost()),
                             new FoldersSettingsViewModel(
                                 settings,
-                                provider.GetRequiredService<IDialogService>(),
                                 hymns,
                                 translations,
                                 () => filePicker.PickFolderAsync(),

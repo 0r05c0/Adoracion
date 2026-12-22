@@ -73,7 +73,7 @@ public class FoldersSettingsViewModelTests
     }
 
     /// <summary>
-    /// Extra folders are accepted until three exist. The fourth shows a dialog. The hymns row is not counted.
+    /// Extra folders are accepted until three exist. The fourth is refused and the add button shows the cap tooltip. The hymns row is not counted.
     /// </summary>
     [Fact]
     public async Task Add_is_accepted_until_three_user_folders_and_then_refused()
@@ -96,14 +96,22 @@ public class FoldersSettingsViewModelTests
 
         Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
         Assert.Equal(4, page.Folders.Count);
+        Assert.False(page.CanAdd);
+        Assert.False(page.CanSubmitAdd);
+        Assert.Equal(FoldersSettingsViewModel.MaxFoldersMessage, page.MaxFoldersTip);
         Assert.Empty(library.Dialogs.Alerts);
         Assert.Equal(folders.Take(3), MediaFolderList.Read(library.Store));
 
         await page.AddCommand.ExecuteAsync(folders[3]);
 
         Assert.Equal(3, page.Folders.Count(row => row.CanDelete));
-        Assert.Equal(new[] { FoldersSettingsViewModel.MaxFoldersMessage }, library.Dialogs.Alerts);
+        Assert.Empty(library.Dialogs.Alerts);
         Assert.DoesNotContain(folders[3], MediaFolderList.Read(library.Store));
+
+        page.RemoveCommand.Execute(page.Folders.Single(row => row.Path == folders[2]));
+        Assert.True(page.CanAdd);
+        Assert.True(page.CanSubmitAdd);
+        Assert.Equal(string.Empty, page.MaxFoldersTip);
     }
 
     /// <summary>
@@ -117,7 +125,6 @@ public class FoldersSettingsViewModelTests
         Directory.CreateDirectory(picked);
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             pickFolder: () => Task.FromResult<string?>(picked));
 
@@ -137,7 +144,6 @@ public class FoldersSettingsViewModelTests
         var added = new List<string>();
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             folderAdded: added.Add);
 
@@ -183,7 +189,6 @@ public class FoldersSettingsViewModelTests
         string? removed = null;
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             folderRemoved: path => removed = path);
         await page.AddCommand.ExecuteAsync(library.Extra);
@@ -205,7 +210,6 @@ public class FoldersSettingsViewModelTests
         string? changed = null;
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             hymnsChanged: path => changed = path);
         var moved = Path.Combine(library.Root, "Moved");
@@ -230,7 +234,7 @@ public class FoldersSettingsViewModelTests
         Assert.Equal(moved, changed);
         Assert.False(page.Folders[0].CanDelete);
 
-        var again = new FoldersSettingsViewModel(library.Store, library.Dialogs, library.Hymns);
+        var again = new FoldersSettingsViewModel(library.Store, library.Hymns);
         Assert.Equal(moved, again.Folders[0].Path);
         Assert.False(again.Folders[0].CanDelete);
     }
@@ -264,7 +268,6 @@ public class FoldersSettingsViewModelTests
         using var library = TempFolders.Create();
         var page = new FoldersSettingsViewModel(
             library.Store,
-            library.Dialogs,
             library.Hymns,
             pickFolder: () => Task.FromResult<string?>(library.Extra));
         await page.AddCommand.ExecuteAsync(library.Extra);
@@ -293,7 +296,7 @@ public class FoldersSettingsViewModelTests
         try
         {
             var resolved = new HymnLibraryLocation().Resolve(music, legacy, _ => true);
-            var page = new FoldersSettingsViewModel(new FakeSettingsStore(), new RecordingDialogs(), resolved);
+            var page = new FoldersSettingsViewModel(new FakeSettingsStore(), resolved);
 
             Assert.Equal(legacy, page.Folders[0].Path);
             Assert.False(page.Folders[0].CanDelete);
@@ -315,7 +318,7 @@ public class FoldersSettingsViewModelTests
             Extra = extra;
             Store = store;
             Dialogs = dialogs;
-            Page = new FoldersSettingsViewModel(store, dialogs, hymns);
+            Page = new FoldersSettingsViewModel(store, hymns);
         }
 
         public string Root { get; }

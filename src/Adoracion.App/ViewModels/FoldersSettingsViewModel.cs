@@ -140,7 +140,6 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     public const string InvalidFolderMessage = "That path is not a folder.";
 
     private readonly ISettingsStore _settings;
-    private readonly IDialogService _dialogs;
     private readonly Translations? _translations;
     private readonly Func<Task<string?>>? _pickFolder;
     private readonly Action<string>? _folderAdded;
@@ -155,7 +154,6 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     /// Creates the page and loads the saved extra folders.
     /// </summary>
     /// <param name="settings">Persists the extra folders.</param>
-    /// <param name="dialogs">Refuses a fourth extra folder.</param>
     /// <param name="hymnsFolder">The hymns folder from story 7. This row cannot be deleted.</param>
     /// <param name="translations">Page text. Tests omit it and get the English fallbacks.</param>
     /// <param name="pickFolder">Opens the folder picker when the draft box is empty. Tests omit it.</param>
@@ -164,7 +162,6 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     /// <param name="hymnsChanged">Runs with the stored path after the hymns folder changes. The library rescans that tab.</param>
     public FoldersSettingsViewModel(
         ISettingsStore settings,
-        IDialogService dialogs,
         string hymnsFolder,
         Translations? translations = null,
         Func<Task<string?>>? pickFolder = null,
@@ -173,7 +170,6 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
         Action<string>? hymnsChanged = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _dialogs = dialogs ?? throw new ArgumentNullException(nameof(dialogs));
         if (string.IsNullOrWhiteSpace(hymnsFolder))
             throw new ArgumentException("The hymns folder is required.", nameof(hymnsFolder));
 
@@ -222,6 +218,9 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     /// <summary>Gets whether another extra folder can be added.</summary>
     public bool CanAdd => UserCount < MaxUserFolders;
 
+    /// <summary>Gets whether the add button can run. The button stays disabled at the folder cap.</summary>
+    public bool CanSubmitAdd => CanAdd && !HasPathError;
+
     /// <summary>Gets the hymns folder and the extra folders, in scan order.</summary>
     public IReadOnlyList<string> ScanRoots => Folders.Select(row => row.Path).ToArray();
 
@@ -240,18 +239,14 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     public bool HasPathError => PathError.Length > 0;
 
     /// <summary>
-    /// Adds an extra folder. A fourth extra folder is refused with a dialog. A path that is not a folder is refused in the text box.
+    /// Adds an extra folder. A fourth extra folder is refused. A path that is not a folder is refused in the text box.
     /// </summary>
     /// <param name="path">The folder to add. The draft box is used when this is empty.</param>
     [RelayCommand]
     private async Task Add(string? path)
     {
         if (!CanAdd)
-        {
-            await _dialogs.AlertAsync(MaxMessage, Title);
-            OnPropertyChanged(nameof(MaxFoldersTip));
             return;
-        }
 
         var folder = string.IsNullOrWhiteSpace(path) ? DraftPath : path;
         if (string.IsNullOrWhiteSpace(folder) && _pickFolder is not null)
@@ -272,8 +267,7 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
         DraftPath = string.Empty;
         PathError = string.Empty;
         Persist();
-        OnPropertyChanged(nameof(CanAdd));
-        OnPropertyChanged(nameof(MaxFoldersTip));
+        NotifyAddState();
         _folderAdded?.Invoke(fullPath);
     }
 
@@ -288,8 +282,7 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
             return;
 
         Persist();
-        OnPropertyChanged(nameof(CanAdd));
-        OnPropertyChanged(nameof(MaxFoldersTip));
+        NotifyAddState();
         _folderRemoved?.Invoke(row.Path);
     }
 
@@ -341,7 +334,11 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     partial void OnDraftPathChanged(string value) =>
         PathError = string.IsNullOrWhiteSpace(value) || IsFolder(value) ? string.Empty : InvalidMessage;
 
-    partial void OnPathErrorChanged(string value) => OnPropertyChanged(nameof(HasPathError));
+    partial void OnPathErrorChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPathError));
+        OnPropertyChanged(nameof(CanSubmitAdd));
+    }
 
     private bool IsFolder(string path) => TryNormalizeFolder(path, out _);
 
@@ -400,6 +397,13 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(RemoveText));
         OnPropertyChanged(nameof(BrowseText));
         OnPropertyChanged(nameof(HymnsLabel));
+        OnPropertyChanged(nameof(MaxFoldersTip));
+    }
+
+    private void NotifyAddState()
+    {
+        OnPropertyChanged(nameof(CanAdd));
+        OnPropertyChanged(nameof(CanSubmitAdd));
         OnPropertyChanged(nameof(MaxFoldersTip));
     }
 

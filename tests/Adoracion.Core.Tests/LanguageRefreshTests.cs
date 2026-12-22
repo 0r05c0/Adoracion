@@ -203,7 +203,7 @@ public class LanguageRefreshTests
             var translations = new Translations(store, Catalog());
             var dialogs = new QuietDialogs();
             var general = new GeneralSettingsViewModel(store, translations, false, EnginePlatform.Linux);
-            var folders = new FoldersSettingsViewModel(store, dialogs, hymns, translations);
+            var folders = new FoldersSettingsViewModel(store, hymns, translations);
             var text = new TextWallpaperViewModel(store, translations);
             var screen = new ScreenSettingsViewModel(store, new OneScreen(), translations);
             var appearance = new AppearanceSettingsViewModel(

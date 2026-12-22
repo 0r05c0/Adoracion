@@ -54,6 +54,7 @@ public class UsbDrivePickerTests
         using var session = PickerSession.Open(sticks: 2);
         var usb = Assert.Single(session.ViewModel.Tabs, tab => tab.IsUsb);
         session.ViewModel.SelectedTab = usb;
+        LibraryWait.UntilLoaded(session.ViewModel);
         session.Window.UpdateLayout();
 
         var item = TabContainer(session.Library, usb);
@@ -72,6 +73,7 @@ public class UsbDrivePickerTests
         item.ContextMenu.Close();
 
         entries[1].Command!.Execute(entries[1].CommandParameter);
+        LibraryWait.UntilLoaded(session.ViewModel);
         session.Window.UpdateLayout();
 
         usb = Assert.Single(session.ViewModel.Tabs, tab => tab.IsUsb);
@@ -93,6 +95,7 @@ public class UsbDrivePickerTests
     {
         using var session = PickerSession.Open(sticks: 2);
         session.ViewModel.SelectDriveCommand.Execute("F");
+        LibraryWait.UntilLoaded(session.ViewModel);
         session.Window.UpdateLayout();
 
         session.Drives.Volumes.RemoveAll(volume => volume.Id == "F");
@@ -195,7 +198,9 @@ public class UsbDrivePickerTests
                 music,
                 legacyFolder: null,
                 configuredFolders: Array.Empty<string>(),
-                drives: drives);
+                drives: drives,
+                scheduler: new AvaloniaUiScheduler());
+            LibraryWait.UntilLoaded(viewModel);
 
             var window = new MainWindow { DataContext = new object(), Width = 1100, Height = 700 };
             var library = window.FindControl<LibraryView>("Library")!;

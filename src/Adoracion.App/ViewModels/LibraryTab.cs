@@ -23,6 +23,8 @@ namespace Adoracion.App.ViewModels;
 public sealed class LibraryTab : INotifyPropertyChanged
 {
     private string _displayTitle;
+    private bool _isLoading;
+    private bool _isLoaded;
 
     /// <summary>
     /// Creates a tab.
@@ -57,7 +59,39 @@ public sealed class LibraryTab : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Occurs when <see cref="DisplayTitle"/> changes.
+    /// Gets whether this tab is scanning its folder.
+    /// </summary>
+    public bool IsLoading
+    {
+        get => _isLoading;
+        set
+        {
+            if (_isLoading == value)
+                return;
+
+            _isLoading = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLoading)));
+        }
+    }
+
+    /// <summary>
+    /// Gets whether this tab has finished its first scan.
+    /// </summary>
+    public bool IsLoaded
+    {
+        get => _isLoaded;
+        set
+        {
+            if (_isLoaded == value)
+                return;
+
+            _isLoaded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLoaded)));
+        }
+    }
+
+    /// <summary>
+    /// Occurs when a bound property changes.
     /// </summary>
     public event PropertyChangedEventHandler? PropertyChanged;
 

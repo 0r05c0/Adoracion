@@ -162,6 +162,7 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `TextBlock.muted` | Status lines and empty states |
 | `HyperlinkButton` | Links in settings |
 | `PathIcon` | Every icon |
+| `Path.library-spin` | The arc that spins while a library tab is scanning. It uses `LoadingIcon` |
 
 ## Skinnable controls
 
@@ -208,6 +209,6 @@ The control types need this namespace on the root when the file is loaded from y
 <StreamGeometry x:Key="PlayArrowIcon">M8,5 L19,12 L8,19 Z</StreamGeometry>
 ```
 
-The keys are `AppIcon`, `DesktopWindowsIcon`, `ExpandMoreIcon`, `MonitorIcon`, `LayoutIcon`, `SettingsIcon`, `MinimizeIcon`, `MaximizeIcon`, `CloseIcon`, `SkipPreviousIcon`, `PlayArrowIcon`, `StopIcon`, `SkipNextIcon`, `VolumeDownIcon`, `VolumeUpIcon`, `VolumeMuteIcon`, `PauseIcon`, `FolderIcon`, `LanguageIcon`, `PaletteIcon`, `InfoIcon`, `DeleteIcon`, `AddIcon`, `LightModeIcon`, `DarkModeIcon`, `SearchIcon`, `SaveIcon`, `UpdateIcon`, `FolderOpenIcon`, `MusicNoteIcon`, `StarFilledIcon`, `StarOutlineIcon`, `USBIcon`, `ImageIcon`, `QuestionMarkIcon`, `ClapperboardIcon`, `ContrastIcon`, `CornerArrowIcon`, `ReturnArrowIcon`, and `ShuffleIcon`. `CornerArrowIcon` points up and to the right. `ReturnArrowIcon` points down and to the left. `ShuffleIcon` is two arrows that cross.
+The keys are `AppIcon`, `DesktopWindowsIcon`, `ExpandMoreIcon`, `MonitorIcon`, `LayoutIcon`, `SettingsIcon`, `MinimizeIcon`, `MaximizeIcon`, `CloseIcon`, `SkipPreviousIcon`, `PlayArrowIcon`, `StopIcon`, `SkipNextIcon`, `VolumeDownIcon`, `VolumeUpIcon`, `VolumeMuteIcon`, `PauseIcon`, `FolderIcon`, `LanguageIcon`, `PaletteIcon`, `InfoIcon`, `DeleteIcon`, `AddIcon`, `LightModeIcon`, `DarkModeIcon`, `SearchIcon`, `SaveIcon`, `UpdateIcon`, `FolderOpenIcon`, `MusicNoteIcon`, `StarFilledIcon`, `StarOutlineIcon`, `USBIcon`, `ImageIcon`, `QuestionMarkIcon`, `ClapperboardIcon`, `ContrastIcon`, `CornerArrowIcon`, `ReturnArrowIcon`, `ShuffleIcon`, and `LoadingIcon`. `CornerArrowIcon` points up and to the right. `ReturnArrowIcon` points down and to the left. `ShuffleIcon` is two arrows that cross. `LoadingIcon` is the open arc that spins on a library tab while that folder is scanned.
 
 Windows draw them with `<PathIcon Data="{DynamicResource PlayArrowIcon}"/>`.

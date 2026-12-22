@@ -18,11 +18,12 @@ using Adoracion.Core.Media;
 namespace Adoracion.Core.Library;
 
 /// <summary>
-/// Lists media files in the hymns folder and any extra folders, and caches the result.
+/// Lists media files in the hymns folder and any extra folders, and caches the result. A test can stall the scan by overriding <see cref="Scan"/>.
 /// </summary>
-public sealed class HymnLibraryScanner
+public class HymnLibraryScanner
 {
     private readonly Dictionary<string, IReadOnlyList<MediaFile>> _cache;
+    private readonly object _gate = new();
 
     /// <summary>
     /// Creates a scanner that treats paths as equal with <paramref name="comparer"/>.
@@ -39,26 +40,29 @@ public sealed class HymnLibraryScanner
     /// </summary>
     /// <param name="folders">The folders to scan. Missing and inaccessible folders are skipped.</param>
     /// <returns>The media files. Hidden and system files are omitted.</returns>
-    public IReadOnlyList<MediaFile> Scan(IEnumerable<string> folders)
+    public virtual IReadOnlyList<MediaFile> Scan(IEnumerable<string> folders)
     {
         ArgumentNullException.ThrowIfNull(folders);
-        var found = new List<MediaFile>();
-        var seen = new HashSet<string>(_cache.Comparer);
-        foreach (var folder in folders)
+        lock (_gate)
         {
-            if (string.IsNullOrWhiteSpace(folder))
-                continue;
-
-            foreach (var file in ScanFolder(folder))
+            var found = new List<MediaFile>();
+            var seen = new HashSet<string>(_cache.Comparer);
+            foreach (var folder in folders)
             {
-                if (file.FilePath is null || !seen.Add(file.FilePath))
+                if (string.IsNullOrWhiteSpace(folder))
                     continue;
 
-                found.Add(file);
-            }
-        }
+                foreach (var file in ScanFolder(folder))
+                {
+                    if (file.FilePath is null || !seen.Add(file.FilePath))
+                        continue;
 
-        return found;
+                    found.Add(file);
+                }
+            }
+
+            return found;
+        }
     }
 
     /// <summary>
@@ -67,13 +71,16 @@ public sealed class HymnLibraryScanner
     /// <param name="folder">The folder to rescan. Null or empty clears the whole cache.</param>
     public void Invalidate(string? folder = null)
     {
-        if (string.IsNullOrEmpty(folder))
+        lock (_gate)
         {
-            _cache.Clear();
-            return;
-        }
+            if (string.IsNullOrEmpty(folder))
+            {
+                _cache.Clear();
+                return;
+            }
 
-        _cache.Remove(folder);
+            _cache.Remove(folder);
+        }
     }
 
     private IReadOnlyList<MediaFile> ScanFolder(string folder)

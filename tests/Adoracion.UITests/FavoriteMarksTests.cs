@@ -95,7 +95,9 @@ public class FavoriteMarksTests
                 new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()),
                 music,
                 Path.Combine(root, "Hymns"),
-                Array.Empty<string>());
+                Array.Empty<string>(),
+                scheduler: new AvaloniaUiScheduler());
+            LibraryWait.UntilLoaded(viewModel);
             var window = new MainWindow { DataContext = new object(), Width = 900, Height = 600 };
             var library = window.FindControl<LibraryView>("Library")!;
             library.DataContext = viewModel;
@@ -110,6 +112,7 @@ public class FavoriteMarksTests
                 button => button.Classes.Contains("danger") && button.IsVisible);
 
             viewModel.SelectedTab = viewModel.Tabs[1];
+            LibraryWait.UntilLoaded(viewModel);
             window.UpdateLayout();
             var remove = rows.ContainerFromIndex(0)!.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Classes.Contains("danger"));

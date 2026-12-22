@@ -45,7 +45,8 @@ public class SplashThemeTests
         "SkipNextIcon", "VolumeDownIcon", "VolumeUpIcon", "VolumeMuteIcon", "PauseIcon", "FolderIcon",
         "LanguageIcon", "PaletteIcon", "InfoIcon", "DeleteIcon", "AddIcon", "LightModeIcon", "DarkModeIcon",
         "SearchIcon", "SaveIcon", "UpdateIcon", "FolderOpenIcon", "MusicNoteIcon", "StarFilledIcon",
-        "StarOutlineIcon", "USBIcon", "ImageIcon", "QuestionMarkIcon", "ClapperboardIcon"
+        "StarOutlineIcon", "USBIcon", "ImageIcon", "QuestionMarkIcon", "ClapperboardIcon",
+        "ContrastIcon", "CornerArrowIcon", "ReturnArrowIcon", "ShuffleIcon", "LoadingIcon", "RemoteIcon"
     ];
 
     /// <summary>

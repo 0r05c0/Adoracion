@@ -386,6 +386,7 @@ public sealed class RemoteControlSync
         var folderIndex = 0;
         foreach (var tab in _library.Tabs)
         {
+            _library.EnsureLoaded(tab);
             var files = new List<RemoteLibraryFile>(tab.Files.Count);
             for (var i = 0; i < tab.Files.Count; i++)
             {

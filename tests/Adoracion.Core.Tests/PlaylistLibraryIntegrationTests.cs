@@ -88,6 +88,7 @@ public class PlaylistLibraryIntegrationTests
                 root,
                 legacyFolder: null,
                 configuredFolders: Array.Empty<string>());
+            viewModel.WaitForSelectedTab();
 
             return new TempLibrary(root, viewModel);
         }

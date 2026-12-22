@@ -1044,7 +1044,7 @@
                             </Button>
                             <Slider Name="PART_Volume" Classes="flat" Width="100" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}"/>
                             <Button Name="PART_MiniPlayer" Classes="icon" Command="{Binding ShowMiniPlayerCommand}" ToolTip.Tip="{Binding MiniPlayerTip}">
-                                <PathIcon Data="{DynamicResource CornerArrowIcon}"/>
+                                <PathIcon Data="{DynamicResource PictureInPictureIcon}"/>
                             </Button>
                         </StackPanel>
                     </Grid>

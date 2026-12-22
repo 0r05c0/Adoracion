@@ -300,6 +300,31 @@ public class MiniPlayerTests
         main.Close();
     }
 
+    /// <summary>
+    /// The card clips the preview to the rounded chrome, so the top corners are cut with the card.
+    /// </summary>
+    [AvaloniaFact]
+    public void Preview_corners_follow_the_card_radius()
+    {
+        var (player, playlist, _) = Pair();
+        var main = new MainWindow { DataContext = player, Width = 900, Height = 600 };
+        var card = new MiniPlayerWindow();
+        card.Attach(main, player, playlist, hotkeys: null);
+        main.Show();
+        player.ShowMiniPlayerCommand.Execute(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        card.UpdateLayout();
+
+        var chrome = Named<Border>(card, "PART_Chrome");
+        var clip = Assert.IsType<RectangleGeometry>(chrome.Clip);
+        Assert.Equal(chrome.CornerRadius.TopLeft, clip.RadiusX);
+        Assert.Equal(chrome.CornerRadius.TopLeft, clip.RadiusY);
+        Assert.Equal(new Rect(chrome.Bounds.Size), clip.Rect);
+        Assert.True(chrome.CornerRadius.TopLeft > 0);
+        Assert.True(Named<Border>(card, "PART_Preview").IsEffectivelyVisible);
+        main.Close();
+    }
+
     private static string Text(Control row, string value) =>
         row.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == value).Text!;
 

@@ -19,6 +19,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Adoracion.App.ViewModels;
 
@@ -71,6 +72,7 @@ public class MiniPlayer : TemplatedControl
 
     private readonly System.Collections.Generic.List<INotifyPropertyChanged> _watched = new();
     private Control? _drag;
+    private Border? _chrome;
     private ListBox? _rows;
     private INotifyCollectionChanged? _changes;
     private bool _isEmpty = true;
@@ -160,6 +162,20 @@ public class MiniPlayer : TemplatedControl
         if (_drag is not null)
             _drag.PointerPressed += OnDragPressed;
 
+        if (_chrome is not null)
+        {
+            _chrome.SizeChanged -= OnChromeSizeChanged;
+            _chrome.PropertyChanged -= OnChromePropertyChanged;
+        }
+
+        _chrome = e.NameScope.Find<Border>("PART_Chrome");
+        if (_chrome is not null)
+        {
+            _chrome.SizeChanged += OnChromeSizeChanged;
+            _chrome.PropertyChanged += OnChromePropertyChanged;
+            ClipChrome();
+        }
+
         if (_rows is not null)
         {
             _rows.SelectionChanged -= OnRowSelected;
@@ -188,6 +204,46 @@ public class MiniPlayer : TemplatedControl
             ShowSelection();
         else if (change.Property == UsesGlassProperty)
             Classes.Set("glass", UsesGlass);
+    }
+
+    private void OnChromeSizeChanged(object? sender, SizeChangedEventArgs e) => ClipChrome();
+
+    private void OnChromePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Border.CornerRadiusProperty)
+            ClipChrome();
+    }
+
+    /// <summary>
+    /// Cuts the card, including the preview, to the chrome corner radius. A border radius alone leaves the preview square.
+    /// </summary>
+    private void ClipChrome()
+    {
+        if (_chrome is null || _chrome.Bounds.Width <= 0 || _chrome.Bounds.Height <= 0)
+            return;
+
+        var radius = _chrome.CornerRadius;
+        var rect = new Rect(_chrome.Bounds.Size);
+        _chrome.Clip = radius.IsUniform
+            ? new RectangleGeometry(rect, radius.TopLeft, radius.TopLeft)
+            : RoundedRect(rect, radius);
+    }
+
+    private static Geometry RoundedRect(Rect rect, CornerRadius radius)
+    {
+        var geometry = new StreamGeometry();
+        using var context = geometry.Open();
+        context.BeginFigure(new Point(rect.X + radius.TopLeft, rect.Y), true);
+        context.LineTo(new Point(rect.Right - radius.TopRight, rect.Y));
+        context.ArcTo(new Point(rect.Right, rect.Y + radius.TopRight), new Size(radius.TopRight, radius.TopRight), 0, false, SweepDirection.Clockwise);
+        context.LineTo(new Point(rect.Right, rect.Bottom - radius.BottomRight));
+        context.ArcTo(new Point(rect.Right - radius.BottomRight, rect.Bottom), new Size(radius.BottomRight, radius.BottomRight), 0, false, SweepDirection.Clockwise);
+        context.LineTo(new Point(rect.X + radius.BottomLeft, rect.Bottom));
+        context.ArcTo(new Point(rect.X, rect.Bottom - radius.BottomLeft), new Size(radius.BottomLeft, radius.BottomLeft), 0, false, SweepDirection.Clockwise);
+        context.LineTo(new Point(rect.X, rect.Y + radius.TopLeft));
+        context.ArcTo(new Point(rect.X + radius.TopLeft, rect.Y), new Size(radius.TopLeft, radius.TopLeft), 0, false, SweepDirection.Clockwise);
+        context.EndFigure(true);
+        return geometry;
     }
 
     private void WatchItems()

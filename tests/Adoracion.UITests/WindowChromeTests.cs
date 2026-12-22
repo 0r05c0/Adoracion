@@ -234,6 +234,31 @@ public class WindowChromeTests
     }
 
     /// <summary>
+    /// The playlist header keeps the note and label in one group, and open and save in another.
+    /// </summary>
+    [AvaloniaFact]
+    public void Playlist_header_separates_the_title_from_open_and_save()
+    {
+        var window = new MainWindow();
+        window.Show();
+        window.UpdateLayout();
+
+        var title = Named<Control>(window, "PART_Title");
+        var actions = Named<Control>(window, "PART_FileActions");
+        var open = Named<Button>(window, "PART_Open");
+        var save = Named<Button>(window, "PART_Save");
+        Assert.Same(actions, open.Parent);
+        Assert.Same(actions, save.Parent);
+
+        var titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), window)!.Value.X;
+        var actionsLeft = actions.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        var openRight = open.TranslatePoint(new Point(open.Bounds.Width, 0), window)!.Value.X;
+        var saveLeft = save.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        Assert.True(actionsLeft - titleRight > saveLeft - openRight);
+        window.Close();
+    }
+
+    /// <summary>
     /// A focused search box gets a blue border.
     /// </summary>
     [AvaloniaFact]

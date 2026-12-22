@@ -249,7 +249,7 @@ A skinnable control is a lookless `TemplatedControl`. It owns no layout. The `Co
 | `OperatorLayout` | 27b | the operator window | `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, `PART_TransportSlot`, `PART_LibraryPreview` | content properties `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent`. `IsPreviewExpanded` and `TogglePreviewCommand` on the player |
 | `TitleBar` | 27b | `PlayerViewModel` plus the window | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | see story 27b |
 | `TransportBar` | 27b | `PlayerViewModel` | `PART_Seek`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute`, `PART_MiniPlayer` | see story 27b and story 48 |
-| `PlaylistToolbar` | 27b | `PlaylistViewModel` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | see story 27b |
+| `PlaylistToolbar` | 27b | `PlaylistViewModel` | `PART_Title`, `PART_FileActions`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | see story 27b |
 | `SettingsShell` | 27c | `SettingsViewModel` | `PART_Sidebar`, `PART_Content` | `Pages`, `SelectedPage`, `CurrentPage` |
 | `MiniPlayer` | 48 | `PlayerViewModel`, with playlist properties on the control | `PART_DragArea`, `PART_Count`, `PART_Rows`, `PART_NowPlaying`, `PART_Seek`, `PART_Elapsed`, `PART_Duration`, `PART_Return`, `PART_Previous`, `PART_PlayPause`, `PART_Next`, `PART_Shuffle` | see story 48 |
 

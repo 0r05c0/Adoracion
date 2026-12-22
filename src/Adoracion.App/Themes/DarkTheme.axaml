@@ -1094,20 +1094,22 @@
     <ControlTheme x:Key="PlaylistToolbarTheme" TargetType="controls:PlaylistToolbar">
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8" x:DataType="vm:PlaylistViewModel">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,8" x:DataType="vm:PlaylistViewModel">
                     <StackPanel Name="PART_Title" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <PathIcon Data="{DynamicResource MusicNoteIcon}" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBlock Name="PART_TitleText" Text="{Binding TitleText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Heading}" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <Button Name="PART_Open" Grid.Column="1" Classes="icon" Command="{Binding OpenPlaylistCommand}" ToolTip.Tip="{Binding OpenTip}">
-                        <PathIcon Data="{DynamicResource FolderOpenIcon}"/>
-                    </Button>
-                    <Button Name="PART_Save" Grid.Column="2" Classes="icon" Command="{Binding SavePlaylistCommand}" ToolTip.Tip="{Binding SaveTip}">
-                        <PathIcon Data="{DynamicResource SaveIcon}"/>
-                    </Button>
-                    <ToggleButton Name="PART_Crossfade" Grid.Column="4" Classes="pill" Content="{Binding CrossfadeText}" IsChecked="{Binding IsCrossfadeOn, Mode=TwoWay}" ToolTip.Tip="{Binding CrossfadeTip}" Margin="0,0,8,0"/>
-                    <ToggleButton Name="PART_Shuffle" Grid.Column="5" Classes="pill" Content="{Binding ShuffleText}" IsChecked="{Binding IsShuffleOn, Mode=TwoWay}" ToolTip.Tip="{Binding ShuffleTip}" Margin="0,0,8,0"/>
-                    <Button Name="PART_Clear" Grid.Column="6" Classes="pill" Content="{Binding ClearText}" Command="{Binding ClearCommand}" ToolTip.Tip="{Binding ClearTip}"/>
+                    <StackPanel Name="PART_FileActions" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <Button Name="PART_Open" Classes="icon" Command="{Binding OpenPlaylistCommand}" ToolTip.Tip="{Binding OpenTip}">
+                            <PathIcon Data="{DynamicResource FolderOpenIcon}"/>
+                        </Button>
+                        <Button Name="PART_Save" Classes="icon" Command="{Binding SavePlaylistCommand}" ToolTip.Tip="{Binding SaveTip}">
+                            <PathIcon Data="{DynamicResource SaveIcon}"/>
+                        </Button>
+                    </StackPanel>
+                    <ToggleButton Name="PART_Crossfade" Grid.Column="3" Classes="pill" Content="{Binding CrossfadeText}" IsChecked="{Binding IsCrossfadeOn, Mode=TwoWay}" ToolTip.Tip="{Binding CrossfadeTip}" Margin="0,0,8,0"/>
+                    <ToggleButton Name="PART_Shuffle" Grid.Column="4" Classes="pill" Content="{Binding ShuffleText}" IsChecked="{Binding IsShuffleOn, Mode=TwoWay}" ToolTip.Tip="{Binding ShuffleTip}" Margin="0,0,8,0"/>
+                    <Button Name="PART_Clear" Grid.Column="5" Classes="pill" Content="{Binding ClearText}" Command="{Binding ClearCommand}" ToolTip.Tip="{Binding ClearTip}"/>
                 </Grid>
             </ControlTemplate>
         </Setter>

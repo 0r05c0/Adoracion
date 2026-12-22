@@ -99,7 +99,7 @@ Views use these names, not the palette names. Each brush follows the palette, ex
 | `Radius_Small` | Rows and menu items |
 | `Radius_Control` | Text boxes, combo boxes, and tabs |
 | `Radius_Card` | Cards, the splash, and panels |
-| `Radius_Pill` | Pill buttons |
+| `Radius_Pill` | Crossfade, shuffle, clear, and the other pills. The v1 corner is 12 |
 | `Spacing_Panel` | Padding inside a panel |
 | `FontSize_Title` | Page and splash titles |
 | `FontSize_Body` | Ordinary text |
@@ -125,7 +125,7 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | --- | --- |
 | `Button.round-large` | Play and pause |
 | `Button.player-control` | Previous, stop, and next |
-| `Button.pill` and `ToggleButton.pill` | Clear, crossfade, shuffle, and other pills |
+| `Button.pill` and `ToggleButton.pill` | Clear, crossfade, shuffle, and other pills. Off uses the surface fill, a border, and semibold secondary text. On uses the primary fill and on-primary text |
 | `Button.primary` | The filled action on a settings page, such as save and add folder |
 | `Button.icon` | Icon buttons such as settings, open, and save |
 | `Button.mode` | Light and dark cards on the appearance page. Add `selected` on the current mode |

@@ -97,7 +97,7 @@
         <CornerRadius x:Key="Radius_Small">4</CornerRadius>
         <CornerRadius x:Key="Radius_Control">8</CornerRadius>
         <CornerRadius x:Key="Radius_Card">12</CornerRadius>
-        <CornerRadius x:Key="Radius_Pill">16</CornerRadius>
+        <CornerRadius x:Key="Radius_Pill">12</CornerRadius>
         <CornerRadius x:Key="Radius_Window">12</CornerRadius>
         <CornerRadius x:Key="Radius_Search">12</CornerRadius>
         <Thickness x:Key="Spacing_Panel">12</Thickness>
@@ -191,19 +191,25 @@
     <Style Selector="Button.player-control:disabled">
         <Setter Property="Opacity" Value="0.4"/>
     </Style>
+    <!-- v1 PillButtonStyle: surface fill, soft text, and a border that turns primary under the pointer. -->
     <Style Selector="Button.pill">
         <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
-        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="MinHeight" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondary}"/>
     </Style>
     <Style Selector="Button.pill:pressed">
         <Setter Property="Opacity" Value="0.85"/>
@@ -230,19 +236,37 @@
     <Style Selector="Button.primary:disabled">
         <Setter Property="Opacity" Value="0.5"/>
     </Style>
+    <!-- v1 PillCheckBoxStyle: the same pill, filled with Primary while it is on. -->
     <Style Selector="ToggleButton.pill">
         <Setter Property="Height" Value="{DynamicResource Size_PillButton_Height}"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
-        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="MinHeight" Value="{DynamicResource Size_PillButton_Height}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Pill}"/>
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="ToggleButton.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ItemBackground}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondary}"/>
+    </Style>
+    <Style Selector="ToggleButton.pill:checked">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
     </Style>
     <Style Selector="ToggleButton.pill:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
+    </Style>
+    <Style Selector="ToggleButton.pill:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Primary}"/>
@@ -1081,9 +1105,9 @@
                     <Button Name="PART_Save" Grid.Column="2" Classes="icon" Command="{Binding SavePlaylistCommand}" ToolTip.Tip="{Binding SaveTip}">
                         <PathIcon Data="{DynamicResource SaveIcon}"/>
                     </Button>
-                    <ToggleButton Name="PART_Crossfade" Grid.Column="4" Classes="pill" Content="{Binding CrossfadeText}" IsChecked="{Binding IsCrossfadeOn, Mode=TwoWay}" ToolTip.Tip="{Binding CrossfadeTip}" Margin="4,0"/>
-                    <ToggleButton Name="PART_Shuffle" Grid.Column="5" Classes="pill" Content="{Binding ShuffleText}" IsChecked="{Binding IsShuffleOn, Mode=TwoWay}" ToolTip.Tip="{Binding ShuffleTip}" Margin="4,0"/>
-                    <Button Name="PART_Clear" Grid.Column="6" Classes="pill" Content="{Binding ClearText}" Command="{Binding ClearCommand}" ToolTip.Tip="{Binding ClearTip}" Margin="4,0"/>
+                    <ToggleButton Name="PART_Crossfade" Grid.Column="4" Classes="pill" Content="{Binding CrossfadeText}" IsChecked="{Binding IsCrossfadeOn, Mode=TwoWay}" ToolTip.Tip="{Binding CrossfadeTip}" Margin="0,0,8,0"/>
+                    <ToggleButton Name="PART_Shuffle" Grid.Column="5" Classes="pill" Content="{Binding ShuffleText}" IsChecked="{Binding IsShuffleOn, Mode=TwoWay}" ToolTip.Tip="{Binding ShuffleTip}" Margin="0,0,8,0"/>
+                    <Button Name="PART_Clear" Grid.Column="6" Classes="pill" Content="{Binding ClearText}" Command="{Binding ClearCommand}" ToolTip.Tip="{Binding ClearTip}"/>
                 </Grid>
             </ControlTemplate>
         </Setter>

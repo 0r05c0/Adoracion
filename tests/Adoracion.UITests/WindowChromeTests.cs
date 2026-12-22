@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -203,7 +204,7 @@ public class WindowChromeTests
     }
 
     /// <summary>
-    /// The playlist title is soft gray, and the pills are rounded rectangles in the same soft gray.
+    /// The playlist pills match v1: a rounded surface, soft semibold text, and a primary fill while on.
     /// </summary>
     [AvaloniaFact]
     public void Playlist_header_uses_soft_text_and_rounded_buttons()
@@ -214,8 +215,21 @@ public class WindowChromeTests
         var title = Named<TextBlock>(window, "PART_TitleText");
         Assert.Equal(Resource("TextSecondary"), ((ISolidColorBrush)title.Foreground!).Color);
         var clear = Named<Button>(window, "PART_Clear");
-        Assert.Equal(new CornerRadius(8), clear.CornerRadius);
+        Assert.Equal(new CornerRadius(12), clear.CornerRadius);
         Assert.Equal(Resource("TextSecondary"), ((ISolidColorBrush)clear.Foreground!).Color);
+        Assert.Equal(Resource("ItemBackground"), ((ISolidColorBrush)clear.Background!).Color);
+        Assert.Equal(Resource("BorderColor"), ((ISolidColorBrush)clear.BorderBrush!).Color);
+        Assert.Equal(FontWeight.SemiBold, clear.FontWeight);
+
+        var crossfade = Named<ToggleButton>(window, "PART_Crossfade");
+        var shuffle = Named<ToggleButton>(window, "PART_Shuffle");
+        Assert.Equal(new CornerRadius(12), crossfade.CornerRadius);
+        Assert.Equal(new CornerRadius(12), shuffle.CornerRadius);
+        crossfade.IsChecked = true;
+        window.UpdateLayout();
+        Assert.Equal(Resource("Primary"), ((ISolidColorBrush)crossfade.Background!).Color);
+        Assert.Equal(Resource("OnPrimary"), ((ISolidColorBrush)crossfade.Foreground!).Color);
+        Assert.False(shuffle.IsChecked);
         window.Close();
     }
 

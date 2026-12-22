@@ -355,6 +355,8 @@ namespace Adoracion.App
                     mediaWindow.AttachOverlay(overlay);
                     mainWindow.UseOverlay(overlay);
                     mainWindow.MatchAudience(audience);
+                    miniPlayer?.UseOverlay(overlay);
+                    miniPlayer?.MatchAudience(audience);
                     var frames = playback is EnginePlayback ? new LatestVideoFrame() : null;
                     audience.PropertyChanged += (_, change) =>
                     {
@@ -372,6 +374,7 @@ namespace Adoracion.App
                                 }
 
                                 mainWindow.MatchAudience(audience);
+                                miniPlayer?.MatchAudience(audience);
                             });
                     };
                     if (playback is EnginePlayback engine && frames is not null)
@@ -387,6 +390,7 @@ namespace Adoracion.App
 
                                     mediaWindow.VideoSurface?.Present(latest);
                                     mainWindow.ShowPreviewFrame(latest);
+                                    miniPlayer?.ShowPreviewFrame(latest);
                                 });
                     }
 

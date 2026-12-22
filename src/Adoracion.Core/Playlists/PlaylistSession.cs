@@ -55,6 +55,11 @@ public sealed class PlaylistSession
         _nowPlayingIndex >= 0 && _nowPlayingIndex < _items.Count ? _items[_nowPlayingIndex] : null;
 
     /// <summary>
+    /// Occurs when the playing row starts, changes, or stops.
+    /// </summary>
+    public event EventHandler? NowPlayingChanged;
+
+    /// <summary>
     /// Gets whether shuffle uses a fixed walk order.
     /// </summary>
     public bool ShuffleEnabled { get; private set; }
@@ -197,7 +202,7 @@ public sealed class PlaylistSession
             entry.File.IsNowPlaying = false;
 
         _items.Clear();
-        _nowPlayingIndex = -1;
+        SetPlayingIndex(-1);
         _selectedIndex = -1;
         _shuffleOrder.Clear();
         _shuffleCursor = -1;
@@ -253,7 +258,7 @@ public sealed class PlaylistSession
         foreach (var entry in _items)
             entry.File.IsNowPlaying = false;
 
-        _nowPlayingIndex = -1;
+        SetPlayingIndex(-1);
     }
 
     /// <summary>
@@ -398,7 +403,7 @@ public sealed class PlaylistSession
         _items.Clear();
         _items.Add(playing);
         playing.File.IsNowPlaying = true;
-        _nowPlayingIndex = 0;
+        SetPlayingIndex(0);
         _selectedIndex = 0;
         _shuffleOrder.Clear();
         _shuffleCursor = -1;
@@ -640,7 +645,7 @@ public sealed class PlaylistSession
     private void AdjustIndexAfterInsert(int insertAt)
     {
         if (_nowPlayingIndex >= insertAt)
-            _nowPlayingIndex++;
+            SetPlayingIndex(_nowPlayingIndex + 1);
         if (_selectedIndex >= insertAt)
             _selectedIndex++;
     }
@@ -648,9 +653,9 @@ public sealed class PlaylistSession
     private void AdjustIndicesAfterRemove(int removedIndex)
     {
         if (_nowPlayingIndex == removedIndex)
-            _nowPlayingIndex = -1;
+            SetPlayingIndex(-1);
         else if (_nowPlayingIndex > removedIndex)
-            _nowPlayingIndex--;
+            SetPlayingIndex(_nowPlayingIndex - 1);
 
         if (_selectedIndex == removedIndex)
             _selectedIndex = -1;
@@ -660,7 +665,7 @@ public sealed class PlaylistSession
 
     private void AdjustIndicesAfterMove(int fromIndex, int toIndex)
     {
-        _nowPlayingIndex = RemapIndexAfterMove(_nowPlayingIndex, fromIndex, toIndex);
+        SetPlayingIndex(RemapIndexAfterMove(_nowPlayingIndex, fromIndex, toIndex));
         if (_selectedIndex >= 0)
             _selectedIndex = RemapIndexAfterMove(_selectedIndex, fromIndex, toIndex);
     }
@@ -670,7 +675,16 @@ public sealed class PlaylistSession
         for (var i = 0; i < _items.Count; i++)
             _items[i].File.IsNowPlaying = i == index;
 
+        SetPlayingIndex(index);
+    }
+
+    private void SetPlayingIndex(int index)
+    {
+        if (_nowPlayingIndex == index)
+            return;
+
         _nowPlayingIndex = index;
+        NowPlayingChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void Renumber()

@@ -193,8 +193,8 @@ namespace Adoracion.App.Views
 
             var idle = host.GetVisualDescendants().OfType<ImageViewer>().FirstOrDefault();
             var caption = host.GetVisualDescendants().OfType<AudienceCaption>().FirstOrDefault();
-            var width = host.Bounds.Width > 0 ? host.Bounds.Width : 100;
-            var height = host.Bounds.Height > 0 ? host.Bounds.Height : 56;
+            var width = host.Bounds.Width > 0 ? host.Bounds.Width : 120;
+            var height = host.Bounds.Height > 0 ? host.Bounds.Height : 65;
             if (idle is not null)
             {
                 if (_overlay.BackgroundPath is { Length: > 0 } path)

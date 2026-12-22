@@ -69,8 +69,8 @@ public class OperatorShellTests
         preview.Present(new Adoracion.Core.Media.VideoFrame(1280, 720, 1280 * 4, new byte[1280 * 720 * 4]));
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        Assert.True(preview.Bounds.Width <= 100, $"preview width {preview.Bounds.Width}");
-        Assert.True(preview.Bounds.Height <= 56, $"preview height {preview.Bounds.Height}");
+        Assert.True(preview.Bounds.Width <= 120, $"preview width {preview.Bounds.Width}");
+        Assert.True(preview.Bounds.Height <= 65, $"preview height {preview.Bounds.Height}");
         window.Close();
     }
 
@@ -163,6 +163,40 @@ public class OperatorShellTests
     }
 
     /// <summary>
+    /// The small preview matches the visualizer card, and the rounded frame sits on top of the picture.
+    /// </summary>
+    [AvaloniaFact]
+    public void Miniature_matches_the_visualizer_card_and_draws_the_frame_on_top()
+    {
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
+        var window = new MainWindow { DataContext = viewModel, Width = 1100, Height = 720 };
+        window.Show();
+        window.UpdateLayout();
+
+        var levels = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Levels");
+        var preview = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Preview");
+        var bezel = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_PreviewBezel");
+        var surface = preview.GetVisualDescendants().OfType<Adoracion.App.Controls.VideoSurface>().Single();
+        Assert.Equal(levels.Bounds.Width, preview.Bounds.Width);
+        Assert.Equal(levels.Bounds.Height, preview.Bounds.Height);
+        Assert.Equal(new Thickness(1), bezel.BorderThickness);
+        Assert.False(bezel.IsHitTestVisible);
+        Assert.True(preview.GetVisualDescendants().ToList().IndexOf(bezel) > preview.GetVisualDescendants().ToList().IndexOf(surface));
+
+        viewModel.TogglePreviewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var large = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LibraryPreview");
+        var largeBezel = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LibraryPreviewBezel");
+        var largeSurface = large.GetVisualDescendants().OfType<Adoracion.App.Controls.VideoSurface>().Single();
+        Assert.True(large.IsEffectivelyVisible);
+        Assert.Equal(new Thickness(1), largeBezel.BorderThickness);
+        Assert.True(large.GetVisualDescendants().ToList().IndexOf(largeBezel) > large.GetVisualDescendants().ToList().IndexOf(largeSurface));
+        window.Close();
+    }
+
+    /// <summary>
     /// Turning the miniature off hides both previews and gives the library list its full height.
     /// </summary>
     [AvaloniaFact]
@@ -220,8 +254,8 @@ public class OperatorShellTests
         Assert.False(miniature.IsEffectivelyVisible);
         Assert.True(large.IsEffectivelyVisible);
         Assert.True(library.Bounds.Height < libraryHeight, $"library height {library.Bounds.Height} was {libraryHeight}");
-        Assert.True(large.Bounds.Width > 100, $"large width {large.Bounds.Width}");
-        Assert.True(large.Bounds.Height > 56, $"large height {large.Bounds.Height}");
+        Assert.True(large.Bounds.Width > 120, $"large width {large.Bounds.Width}");
+        Assert.True(large.Bounds.Height > 65, $"large height {large.Bounds.Height}");
 
         var largeTop = large.TranslatePoint(default, window)!.Value.Y;
         var libraryBottom = library.TranslatePoint(new Point(0, library.Bounds.Height), window)!.Value.Y;
@@ -238,8 +272,8 @@ public class OperatorShellTests
         Assert.False(viewModel.IsPreviewExpanded);
         Assert.True(miniature.IsEffectivelyVisible);
         Assert.False(large.IsEffectivelyVisible);
-        Assert.True(miniature.Bounds.Width <= 100, $"preview width {miniature.Bounds.Width}");
-        Assert.True(miniature.Bounds.Height <= 56, $"preview height {miniature.Bounds.Height}");
+        Assert.Equal(120, miniature.Bounds.Width);
+        Assert.Equal(65, miniature.Bounds.Height);
         Assert.Equal(libraryHeight, library.Bounds.Height);
         window.Close();
     }
@@ -266,7 +300,7 @@ public class OperatorShellTests
 
         Assert.NotSame(small, window.Preview);
         Assert.True(window.Preview!.HasFrame);
-        Assert.True(window.Preview.Bounds.Width > 100, $"preview width {window.Preview.Bounds.Width}");
+        Assert.True(window.Preview.Bounds.Width > 120, $"preview width {window.Preview.Bounds.Width}");
 
         var large = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LibraryPreview");
         Press(large, window);
@@ -275,7 +309,7 @@ public class OperatorShellTests
 
         Assert.Same(small, window.Preview);
         Assert.True(window.Preview!.HasFrame);
-        Assert.True(window.Preview.Bounds.Width <= 100, $"preview width {window.Preview.Bounds.Width}");
+        Assert.True(window.Preview.Bounds.Width <= 120, $"preview width {window.Preview.Bounds.Width}");
         window.Close();
     }
 

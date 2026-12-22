@@ -71,6 +71,23 @@ public static class HexColor
 
         return true;
     }
+
+    /// <summary>
+    /// Returns a stored hex color. A missing hash is accepted when the rest is hex.
+    /// </summary>
+    /// <param name="value">The color text.</param>
+    /// <returns>The color with a leading hash, or null when the text is not a color.</returns>
+    public static string? Normalize(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var text = value.Trim();
+        if (text[0] != '#')
+            text = "#" + text;
+
+        return IsValid(text) ? text : null;
+    }
 }
 
 /// <summary>
@@ -151,6 +168,9 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
     /// <summary>Gets the shadow toggle label.</summary>
     public string ShadowLabel => Phrase("Checkbox_EnableTextShadow", "Enable Text Shadow");
 
+    /// <summary>Gets the shadow toggle description.</summary>
+    public string ShadowDescription => Phrase("Settings_Appearance_TextShadowDesc", "Add depth and legibility behind overlay text.");
+
     /// <summary>Gets the shadow-color label.</summary>
     public string ShadowColorLabel => Phrase("Label_ShadowColor", "Shadow Color");
 
@@ -177,6 +197,15 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets the text-border label.</summary>
     public string BorderLabel => Phrase("Checkbox_EnableTextBorder", "Enable text border");
+
+    /// <summary>Gets the text-border description.</summary>
+    public string BorderDescription => Phrase("Settings_Appearance_TextBorderDesc", "Add an outline stroke around the overlay text.");
+
+    /// <summary>Gets the on label shown beside a toggle.</summary>
+    public string OnText => Phrase("Label_On", "On");
+
+    /// <summary>Gets the off label shown beside a toggle.</summary>
+    public string OffText => Phrase("Label_Off", "Off");
 
     /// <summary>Gets the save-button text.</summary>
     public string SaveText => Phrase("Button_Save", "Save");
@@ -260,13 +289,14 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
         get => _textColor;
         set
         {
-            if (!HexColor.IsValid(value))
+            var color = HexColor.Normalize(value);
+            if (color is null)
                 return;
 
-            if (SetProperty(ref _textColor, value))
+            if (SetProperty(ref _textColor, color))
             {
-                Mark(TextSwatches, value);
-                Persist(SettingKeys.OverlayTextColor, value);
+                Mark(TextSwatches, color);
+                Persist(SettingKeys.OverlayTextColor, color);
             }
         }
     }
@@ -277,13 +307,14 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
         get => _shadowColor;
         set
         {
-            if (!HexColor.IsValid(value))
+            var color = HexColor.Normalize(value);
+            if (color is null)
                 return;
 
-            if (SetProperty(ref _shadowColor, value))
+            if (SetProperty(ref _shadowColor, color))
             {
-                Mark(ShadowSwatches, value);
-                Persist(SettingKeys.OverlayShadowColor, value);
+                Mark(ShadowSwatches, color);
+                Persist(SettingKeys.OverlayShadowColor, color);
             }
         }
     }
@@ -373,7 +404,7 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ChooseTextColor(string? color)
     {
-        if (HexColor.IsValid(color))
+        if (HexColor.Normalize(color) is not null)
             TextColor = color!;
     }
 
@@ -384,7 +415,7 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ChooseShadowColor(string? color)
     {
-        if (HexColor.IsValid(color))
+        if (HexColor.Normalize(color) is not null)
             ShadowColor = color!;
     }
 
@@ -438,7 +469,7 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
     private string Color(string key, string fallback)
     {
         var text = _settings.GetSetting(key, fallback);
-        return HexColor.IsValid(text) ? text : fallback;
+        return HexColor.Normalize(text) ?? fallback;
     }
 
     private bool Flag(string key, bool fallback)
@@ -469,6 +500,7 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TextAlphaLabel));
         OnPropertyChanged(nameof(TextColorLabel));
         OnPropertyChanged(nameof(ShadowLabel));
+        OnPropertyChanged(nameof(ShadowDescription));
         OnPropertyChanged(nameof(ShadowColorLabel));
         OnPropertyChanged(nameof(ShadowBlurLabel));
         OnPropertyChanged(nameof(ShadowDepthLabel));
@@ -478,6 +510,9 @@ public partial class TextWallpaperViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(BackgroundDescription));
         OnPropertyChanged(nameof(BrowseText));
         OnPropertyChanged(nameof(BorderLabel));
+        OnPropertyChanged(nameof(BorderDescription));
+        OnPropertyChanged(nameof(OnText));
+        OnPropertyChanged(nameof(OffText));
         OnPropertyChanged(nameof(SaveText));
         OnPropertyChanged(nameof(CancelText));
     }

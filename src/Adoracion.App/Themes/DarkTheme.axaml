@@ -118,6 +118,13 @@
         <CornerRadius x:Key="Radius_VisualizerBar">1</CornerRadius>
         <x:Double x:Key="Size_MiniPlayerWidth">380</x:Double>
         <x:Double x:Key="Size_MiniPlayerListHeight">192</x:Double>
+        <x:Double x:Key="Size_Swatch">34</x:Double>
+        <x:Double x:Key="Size_ColorChip">16</x:Double>
+        <x:Double x:Key="Size_ColorPickerWidth">168</x:Double>
+        <x:Double x:Key="Size_ColorPickerPanelWidth">228</x:Double>
+        <x:Double x:Key="Size_ColorPickerSvHeight">148</x:Double>
+        <x:Double x:Key="Size_ColorPickerHueHeight">14</x:Double>
+        <x:Double x:Key="Size_ColorPickerThumb">14</x:Double>
     </Styles.Resources>
 
     <!-- ############################################################################### -->
@@ -418,11 +425,11 @@
         <Setter Property="Opacity" Value="0.3"/>
     </Style>
     <Style Selector="Button.swatch">
-        <Setter Property="Width" Value="32"/>
-        <Setter Property="Height" Value="32"/>
-        <Setter Property="Margin" Value="2"/>
+        <Setter Property="Width" Value="{DynamicResource Size_Swatch}"/>
+        <Setter Property="Height" Value="{DynamicResource Size_Swatch}"/>
+        <Setter Property="Margin" Value="3"/>
         <Setter Property="Padding" Value="0"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Small}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Control}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Template">
@@ -904,6 +911,19 @@
         <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
     </Style>
+    <Style Selector="TextBlock.value">
+        <Setter Property="FontSize" Value="{DynamicResource FontSize_Body}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="ToggleSwitch.settings">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+    </Style>
+    <Style Selector="controls|ColorPicker">
+        <Setter Property="Width" Value="{DynamicResource Size_ColorPickerWidth}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Focusable" Value="True"/>
+    </Style>
     <Style Selector="HyperlinkButton">
         <Setter Property="Foreground" Value="{DynamicResource Primary}"/>
     </Style>
@@ -1231,6 +1251,53 @@
             </ControlTemplate>
         </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="ColorPickerTheme" TargetType="controls:ColorPicker">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Button Name="PART_Field" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" MinHeight="40" Background="{DynamicResource ItemBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Control}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border Name="PART_Chip" Width="{DynamicResource Size_ColorChip}" Height="{DynamicResource Size_ColorChip}" CornerRadius="{DynamicResource Radius_Small}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Name="PART_HexLabel" Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}"/>
+                        </Grid>
+                    </Button>
+                    <Popup Name="PART_Popup" Placement="Bottom" PlacementConstraintAdjustment="FlipY" IsLightDismissEnabled="False">
+                        <Border Name="PART_Panel" Width="{DynamicResource Size_ColorPickerPanelWidth}" Margin="0,8,0,0" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Card}" Padding="12">
+                            <StackPanel Spacing="10">
+                                <Border Name="PART_Sv" Height="{DynamicResource Size_ColorPickerSvHeight}" CornerRadius="{DynamicResource Radius_Control}" ClipToBounds="False" Cursor="Cross">
+                                    <Grid>
+                                        <Border Name="PART_SvHue" CornerRadius="{DynamicResource Radius_Control}"/>
+                                        <Border CornerRadius="{DynamicResource Radius_Control}">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="50%,0%" EndPoint="50%,100%">
+                                                    <GradientStop Offset="0" Color="#00000000"/>
+                                                    <GradientStop Offset="1" Color="#FF000000"/>
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <Canvas IsHitTestVisible="False">
+                                            <Ellipse Name="PART_SvThumb" Width="{DynamicResource Size_ColorPickerThumb}" Height="{DynamicResource Size_ColorPickerThumb}" Stroke="{DynamicResource TextPrimary}" StrokeThickness="2" Fill="Transparent"/>
+                                        </Canvas>
+                                    </Grid>
+                                </Border>
+                                <Border Name="PART_Hue" Height="{DynamicResource Size_ColorPickerHueHeight}" CornerRadius="{DynamicResource Radius_Pill}" Cursor="Hand">
+                                    <Canvas IsHitTestVisible="False">
+                                        <Ellipse Name="PART_HueThumb" Width="{DynamicResource Size_ColorPickerThumb}" Height="{DynamicResource Size_ColorPickerThumb}" Stroke="{DynamicResource TextPrimary}" StrokeThickness="2" Fill="Transparent"/>
+                                    </Canvas>
+                                </Border>
+                                <Border Background="{DynamicResource ItemBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Control}" Padding="10,6">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <Border Name="PART_DropChip" Width="{DynamicResource Size_ColorChip}" Height="{DynamicResource Size_ColorChip}" CornerRadius="{DynamicResource Radius_Small}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <TextBox Name="PART_Hex" Grid.Column="1" Classes="field" MinHeight="28" Padding="0" BorderThickness="0" Background="Transparent"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
     <ControlTheme x:Key="SettingsShellTheme" TargetType="controls:SettingsShell">
         <Setter Property="Template">
             <ControlTemplate>
@@ -1255,8 +1322,8 @@
                     </DockPanel>
                     </Border>
                     <Border Name="PART_Content" Grid.Column="1" Background="{DynamicResource SettingsPageBackground}">
-                        <ScrollViewer Padding="48,32,40,32" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
-                        <ContentControl Content="{Binding CurrentPage}" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+                        <ContentControl Content="{Binding CurrentPage}" Margin="48,32,40,32" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                             <ContentControl.DataTemplates>
                                 <DataTemplate DataType="vm:PlaceholderPageViewModel" x:DataType="vm:PlaceholderPageViewModel">
                                     <StackPanel Spacing="0" MaxWidth="640" HorizontalAlignment="Left">

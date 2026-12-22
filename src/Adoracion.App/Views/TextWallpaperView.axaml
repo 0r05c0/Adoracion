@@ -1,76 +1,116 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Adoracion.App.ViewModels"
+             xmlns:controls="clr-namespace:Adoracion.App.Controls"
              x:Class="Adoracion.App.Views.TextWallpaperView"
              x:DataType="vm:TextWallpaperViewModel">
-    <StackPanel Spacing="0" MaxWidth="720" HorizontalAlignment="Left">
+    <StackPanel Spacing="0" MaxWidth="760" HorizontalAlignment="Stretch">
         <TextBlock Classes="title" Text="{Binding Title}" Margin="0,0,0,8"/>
         <TextBlock Classes="subtitle" Text="{Binding Description}" Margin="0,0,0,24"/>
 
-        <TextBlock Classes="section" Text="{Binding TextLabel}"/>
-        <TextBlock Classes="muted" Text="{Binding TextDescription}" TextWrapping="Wrap" Margin="0,4,0,8"/>
-        <Grid ColumnDefinitions="*,Auto" Width="416" HorizontalAlignment="Left" Margin="0,0,0,20">
-            <TextBox Classes="field" Text="{Binding Text, Mode=TwoWay}" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-        </Grid>
-
-        <TextBlock Classes="field" Text="{Binding PositionLabel}" Margin="0,0,0,8"/>
-        <Border Classes="monitor" HorizontalAlignment="Left" Margin="0,0,0,20">
-            <UniformGrid Columns="3" Rows="3">
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=TopLeft}" Command="{Binding ChoosePositionCommand}" CommandParameter="TopLeft"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=TopCenter}" Command="{Binding ChoosePositionCommand}" CommandParameter="TopCenter"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=TopRight}" Command="{Binding ChoosePositionCommand}" CommandParameter="TopRight"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=CenterLeft}" Command="{Binding ChoosePositionCommand}" CommandParameter="CenterLeft"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=Center}" Command="{Binding ChoosePositionCommand}" CommandParameter="Center"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=CenterRight}" Command="{Binding ChoosePositionCommand}" CommandParameter="CenterRight"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=BottomLeft}" Command="{Binding ChoosePositionCommand}" CommandParameter="BottomLeft"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=BottomCenter}" Command="{Binding ChoosePositionCommand}" CommandParameter="BottomCenter"/>
-                <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=BottomRight}" Command="{Binding ChoosePositionCommand}" CommandParameter="BottomRight"/>
-            </UniformGrid>
+        <Border Classes="card" Padding="20" Margin="0,0,0,16">
+            <StackPanel Spacing="0">
+                <TextBlock Classes="section" Text="{Binding TextLabel}"/>
+                <TextBlock Classes="muted" Text="{Binding TextDescription}" TextWrapping="Wrap" Margin="0,4,0,12"/>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBox Classes="field" Text="{Binding Text, Mode=TwoWay}" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
         </Border>
 
-        <TextBlock Classes="field" Text="{Binding FontSizeLabel}" Margin="0,0,0,8"/>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
-            <Slider Classes="flat" Width="300" Minimum="20" Maximum="400" Value="{Binding FontSize, Mode=TwoWay}" VerticalAlignment="Center"/>
-            <TextBlock Classes="muted" MinWidth="48" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding FontSize, StringFormat={}{0:0}}"/>
-        </StackPanel>
-
-        <Grid ColumnDefinitions="*,*" Margin="0,0,0,8">
-            <StackPanel Margin="0,0,16,0">
-                <TextBlock Classes="field" Text="{Binding TextAlphaLabel}" Margin="0,0,0,8"/>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                    <Slider Classes="flat" Width="180" Minimum="0" Maximum="100" Value="{Binding TextAlpha, Mode=TwoWay}" VerticalAlignment="Center"/>
-                    <TextBlock Classes="muted" MinWidth="48" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding TextAlpha, StringFormat={}{0:0}%}"/>
-                </StackPanel>
-                <TextBlock Classes="field" Text="{Binding TextColorLabel}" Margin="0,0,0,8"/>
-                <ItemsControl ItemsSource="{Binding TextSwatches}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="6" Width="216"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:SwatchOption">
-                            <Button Classes="swatch"
-                                    Classes.selected="{Binding Selected}"
-                                    Background="{Binding Color, Converter={StaticResource HexBrushConverter}}"
-                                    Command="{Binding $parent[UserControl].((vm:TextWallpaperViewModel)DataContext).ChooseTextColorCommand}"
-                                    CommandParameter="{Binding Color}"
-                                    ToolTip.Tip="{Binding Color}"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBox Classes="field" Text="{Binding TextColor, Mode=TwoWay}" Margin="0,8,0,0" MaxWidth="160" HorizontalAlignment="Left"/>
+        <Border Classes="card" Padding="20" Margin="0,0,0,16">
+            <StackPanel Spacing="0">
+                <TextBlock Classes="field" Text="{Binding PositionLabel}" Margin="0,0,0,12"/>
+                <Border Classes="monitor" HorizontalAlignment="Left">
+                    <UniformGrid Columns="3" Rows="3">
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=TopLeft}" Command="{Binding ChoosePositionCommand}" CommandParameter="TopLeft"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=TopCenter}" Command="{Binding ChoosePositionCommand}" CommandParameter="TopCenter"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=TopRight}" Command="{Binding ChoosePositionCommand}" CommandParameter="TopRight"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=CenterLeft}" Command="{Binding ChoosePositionCommand}" CommandParameter="CenterLeft"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=Center}" Command="{Binding ChoosePositionCommand}" CommandParameter="Center"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=CenterRight}" Command="{Binding ChoosePositionCommand}" CommandParameter="CenterRight"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=BottomLeft}" Command="{Binding ChoosePositionCommand}" CommandParameter="BottomLeft"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=BottomCenter}" Command="{Binding ChoosePositionCommand}" CommandParameter="BottomCenter"/>
+                        <Button Classes="pos" Classes.selected="{Binding Position, Converter={StaticResource EqualTextConverter}, ConverterParameter=BottomRight}" Command="{Binding ChoosePositionCommand}" CommandParameter="BottomRight"/>
+                    </UniformGrid>
+                </Border>
             </StackPanel>
+        </Border>
 
-            <StackPanel Grid.Column="1">
-                <ToggleSwitch Content="{Binding ShadowLabel}" IsChecked="{Binding Shadow, Mode=TwoWay}" Margin="0,0,0,12"/>
-                <StackPanel IsEnabled="{Binding Shadow}" Spacing="0">
-                    <TextBlock Classes="field" Text="{Binding ShadowColorLabel}" Margin="0,0,0,8"/>
-                    <ItemsControl ItemsSource="{Binding ShadowSwatches}">
+        <Border Classes="card" Padding="20" Margin="0,0,0,16">
+            <Grid ColumnDefinitions="*,28,*">
+                <StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock Classes="field" Text="{Binding FontSizeLabel}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="value" Text="{Binding FontSize, StringFormat={}{0:0}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Slider Classes="flat" Minimum="20" Maximum="400" IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding FontSize, Mode=TwoWay}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock Classes="field" Text="{Binding TextAlphaLabel}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="value" Text="{Binding TextAlpha, StringFormat={}{0:0}%}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Slider Classes="flat" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding TextAlpha, Mode=TwoWay}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Classes="card" Padding="20" Margin="0,0,0,16">
+            <StackPanel Spacing="0">
+                <TextBlock Classes="field" Text="{Binding TextColorLabel}" Margin="0,0,0,12"/>
+                <Grid ColumnDefinitions="Auto,*">
+                    <ItemsControl ItemsSource="{Binding TextSwatches}" HorizontalAlignment="Left">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="6" Width="216"/>
+                                <UniformGrid Columns="6" Width="240"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SwatchOption">
+                                <Button Classes="swatch"
+                                        Classes.selected="{Binding Selected}"
+                                        Background="{Binding Color, Converter={StaticResource HexBrushConverter}}"
+                                        Command="{Binding $parent[UserControl].((vm:TextWallpaperViewModel)DataContext).ChooseTextColorCommand}"
+                                        CommandParameter="{Binding Color}"
+                                        ToolTip.Tip="{Binding Color}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <controls:ColorPicker x:Name="TextColorPicker"
+                                          Grid.Column="1"
+                                          Color="{Binding TextColor, Mode=TwoWay}"
+                                          Theme="{DynamicResource ColorPickerTheme}"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="20" Margin="0,0,0,16">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="section" Text="{Binding ShadowLabel}" Foreground="{DynamicResource Primary}"/>
+                    <TextBlock Classes="muted" Text="{Binding ShadowDescription}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1"
+                              Classes="settings"
+                              IsChecked="{Binding Shadow, Mode=TwoWay}"
+                              OnContent="{Binding OnText}"
+                              OffContent="{Binding OffText}"
+                              VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <Border Classes="card" Padding="20" Margin="0,0,0,16" IsEnabled="{Binding Shadow}">
+            <StackPanel Spacing="0">
+                <TextBlock Classes="field" Text="{Binding ShadowColorLabel}" Margin="0,0,0,12"/>
+                <Grid ColumnDefinitions="Auto,*">
+                    <ItemsControl ItemsSource="{Binding ShadowSwatches}" HorizontalAlignment="Left">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="6" Width="240"/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -84,27 +124,53 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBox Classes="field" Text="{Binding ShadowColor, Mode=TwoWay}" Margin="0,8,0,16" MaxWidth="160" HorizontalAlignment="Left"/>
+                    <controls:ColorPicker x:Name="ShadowColorPicker"
+                                          Grid.Column="1"
+                                          Color="{Binding ShadowColor, Mode=TwoWay}"
+                                          Theme="{DynamicResource ColorPickerTheme}"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Center"/>
+                </Grid>
 
-                    <TextBlock Classes="field" Text="{Binding ShadowBlurLabel}" Margin="0,0,0,8"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Slider Classes="flat" Width="180" Minimum="0" Maximum="50" Value="{Binding ShadowBlur, Mode=TwoWay}" VerticalAlignment="Center"/>
-                        <TextBlock Classes="muted" MinWidth="36" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding ShadowBlur, StringFormat={}{0:0}}"/>
+                <Grid ColumnDefinitions="*,20,*,20,*" Margin="0,16,0,0">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Classes="field" Text="{Binding ShadowBlurLabel}" VerticalAlignment="Center"/>
+                            <TextBlock Classes="value" Text="{Binding ShadowBlur, StringFormat={}{0:0}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider Classes="flat" Minimum="0" Maximum="50" IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding ShadowBlur, Mode=TwoWay}"/>
                     </StackPanel>
-                    <TextBlock Classes="field" Text="{Binding ShadowDepthLabel}" Margin="0,0,0,8"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Slider Classes="flat" Width="180" Minimum="0" Maximum="20" Value="{Binding ShadowDepth, Mode=TwoWay}" VerticalAlignment="Center"/>
-                        <TextBlock Classes="muted" MinWidth="36" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding ShadowDepth, StringFormat={}{0:0}}"/>
+                    <StackPanel Grid.Column="2">
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Classes="field" Text="{Binding ShadowDepthLabel}" VerticalAlignment="Center"/>
+                            <TextBlock Classes="value" Text="{Binding ShadowDepth, StringFormat={}{0:0}}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider Classes="flat" Minimum="0" Maximum="20" IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding ShadowDepth, Mode=TwoWay}"/>
                     </StackPanel>
-                    <TextBlock Classes="field" Text="{Binding ShadowOpacityLabel}" Margin="0,0,0,8"/>
-                    <StackPanel Orientation="Horizontal">
-                        <Slider Classes="flat" Width="180" Minimum="0" Maximum="100" Value="{Binding ShadowOpacity, Mode=TwoWay}" VerticalAlignment="Center"/>
-                        <TextBlock Classes="muted" MinWidth="48" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding ShadowOpacity, StringFormat={}{0:0}%}"/>
+                    <StackPanel Grid.Column="4">
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Classes="field" Text="{Binding ShadowOpacityLabel}" VerticalAlignment="Center"/>
+                            <TextBlock Classes="value" Text="{Binding ShadowOpacity, StringFormat={}{0:0}%}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Slider Classes="flat" Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" Value="{Binding ShadowOpacity, Mode=TwoWay}"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </StackPanel>
-        </Grid>
+        </Border>
 
-        <ToggleSwitch Content="{Binding BorderLabel}" IsChecked="{Binding Border, Mode=TwoWay}" Margin="0,16,0,20"/>
+        <Border Classes="card" Padding="20" Margin="0,0,0,20">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="section" Text="{Binding BorderLabel}"/>
+                    <TextBlock Classes="muted" Text="{Binding BorderDescription}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1"
+                              Classes="settings"
+                              IsChecked="{Binding Border, Mode=TwoWay}"
+                              OnContent="{Binding OnText}"
+                              OffContent="{Binding OffText}"
+                              VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
     </StackPanel>
 </UserControl>

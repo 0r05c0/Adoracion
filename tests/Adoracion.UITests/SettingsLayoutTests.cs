@@ -15,7 +15,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
+using Avalonia.LogicalTree;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -485,6 +487,85 @@ public class SettingsLayoutTests
         Assert.Equal("TopCenter", page.Position);
         Assert.Contains("selected", cells[1].Classes);
         Assert.DoesNotContain("selected", cells[6].Classes);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The text page places size beside opacity, and blur, depth, and opacity on one row.
+    /// Opening the color field shows the saturation square.
+    /// </summary>
+    [AvaloniaFact]
+    public void Text_page_pairs_sliders_and_opens_the_color_picker()
+    {
+        var page = new TextWallpaperViewModel(new MemorySettings());
+        page.FontSize = 118;
+        page.TextAlpha = 100;
+        page.TextColor = "#00FFFF";
+        page.Shadow = true;
+        page.ShadowBlur = 41;
+        page.ShadowDepth = 0;
+        page.ShadowOpacity = 96;
+        var settings = new SettingsViewModel(text: page);
+        settings.SelectedPage = settings.Pages.Single(item => item.Id == "text");
+        var window = new SettingsWindow { DataContext = settings, Width = 1100, Height = 900 };
+        window.Show();
+        window.UpdateLayout();
+
+        var content = Content(window);
+        var labels = content.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
+        Assert.Contains("118", labels);
+        Assert.Contains("100%", labels);
+        Assert.Contains("41", labels);
+        Assert.Contains("96%", labels);
+        Assert.Contains("Add depth and legibility behind overlay text.", labels);
+        Assert.Contains("Add an outline stroke around the overlay text.", labels);
+
+        var font = content.GetVisualDescendants().OfType<Slider>().First(slider => slider.Maximum == 400);
+        var opacity = content.GetVisualDescendants().OfType<Slider>().First(slider => slider.Maximum == 100 && slider.Minimum == 0 && Math.Abs(slider.Value - 100) < 0.1);
+        var fontOrigin = font.TranslatePoint(new Point(0, 0), window)!.Value;
+        var opacityOrigin = opacity.TranslatePoint(new Point(0, 0), window)!.Value;
+        Assert.True(opacityOrigin.X > fontOrigin.X + font.Bounds.Width - 8);
+        Assert.True(Math.Abs(opacityOrigin.Y - fontOrigin.Y) < 8);
+
+        var blur = content.GetVisualDescendants().OfType<Slider>().First(slider => slider.Maximum == 50);
+        var depth = content.GetVisualDescendants().OfType<Slider>().First(slider => slider.Maximum == 20);
+        var shadowOpacity = content.GetVisualDescendants().OfType<Slider>().First(slider => slider.Maximum == 100 && Math.Abs(slider.Value - 96) < 0.1);
+        var blurOrigin = blur.TranslatePoint(new Point(0, 0), window)!.Value;
+        var depthOrigin = depth.TranslatePoint(new Point(0, 0), window)!.Value;
+        var shadowOrigin = shadowOpacity.TranslatePoint(new Point(0, 0), window)!.Value;
+        Assert.True(depthOrigin.X > blurOrigin.X + 40);
+        Assert.True(shadowOrigin.X > depthOrigin.X + 40);
+        Assert.True(Math.Abs(depthOrigin.Y - blurOrigin.Y) < 8);
+        Assert.True(Math.Abs(shadowOrigin.Y - blurOrigin.Y) < 8);
+
+        var swatch = content.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("swatch"));
+        var picker = Assert.Single(content.GetVisualDescendants().OfType<ColorPicker>(), item => item.Name == "TextColorPicker");
+        var swatchOrigin = swatch.TranslatePoint(new Point(0, 0), window)!.Value;
+        var pickerOrigin = picker.TranslatePoint(new Point(0, 0), window)!.Value;
+        Assert.True(pickerOrigin.X > swatchOrigin.X + swatch.Bounds.Width);
+        Assert.Equal("#00FFFF", picker.Color);
+        var field = picker.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_Field");
+        field.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        window.UpdateLayout();
+        Assert.True(picker.IsDropDownOpen);
+        var popup = Assert.Single(window.GetVisualDescendants().OfType<Popup>(), item => item.Name == "PART_Popup" && item.IsOpen);
+        Assert.Contains(window.GetVisualDescendants().OfType<Control>(), control => control.Name == "PART_Sv");
+        Assert.NotNull(popup);
+
+        page.ChooseTextColorCommand.Execute("#FF0000");
+        window.UpdateLayout();
+        Assert.Equal("#FF0000", picker.Color);
+
+        var borderLabel = content.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == "Enable text border");
+        var pageScroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.Extent.Height > viewer.Viewport.Height + 1);
+        var card = borderLabel.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("card"));
+        pageScroll.Offset = new Vector(0, pageScroll.Extent.Height);
+        window.UpdateLayout();
+        var cardTop = card.TranslatePoint(new Point(0, 0), pageScroll)!.Value;
+        var cardBottom = card.TranslatePoint(new Point(0, card.Bounds.Height), pageScroll)!.Value;
+        Assert.True(cardTop.Y >= 0);
+        Assert.True(cardBottom.Y <= pageScroll.Viewport.Height + 1);
+
         window.Close();
     }
 

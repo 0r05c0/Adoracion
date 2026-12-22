@@ -99,6 +99,13 @@ public class TextWallpaperViewModelTests
         Assert.Contains("CenterRight", TextWallpaperViewModel.PositionNames);
         Assert.Contains("#FFFFFF", TextWallpaperViewModel.Palette);
 
+        page.TextColor = "00ffff";
+        Assert.Equal("#00ffff", page.TextColor);
+        Assert.Equal("Add depth and legibility behind overlay text.", page.ShadowDescription);
+        Assert.Equal("Add an outline stroke around the overlay text.", page.BorderDescription);
+        Assert.Equal("On", page.OnText);
+        Assert.Equal("Off", page.OffText);
+
         var store = new FakeSettingsStore();
         var stored = new TextWallpaperViewModel(store);
         stored.Text = "Not yet";

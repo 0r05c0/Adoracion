@@ -139,9 +139,18 @@
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
-    <!-- The miniature keeps a black well. Border.card would paint the light surface over the picture. -->
+    <!-- The miniature keeps a black well. Border.card would paint the light surface over the picture. The stroke is drawn by the bezel on top of the picture. -->
     <Style Selector="Border.card.preview">
         <Setter Property="Background" Value="{DynamicResource AudienceBackground}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <!-- Drawn over the picture so the rounded frame reads as a monitor bezel. -->
+    <Style Selector="Border.preview-bezel">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Radius_Card}"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
     </Style>
     <Style Selector="TextBlock.title">
         <Setter Property="FontSize" Value="{DynamicResource FontSize_Title}"/>
@@ -972,10 +981,11 @@
                         <ContentPresenter Name="PART_LibrarySlot" Content="{TemplateBinding LibraryContent}" MinHeight="160"/>
                         <controls:AspectRatioPanel Grid.Row="1" Ratio="1.777777" Margin="12,0,12,12" IsVisible="{Binding ShowLargePreview, FallbackValue=False}">
                             <Border Name="PART_LibraryPreview" Classes="card preview" Cursor="Hand" ClipToBounds="True">
-                                <Grid>
+                                <Grid ClipToBounds="True">
                                     <views:ImageViewer Name="LibraryPreviewIdle" IsVisible="False"/>
                                     <controls:AudienceCaption Name="LibraryPreviewCaption" IsVisible="False" IsHitTestVisible="False"/>
                                     <controls:VideoSurface Name="LibraryPreviewSurface"/>
+                                    <Border Name="PART_LibraryPreviewBezel" Classes="preview-bezel"/>
                                 </Grid>
                             </Border>
                         </controls:AspectRatioPanel>
@@ -1065,11 +1075,12 @@
                             <Button Name="PART_Next" Classes="player-control" Command="{TemplateBinding NextCommand}">
                                 <PathIcon Data="{DynamicResource SkipNextIcon}" Foreground="{DynamicResource TextPrimary}"/>
                             </Button>
-                            <Border Name="PART_Preview" Classes="card preview" Width="100" Height="56" Margin="16,0,0,0" Cursor="Hand" ClipToBounds="True" IsVisible="{Binding ShowSmallPreview, FallbackValue=True}">
-                                <Grid>
+                            <Border Name="PART_Preview" Classes="card preview" Width="{DynamicResource Size_VisualizerCardWidth}" Height="{DynamicResource Size_VisualizerCardHeight}" Margin="16,0,0,0" Cursor="Hand" ClipToBounds="True" IsVisible="{Binding ShowSmallPreview, FallbackValue=True}">
+                                <Grid ClipToBounds="True">
                                     <views:ImageViewer Name="PreviewIdle" IsVisible="False"/>
                                     <controls:AudienceCaption Name="PreviewCaption" IsVisible="False" IsHitTestVisible="False"/>
                                     <controls:VideoSurface Name="PreviewSurface"/>
+                                    <Border Name="PART_PreviewBezel" Classes="preview-bezel"/>
                                 </Grid>
                             </Border>
                         </StackPanel>

@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Threading;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Media;
 using Adoracion.Core.Remote;
@@ -33,9 +34,13 @@ public sealed class RemoteControlSync
     private readonly IUiScheduler _scheduler;
     private readonly RemotePace _pace = new();
     private readonly Func<long> _clock;
+    private readonly Action<Action> _worker;
     private readonly List<PlaylistItem> _watched = new();
     private readonly List<LibraryTab> _watchedTabs = new();
     private bool _closed;
+    private bool _rowsDirty = true;
+    private bool _libraryDirty = true;
+    private int _publishQueued;
 
     /// <summary>
     /// Watches <paramref name="player"/> and <paramref name="playlist"/> and publishes their session.
@@ -46,13 +51,15 @@ public sealed class RemoteControlSync
     /// <param name="scheduler">Posts a phone command onto the operator thread. Tests pass the inline scheduler.</param>
     /// <param name="clock">Milliseconds for the position pace. Tests pass this. The app uses the tick clock.</param>
     /// <param name="library">The operator library. Phone search uses its tabs.</param>
+    /// <param name="worker">Runs snapshot publish off the operator thread. Tests omit it and publish inline.</param>
     public RemoteControlSync(
         PlayerViewModel player,
         PlaylistViewModel playlist,
         IRemoteControlHost host,
         IUiScheduler scheduler,
         Func<long>? clock = null,
-        LibraryViewModel? library = null)
+        LibraryViewModel? library = null,
+        Action<Action>? worker = null)
     {
         _player = player ?? throw new ArgumentNullException(nameof(player));
         _playlist = playlist ?? throw new ArgumentNullException(nameof(playlist));
@@ -60,6 +67,7 @@ public sealed class RemoteControlSync
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
         _library = library;
         _clock = clock ?? (() => Environment.TickCount64);
+        _worker = worker ?? (work => work());
         _player.PropertyChanged += OnPlayerChanged;
         _playlist.PropertyChanged += OnPlaylistChanged;
         _playlist.Items.CollectionChanged += OnItemsChanged;
@@ -100,8 +108,13 @@ public sealed class RemoteControlSync
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(PlayerViewModel.CurrentTimeMs))
+        {
+            Publish(playheadOnly: true);
+            return;
+        }
+
         if (e.PropertyName is nameof(PlayerViewModel.IsPlaying)
-            or nameof(PlayerViewModel.CurrentTimeMs)
             or nameof(PlayerViewModel.DurationMs)
             or nameof(PlayerViewModel.Volume))
             Publish();
@@ -110,33 +123,48 @@ public sealed class RemoteControlSync
     private void OnPlaylistChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlaylistViewModel.IsEmpty) or nameof(PlaylistViewModel.IsShuffleOn))
+        {
+            _rowsDirty = true;
             Publish();
+        }
     }
 
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         WatchItems();
+        _rowsDirty = true;
         Publish();
     }
 
     private void OnLibraryTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         WatchTabs();
+        _libraryDirty = true;
         Publish();
     }
 
-    private void OnLibraryContentsChanged() => Publish();
+    private void OnLibraryContentsChanged()
+    {
+        _libraryDirty = true;
+        Publish();
+    }
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(LibraryTab.DisplayTitle))
+        {
+            _libraryDirty = true;
             Publish();
+        }
     }
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PlaylistItem.DurationText))
+        if (e.PropertyName is nameof(PlaylistItem.DurationText) or nameof(PlaylistItem.IsCurrent) or nameof(PlaylistItem.IsMissing))
+        {
+            _rowsDirty = true;
             Publish();
+        }
     }
 
     private void WatchItems()
@@ -319,47 +347,111 @@ public sealed class RemoteControlSync
         return _player.DurationMs <= 0;
     }
 
-    private void Publish()
+    private void Publish(bool playheadOnly = false)
     {
         if (_closed)
             return;
 
+        // A playhead tick only needs transport state. Rows and library tabs go out when they change.
+        if (playheadOnly && !_rowsDirty && !_libraryDirty)
+        {
+            var playhead = BuildPlayhead();
+            if (_pace.Accepts(playhead, _clock()))
+                Send(playhead);
+            return;
+        }
+
         var snapshot = Build();
         if (_pace.Accepts(snapshot, _clock()))
-            _host.Publish(snapshot);
+            Send(snapshot);
+    }
+
+    private void Send(RemoteSnapshot snapshot)
+    {
+        if (Interlocked.Exchange(ref _publishQueued, 1) == 1)
+        {
+            _queued = snapshot;
+            return;
+        }
+
+        _worker(() =>
+        {
+            try
+            {
+                if (!_closed)
+                    _host.Publish(snapshot);
+
+                var next = Interlocked.Exchange(ref _queued, null);
+                while (next is not null && !_closed)
+                {
+                    _host.Publish(next);
+                    next = Interlocked.Exchange(ref _queued, null);
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref _publishQueued, 0);
+                var leftover = Volatile.Read(ref _queued);
+                if (leftover is not null && Interlocked.CompareExchange(ref _publishQueued, 1, 0) == 0)
+                    Send(leftover);
+            }
+        });
+    }
+
+    private RemoteSnapshot? _queued;
+
+    private RemoteSnapshot BuildPlayhead()
+    {
+        var picture = Transport();
+        return RemoteSnapshot.Playhead(
+            picture.State,
+            picture.Title,
+            picture.PositionMs,
+            picture.DurationMs,
+            picture.Volume,
+            picture.Shuffle);
     }
 
     private RemoteSnapshot Build()
     {
+        var includeLibrary = _libraryDirty;
         var rows = Rows();
-        var tabs = LibraryTabs();
+        var tabs = includeLibrary ? LibraryTabs() : [];
         var playlists = _playlist.ListSavedPlaylists();
+        _rowsDirty = false;
+        _libraryDirty = false;
+        var picture = Transport();
+        return new RemoteSnapshot(
+            picture.State,
+            picture.Title,
+            picture.PositionMs,
+            picture.DurationMs,
+            picture.Volume,
+            picture.Shuffle,
+            rows,
+            tabs,
+            playlists,
+            includeRows: true,
+            includeLibrary);
+    }
+
+    private (RemotePlaybackState State, string Title, long PositionMs, long DurationMs, int Volume, bool Shuffle) Transport()
+    {
         var volume = _player.Volume;
         var shuffle = _playlist.IsShuffleOn;
         if (_playlist.Items.Count == 0)
-            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, 0, 0, volume, shuffle, rows, tabs, playlists);
+            return (RemotePlaybackState.Stopped, string.Empty, 0, 0, volume, shuffle);
 
         var current = CurrentRow();
         if (current is null)
-            return new RemoteSnapshot(RemotePlaybackState.Stopped, string.Empty, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs, playlists);
+            return (RemotePlaybackState.Stopped, string.Empty, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle);
 
         if (IsImage(current))
-        {
-            return new RemoteSnapshot(
-                RemotePlaybackState.Stopped,
-                current.Title,
-                _player.CurrentTimeMs,
-                _player.DurationMs,
-                volume,
-                shuffle,
-                rows,
-                tabs,
-                playlists);
-        }
+            return (RemotePlaybackState.Stopped, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle);
 
         var playing = _player.IsPlaying && IsAudioOrVideo(current);
         var state = playing ? RemotePlaybackState.Playing : RemotePlaybackState.Paused;
-        return new RemoteSnapshot(state, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle, rows, tabs, playlists);
+        return (state, current.Title, _player.CurrentTimeMs, _player.DurationMs, volume, shuffle);
     }
 
     private List<RemoteRow> Rows()

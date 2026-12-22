@@ -13,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Adoracion.App.Services;
@@ -48,6 +49,7 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
     private string _token = string.Empty;
     private string? _gateway;
     private bool _disposed;
+    private int _startId;
 
     /// <summary>
     /// Reads the saved switch and port. It does not listen. <see cref="StartSaved"/> does that when the operator window opens.
@@ -153,15 +155,19 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
             if (value)
             {
-                if (!TryStart())
+                _enabled = true;
+                _settings.SetSetting(SettingKeys.RemoteEnabled, "true");
+                OnPropertyChanged();
+                BeginStart(failed =>
                 {
+                    if (!failed)
+                        return;
+
                     _enabled = false;
                     _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
                     OnPropertyChanged();
-                    return;
-                }
-
-                _enabled = true;
+                });
+                return;
             }
             else
             {
@@ -215,12 +221,8 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
             OnPropertyChanged(nameof(ShowNoNetworkNotice));
             OnPropertyChanged(nameof(ShowAddress));
             OnPropertyChanged(nameof(ShowQr));
-            if (_listening && !TryStart())
-            {
-                _enabled = false;
-                _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
-                OnPropertyChanged(nameof(IsEnabled));
-            }
+            if (_listening || _enabled)
+                RestartIfListening();
         }
     }
 
@@ -247,12 +249,8 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
             _port = text;
             _settings.SetSetting(SettingKeys.RemotePort, _port);
             OnPropertyChanged();
-            if (_listening && !TryStart())
-            {
-                _enabled = false;
-                _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
-                OnPropertyChanged(nameof(IsEnabled));
-            }
+            if (_listening || _enabled)
+                RestartIfListening();
         }
     }
 
@@ -340,12 +338,15 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         if (!_enabled || _listening || _disposed)
             return;
 
-        if (TryStart())
-            return;
+        BeginStart(failed =>
+        {
+            if (!failed)
+                return;
 
-        _enabled = false;
-        _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
-        OnPropertyChanged(nameof(IsEnabled));
+            _enabled = false;
+            _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
+            OnPropertyChanged(nameof(IsEnabled));
+        });
     }
 
     /// <summary>
@@ -420,13 +421,70 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
 
     partial void OnCaptiveTextChanged(string value) => OnPropertyChanged(nameof(ShowCaptive));
 
-    private bool TryStart()
+    private void RestartIfListening()
     {
-        Shutdown();
+        BeginStart(failed =>
+        {
+            if (!failed)
+                return;
+
+            _enabled = false;
+            _settings.SetSetting(SettingKeys.RemoteEnabled, "false");
+            OnPropertyChanged(nameof(IsEnabled));
+        });
+    }
+
+    private void BeginStart(Action<bool> finished)
+    {
+        var startId = Interlocked.Increment(ref _startId);
+        Shutdown(keepStartId: true);
         if (_disposed)
-            return false;
+        {
+            finished(true);
+            return;
+        }
 
         PublishPageText();
+        OnPropertyChanged(nameof(ShowAccessPointOption));
+        OnPropertyChanged(nameof(CanUseRemoteControl));
+        OnPropertyChanged(nameof(ShowNoNetworkNotice));
+        OnPropertyChanged(nameof(ShowAddress));
+        OnPropertyChanged(nameof(ShowQr));
+
+        if (_accessPointEnabled && !_link.IsStationAssociated && !_link.IsEthernetConnected)
+        {
+            // Wi-Fi Direct can wait several seconds. That wait stays off the operator thread so video can still paint.
+            _ = Task.Run(() =>
+            {
+                WirelessStart point;
+                try
+                {
+                    point = _accessPoint.Start();
+                }
+                catch (Exception)
+                {
+                    point = WirelessStart.Failed("The access point did not start.");
+                }
+
+                _ui.Post(() =>
+                {
+                    if (startId != _startId || _disposed)
+                    {
+                        try { _accessPoint.Stop(); } catch (Exception) { }
+                        return;
+                    }
+
+                    finished(!FinishStart(point));
+                });
+            });
+            return;
+        }
+
+        finished(!FinishStart(null));
+    }
+
+    private bool FinishStart(WirelessStart? started)
+    {
         var port = RemoteCode.PortOrDefault(_port);
         var token = RemoteCode.Token();
         var addresses = new List<string> { "127.0.0.1" };
@@ -436,15 +494,9 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
                 addresses.Add(address);
         }
 
-        OnPropertyChanged(nameof(ShowAccessPointOption));
-        OnPropertyChanged(nameof(CanUseRemoteControl));
-        OnPropertyChanged(nameof(ShowNoNetworkNotice));
-        OnPropertyChanged(nameof(ShowAddress));
-        OnPropertyChanged(nameof(ShowQr));
-        WirelessStart? point = null;
-        if (_accessPointEnabled && !_link.IsStationAssociated && !_link.IsEthernetConnected)
+        WirelessStart? point = started;
+        if (point is not null)
         {
-            point = _accessPoint.Start();
             if (!point.Started || string.IsNullOrEmpty(point.Gateway) || !RemoteCode.IsListenAddress(point.Gateway))
             {
                 AccessPointError = point.Error ?? "The access point did not start.";
@@ -501,8 +553,11 @@ public sealed partial class RemoteSettingsViewModel : ObservableObject, IDisposa
         return true;
     }
 
-    private void Shutdown()
+    private void Shutdown(bool keepStartId = false)
     {
+        if (!keepStartId)
+            Interlocked.Increment(ref _startId);
+
         _listening = false;
         _token = string.Empty;
         _gateway = null;

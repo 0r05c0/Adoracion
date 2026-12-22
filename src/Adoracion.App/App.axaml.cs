@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -301,7 +302,8 @@ namespace Adoracion.App
                             playlist,
                             provider.GetRequiredService<IRemoteControlHost>(),
                             provider.GetRequiredService<IUiScheduler>(),
-                            library: operatorLibrary);
+                            library: operatorLibrary,
+                            worker: work => Task.Run(work));
                         mainWindow.Closed += (_, _) =>
                         {
                             taskbar.Close();
@@ -343,6 +345,7 @@ namespace Adoracion.App
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3)),
                         playPause: transport is null ? null : () => transport.TogglePlayPauseCommand.Execute(null),
                         settings: appearanceStore));
+                    var frames = playback is EnginePlayback ? new LatestVideoFrame() : null;
                     audience.PropertyChanged += (_, change) =>
                     {
                         if (change.PropertyName is nameof(AudienceViewModel.IsVideoVisible)
@@ -352,21 +355,28 @@ namespace Adoracion.App
                             Dispatcher.UIThread.Post(() =>
                             {
                                 if (!audience.IsVideoVisible)
+                                {
+                                    frames?.Cancel();
                                     mediaWindow.VideoSurface?.Clear();
+                                }
+
                                 mainWindow.MatchAudience(audience);
                             });
                     };
-                    if (playback is EnginePlayback engine)
+                    if (playback is EnginePlayback engine && frames is not null)
                     {
                         engine.FrameReady += (_, frame) =>
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                if (!audience.IsVideoVisible)
-                                    return;
+                            frames.Offer(
+                                frame,
+                                work => Dispatcher.UIThread.Post(work),
+                                latest =>
+                                {
+                                    if (!audience.IsVideoVisible)
+                                        return;
 
-                                mediaWindow.VideoSurface?.Present(frame);
-                                mainWindow.Preview?.Present(frame);
-                            });
+                                    mediaWindow.VideoSurface?.Present(latest);
+                                    mainWindow.Preview?.PresentPreview(latest);
+                                });
                     }
 
                     mainWindow.Closed += (_, _) =>

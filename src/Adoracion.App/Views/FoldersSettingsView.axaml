@@ -15,7 +15,9 @@
                                 <TextBox Classes="field"
                                          Classes.invalid="{Binding HasPathError}"
                                          Text="{Binding Path, Mode=TwoWay}"
-                                         IsVisible="{Binding CanEdit}"/>
+                                         IsVisible="{Binding CanEdit}"
+                                         LostFocus="OnHymnsPathLostFocus"
+                                         KeyDown="OnHymnsPathKeyDown"/>
                                 <TextBlock Text="{Binding Path}"
                                            FontWeight="SemiBold"
                                            TextWrapping="Wrap"

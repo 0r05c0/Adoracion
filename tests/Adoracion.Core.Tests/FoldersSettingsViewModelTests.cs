@@ -211,6 +211,7 @@ public class FoldersSettingsViewModelTests
         File.WriteAllBytes(Path.Combine(moved, "moved.mp3"), []);
 
         page.Folders[0].Path = Path.Combine(library.Root, "missing");
+        page.ApplyHymnsCommand.Execute(null);
         Assert.True(page.Folders[0].HasPathError);
         Assert.Equal(FoldersSettingsViewModel.InvalidFolderMessage, page.Folders[0].PathError);
         Assert.Equal(string.Empty, library.Store.GetSetting(SettingKeys.HymnsFolder));
@@ -218,6 +219,7 @@ public class FoldersSettingsViewModelTests
         Assert.False(page.Folders[0].CanDelete);
 
         page.Folders[0].Path = moved;
+        page.ApplyHymnsCommand.Execute(null);
 
         Assert.False(page.Folders[0].HasPathError);
         Assert.Equal(moved, page.Folders[0].Path);
@@ -229,6 +231,26 @@ public class FoldersSettingsViewModelTests
         var again = new FoldersSettingsViewModel(library.Store, library.Dialogs, library.Hymns);
         Assert.Equal(moved, again.Folders[0].Path);
         Assert.False(again.Folders[0].CanDelete);
+    }
+
+    /// <summary>
+    /// Typing a parent folder does not save it. The path is stored only when the edit is applied.
+    /// </summary>
+    [Fact]
+    public void Hymns_path_is_not_saved_until_the_edit_is_applied()
+    {
+        using var library = TempFolders.Create();
+        var page = library.Page;
+        var parent = library.Root;
+
+        page.Folders[0].Path = parent;
+
+        Assert.Equal(string.Empty, library.Store.GetSetting(SettingKeys.HymnsFolder));
+
+        page.ApplyHymnsCommand.Execute(null);
+
+        Assert.Equal(parent, library.Store.GetSetting(SettingKeys.HymnsFolder));
+        Assert.Equal(parent, page.Folders[0].Path);
     }
 
     /// <summary>

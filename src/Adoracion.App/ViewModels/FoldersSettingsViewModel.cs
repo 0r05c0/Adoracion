@@ -175,7 +175,6 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
         Folders = new ObservableCollection<MediaFolderRow> { Row(_hymnsPath, canDelete: false) };
         if (!IsFolder(_hymnsPath))
             Folders[0].SetPathError(InvalidMessage);
-        Folders[0].PropertyChanged += OnHymnsRowChanged;
         foreach (var path in MediaFolderList.Read(_settings))
         {
             if (UserCount >= MaxUserFolders || Contains(path))
@@ -293,7 +292,14 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
             return;
 
         Folders[0].Path = folder;
+        ApplyHymnsPath();
     }
+
+    /// <summary>
+    /// Saves the hymns path after the operator finishes editing it. An invalid path stays on the row and is not stored.
+    /// </summary>
+    [RelayCommand]
+    private void ApplyHymns() => ApplyHymnsPath();
 
     private MediaFolderRow Row(string path, bool canDelete) =>
         new(path, canDelete, DetailFor(path));
@@ -358,13 +364,9 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
         MediaFolderList.Write(_settings, Folders.Where(row => row.CanDelete).Select(row => row.Path).ToArray());
 
     /// <summary>
-    /// Stops listening for language changes and for edits to the hymns path.
+    /// Stops listening for language changes.
     /// </summary>
-    public void Dispose()
-    {
-        Folders[0].PropertyChanged -= OnHymnsRowChanged;
-        _languageWatch.Dispose();
-    }
+    public void Dispose() => _languageWatch.Dispose();
 
     private void RefreshLabels()
     {
@@ -389,12 +391,6 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     {
         var saved = _settings.GetSetting(SettingKeys.HymnsFolder, string.Empty);
         return string.IsNullOrWhiteSpace(saved) ? hymnsFolder : saved.Trim();
-    }
-
-    private void OnHymnsRowChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MediaFolderRow.Path))
-            ApplyHymnsPath();
     }
 
     private void ApplyHymnsPath()

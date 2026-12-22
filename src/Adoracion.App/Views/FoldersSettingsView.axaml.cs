@@ -11,6 +11,9 @@
  */
 
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Views;
 
@@ -25,5 +28,23 @@ public partial class FoldersSettingsView : UserControl
     public FoldersSettingsView()
     {
         InitializeComponent();
+    }
+
+    // A prefix such as /tmp is already a folder, so the path is saved only after the edit ends.
+    private void OnHymnsPathLostFocus(object? sender, RoutedEventArgs e) => ApplyHymnsPath();
+
+    private void OnHymnsPathKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        ApplyHymnsPath();
+        e.Handled = true;
+    }
+
+    private void ApplyHymnsPath()
+    {
+        if (DataContext is FoldersSettingsViewModel page)
+            page.ApplyHymnsCommand.Execute(null);
     }
 }

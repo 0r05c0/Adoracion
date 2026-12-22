@@ -16,7 +16,7 @@ using Avalonia.Controls;
 namespace Adoracion.App.Controls;
 
 /// <summary>
-/// One transport bar. <see cref="Scale"/> is a fraction of the theme height, drawn from the bottom.
+/// One transport bar. <see cref="Scale"/> is a fraction of the theme height, drawn from the vertical center.
 /// </summary>
 public class LevelBar : Decorator
 {
@@ -58,7 +58,8 @@ public class LevelBar : Decorator
             scale = 1;
 
         var height = finalSize.Height * scale;
-        child.Arrange(new Rect(0, finalSize.Height - height, finalSize.Width, height));
+        var y = (finalSize.Height - height) / 2;
+        child.Arrange(new Rect(0, y, finalSize.Width, height));
         return finalSize;
     }
 }

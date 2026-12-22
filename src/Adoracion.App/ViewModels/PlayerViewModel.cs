@@ -97,10 +97,27 @@ namespace Adoracion.App.ViewModels
         /// </summary>
         public IReadOnlyList<LevelMark> CardBars => _cardBars;
 
+        private bool _showsRemaining = true;
+
         /// <summary>
-        /// Gets the time still to play, in the transport format.
+        /// Gets the time still to play, in the transport format, with a leading minus.
         /// </summary>
-        public string RemainingText => TimeText.Format(DurationMs - CurrentTimeMs);
+        public string RemainingText => "-" + TimeText.Format(DurationMs - CurrentTimeMs);
+
+        /// <summary>
+        /// Gets the time shown on the transport card. The card starts on the time still to play.
+        /// </summary>
+        public string CardTimeText => _showsRemaining ? RemainingText : CurrentTimeText;
+
+        /// <summary>
+        /// Switches the transport card between the time still to play and the time already played.
+        /// </summary>
+        [RelayCommand]
+        private void ToggleCardTime()
+        {
+            _showsRemaining = !_showsRemaining;
+            OnPropertyChanged(nameof(CardTimeText));
+        }
 
         /// <summary>
         /// Gets whether the mini player is the window in front. The window code shows and hides the card.
@@ -228,6 +245,7 @@ namespace Adoracion.App.ViewModels
 
                     OnPropertyChanged(nameof(CurrentTimeText));
                     OnPropertyChanged(nameof(RemainingText));
+                    OnPropertyChanged(nameof(CardTimeText));
                 }
             }
         }
@@ -246,6 +264,7 @@ namespace Adoracion.App.ViewModels
                 {
                     OnPropertyChanged(nameof(DurationText));
                     OnPropertyChanged(nameof(RemainingText));
+                    OnPropertyChanged(nameof(CardTimeText));
                     OnPropertyChanged(nameof(SeekMaximumMs));
                 }
             }

@@ -33,7 +33,7 @@ The app loads Fluent, then the icons, then `DarkTheme.axaml`, then one override.
 3. Delete every section you do not want to change. A missing key falls back to the dark base.
 4. Restart is not required after story 27. Choosing the theme applies it. Until the picker lands in story 31, a test or a saved setting named `ThemeName` and `ThemeMode` selects it.
 
-Changing a color in section 2 recolors the app. The brushes in section 3 follow those colors, so you do not copy section 3 unless you want a brush that does not follow the palette. The audience gradient `DisplayInfoBackground` is one of those.
+Changing a color in section 2 recolors the app. The brushes in section 3 follow those colors, so you do not copy section 3 unless you want a brush that does not follow the palette. The transport card gradient `DisplayInfoBackground` is one of those.
 
 Avalonia 12 does not allow a `ControlTheme` as a direct child of the root `<Styles>`. Put layout templates in `<Styles.Resources>`, as the sample skin does.
 
@@ -79,7 +79,7 @@ Views use these names, not the palette names. Each brush follows the palette, ex
 | `MissingForeground` | `Palette_MissingForeground` | Text on those rows |
 | `VisualizerBar` | `Palette_Primary` | The bars in the transport card |
 | `MiniVisualizerBar` | `Palette_OnPrimary` | The three bars on the playing playlist row |
-| `DisplayInfoBackground` | a gradient, not the palette | Audience display info. Dark runs `#02003A` to `#00000e`. Light runs `#000000` to `#026957`. |
+| `DisplayInfoBackground` | a gradient, not the palette | The transport visualizer card. Dark runs `#02003A` to `#00000e`. Light runs `#000000` to `#026957`. |
 | `PrimaryColor` | the primary color, for animation | Motion that needs a color rather than a brush |
 | `OnPrimaryColor` | the on-primary color | The same, for content on primary |
 | `TextSecondaryColor` | the soft text color | The same, for secondary text |
@@ -147,10 +147,10 @@ A window asks for a look by adding a class, for example `Classes="pill"`. You ca
 | `ListBoxItem.preview` | A short row in a dialog |
 | `ListBoxItem.settings-nav` | A settings page in the sidebar. The selected row uses `Primary` for the text and the icon, in semibold, with no fill. The pointer fills the row with `Primary` and `OnPrimary` |
 | `Border.column-header` and `TextBlock.column-header` | Playlist column titles, and the shortcut table headings |
-| `Border.card` | The splash card, the settings cards, and the transport level card |
+| `Border.card` | The splash card and the settings cards |
 | `Border.card.preview` | The transport miniature. The fill stays `AudienceBackground`, so a light card color does not cover the picture |
 | `Border.keycap` | A key name on the playback shortcut list |
-| `LevelBar.level-bar` | One bar in the transport card. `Scale` comes from each `CardBars` item |
+| `LevelBar.level-bar` | One bar in the transport card. `Scale` comes from each `CardBars` item. The fill grows from the vertical center |
 | `Border.mini-level-bar` | One of the three bars on the playing playlist row. Add `a`, `b`, or `c` for that bar's animation |
 | `Border.icon-field` | A settings dropdown with a leading icon |
 | `Border.monitor` | The overlay-position grid |
@@ -175,7 +175,7 @@ Bindings use the names below. Renaming one breaks skins that already use it.
 | --- | --- | --- | --- |
 | `OperatorLayout` | `OperatorLayoutTheme` | `PART_TitleBarSlot`, `PART_LibrarySlot`, `PART_PlaylistSlot`, `PART_TransportSlot` | `TitleBarContent`, `LibraryContent`, `PlaylistContent`, `TransportContent` |
 | `TitleBar` | `TitleBarTheme` | `PART_DragArea`, `PART_Logo`, `PART_DisplayPicker`, `PART_Settings`, `PART_Minimize`, `PART_Maximize`, `PART_Close` | `MinimizeCommand`, `MaximizeCommand`, `CloseCommand`, `OpenSettingsCommand`, `Screens`, `SelectedScreen` |
-| `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_NowPlaying`, `PART_Levels`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute`, `PART_MiniPlayer` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `RemainingText`, `CardBars`, `Volume`, `IsMuted`, `ToggleMuteCommand`, `ShowMiniPlayerCommand`, `MiniPlayerTip`, `NowPlayingTitle`. Previous and next are `PreviousCommand` and `NextCommand` on the control. `PART_NowPlaying` is the playing file name, between the seek bar and the visualizer. It is empty while playback is stopped. `PART_Levels` is the card with the time remaining and the bars. Each `CardBars` item has `Scale`. A playlist row that is playing binds `ShowsBars` in place of `Index`. The three bars animate in the theme. `PART_MiniPlayer` is the last control in the right-hand cluster and opens the mini player. |
+| `TransportBar` | `TransportBarTheme` | `PART_Seek`, `PART_NowPlaying`, `PART_Levels`, `PART_Preview`, `PART_Previous`, `PART_PlayPause`, `PART_Stop`, `PART_Next`, `PART_Volume`, `PART_Mute`, `PART_MiniPlayer` | `TogglePlayPauseCommand`, `StopCommand`, `IsPlaying`, `CurrentTimeMs`, `DurationMs`, `CurrentTimeText`, `DurationText`, `RemainingText`, `CardTimeText`, `ToggleCardTimeCommand`, `CardBars`, `Volume`, `IsMuted`, `ToggleMuteCommand`, `ShowMiniPlayerCommand`, `MiniPlayerTip`, `NowPlayingTitle`. Previous and next are `PreviousCommand` and `NextCommand` on the control. `PART_NowPlaying` is the playing file name, between the seek bar and the visualizer. It is empty while playback is stopped. `PART_Levels` is the card with the card time and the bars. It uses `DisplayInfoBackground`. The bars grow from the center. A click anywhere on the card runs `ToggleCardTimeCommand`, which switches `CardTimeText` between the time already played and the time still to play. Each `CardBars` item has `Scale`. A playlist row that is playing binds `ShowsBars` in place of `Index`. The three bars animate in the theme. `PART_MiniPlayer` is the last control in the right-hand cluster and opens the mini player. |
 | `MiniPlayer` | `MiniPlayerTheme` | `PART_DragArea`, `PART_Count`, `PART_Rows`, `PART_NowPlaying`, `PART_Seek`, `PART_Elapsed`, `PART_Duration`, `PART_Return`, `PART_Previous`, `PART_PlayPause`, `PART_Next`, `PART_Shuffle` | `TogglePlayPauseCommand`, `IsPlaying`, `CurrentTimeMs`, `SeekMaximumMs`, `CurrentTimeText`, `DurationText`, `ShowOperatorCommand`, `RestoreTip`. Playlist values are on the control: `Items`, `SelectedItem`, `NowPlayingTitle`, `CountText`, `EmptyText`, `IsEmpty`, `IsShuffleOn`, `PreviousCommand`, `NextCommand`. A row has `Index`, `Title`, `DurationText`, `ShowsBars`, and `IsMissing`. `ShowsBars` hides the index and shows the three animated bars. There is no artist and no album. |
 | `PlaylistToolbar` | `PlaylistToolbarTheme` | `PART_Title`, `PART_Open`, `PART_Save`, `PART_Crossfade`, `PART_Shuffle`, `PART_Clear` | `TitleText`, `OpenPlaylistCommand`, `SavePlaylistCommand`, `OpenTip`, `SaveTip`, `IsCrossfadeOn`, `CrossfadeText`, `CrossfadeTip`, `IsShuffleOn`, `ShuffleText`, `ShuffleTip`, `ClearCommand`, `ClearText`, `ClearTip` |
 | `PlaylistFileDialog` | `PlaylistFileDialogTheme` | `PART_Title`, `PART_Close`, `PART_NameLabel`, `PART_Name`, `PART_ClearName`, `PART_Selector`, `PART_Delete`, `PART_Duplicate`, `PART_ItemsLabel`, `PART_Preview`, `PART_Cancel`, `PART_Accept` | `TitleText`, `IsSaveMode`, `IsOpenMode`, `NameLabel`, `Name`, `NameTaken`, `NamePlaceholder`, `ClearNameCommand`, `FilteredNames`, `SelectedName`, `FilterText`, `SelectPlaceholder`, `DeleteCommand`, `DeleteTip`, `DuplicateText`, `ItemsLabel`, `Preview`, `RemovePreviewCommand`, `RemoveTip`, `CancelText`, `AcceptText`, `AcceptCommand`. A preview row has `Title`. |

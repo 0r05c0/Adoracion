@@ -763,7 +763,8 @@ public class RemoteControlTests
             failed);
         failedPage.IsAccessPointEnabled = true;
         failedPage.IsEnabled = true;
-        await WaitUntil(() => failedPage.AccessPointError == "No radio");
+        // The error is written before the host starts and before the page QR is drawn.
+        await WaitUntil(() => failedPage.AccessPointError == "No radio" && failedPage.QrPng is not null);
 
         Assert.Equal("No radio", failedPage.AccessPointError);
         Assert.NotNull(failedPage.QrPng);

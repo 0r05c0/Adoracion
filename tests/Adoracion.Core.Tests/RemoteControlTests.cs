@@ -306,6 +306,8 @@ public class RemoteControlTests
                 "/command",
                 new StringContent("{\"command\":\"seek\",\"positionMs\":12000}", Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.NoContent, posted.StatusCode);
+            // The host answers 204 before it raises CommandReceived.
+            await WaitUntil(() => received is not null);
             Assert.Equal(RemoteCommandKind.Seek, received!.Kind);
             Assert.Equal(12_000, received.PositionMs);
             var ignored = await authed.PostAsync(

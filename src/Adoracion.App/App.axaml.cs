@@ -118,7 +118,8 @@ namespace Adoracion.App
                     Array.Empty<string>(),
                     provider.GetRequiredService<Translations>(),
                     MediaFolderList.Read(provider.GetRequiredService<ISettingsStore>()),
-                    provider.GetRequiredService<IDriveSource>());
+                    provider.GetRequiredService<IDriveSource>(),
+                    provider.GetRequiredService<IUiScheduler>());
             });
             services.AddSingleton<PlaylistSession>();
             services.AddTransient<PlaylistViewModel>();

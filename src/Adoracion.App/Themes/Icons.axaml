@@ -53,4 +53,5 @@
     <StreamGeometry x:Key="CornerArrowIcon">M18,4 L12,7 L14.2,9.2 L7,16.4 L9.6,19 L16.8,11.8 L19,14 Z</StreamGeometry>
     <StreamGeometry x:Key="ReturnArrowIcon">M6,20 L12,17 L9.8,14.8 L17,7.6 L14.4,5 L7.2,12.2 L5,10 Z</StreamGeometry>
     <StreamGeometry x:Key="ShuffleIcon">M2,7 H8 L12,12 H16 V9 L21,13 L16,17 V14 H11 L7,9 H2 Z M2,17 H8 L12,12 H16 V15 L21,11 L16,7 V10 H11 L7,15 H2 Z</StreamGeometry>
+    <StreamGeometry x:Key="LoadingIcon">M 12 2 A 10 10 0 1 1 2 12</StreamGeometry>
 </ResourceDictionary>

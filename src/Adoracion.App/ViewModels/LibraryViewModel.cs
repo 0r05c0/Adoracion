@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,11 +26,12 @@ using Adoracion.Core.Interfaces;
 using Adoracion.Core.Library;
 using Adoracion.Core.Localization;
 using Adoracion.Core.Media;
+using Adoracion.Core.Scheduling;
 
 namespace Adoracion.App.ViewModels;
 
 /// <summary>
-/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. The hymns tab lists the hymns folder. Each saved media folder is its own tab. It does not reference Avalonia.
+/// Library tabs, search, favorites, play, and reveal. The USB tab is present only while a flash drive is connected. More than one stick adds a picker on that tab. The hymns tab lists the hymns folder. Each saved media folder is its own tab. A tab scans its folder when it is focused. It does not reference Avalonia.
 /// </summary>
 public partial class LibraryViewModel : ObservableObject
 {
@@ -60,12 +62,15 @@ public partial class LibraryViewModel : ObservableObject
     private readonly LibraryTab _favoritesTab;
     private readonly Translations? _translations;
     private readonly DriveList? _drives;
+    private readonly IUiScheduler _scheduler;
+    private readonly Dictionary<LibraryTab, TaskCompletionSource> _loads = new();
+    private readonly Dictionary<LibraryTab, int> _loadGenerations = new();
     private LibraryTab? _usbTab;
     private bool _drivePresent;
     private bool _acceptDriveArrival;
 
     /// <summary>
-    /// Creates the library and loads the hymns folder.
+    /// Creates the library tabs. The focused tab scans after this returns.
     /// </summary>
     /// <param name="playback">Plays a chosen row.</param>
     /// <param name="favorites">Persists the favorite flag.</param>
@@ -78,6 +83,7 @@ public partial class LibraryViewModel : ObservableObject
     /// <param name="translations">Tab and search text. Tests omit it.</param>
     /// <param name="mediaFolders">Extra folders from settings. Each one that exists opens its own tab. Those files stay off the hymns tab.</param>
     /// <param name="drives">External volumes. Tests pass a snapshot. Null leaves the USB tab hidden.</param>
+    /// <param name="scheduler">Posts a finished scan onto the operator thread. Tests omit it.</param>
     public LibraryViewModel(
         IPlaybackService playback,
         IFavoriteStore favorites,
@@ -89,7 +95,8 @@ public partial class LibraryViewModel : ObservableObject
         IReadOnlyList<string> configuredFolders,
         Translations? translations = null,
         IReadOnlyList<string>? mediaFolders = null,
-        IDriveSource? drives = null)
+        IDriveSource? drives = null,
+        IUiScheduler? scheduler = null)
     {
         _playback = playback ?? throw new ArgumentNullException(nameof(playback));
         _favorites = favorites ?? throw new ArgumentNullException(nameof(favorites));
@@ -102,17 +109,18 @@ public partial class LibraryViewModel : ObservableObject
         _configuredFolders = configuredFolders ?? Array.Empty<string>();
         _translations = translations;
         _drives = drives is null ? null : new DriveList(drives);
+        _scheduler = scheduler ?? new ImmediateScheduler();
 
         var hymnsPath = new HymnLibraryLocation().Resolve(_musicRoot, _legacyFolder, _ => true);
         var customFolders = DistinctCustomFolders(mediaFolders, hymnsPath);
-        var hymns = MarkFavorites(ListHymns(hymnsPath, customFolders));
-        Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, hymns, canClose: false)
+        Tabs.Add(new LibraryTab(HymnsTitle, hymnsPath, Array.Empty<MediaFile>(), canClose: false)
         {
             DisplayTitle = Text("Tab_Hymns", HymnsTitle)
         });
         _favoritesTab = new LibraryTab(FavoritesTitle, folder: null, Array.Empty<MediaFile>(), canClose: false)
         {
-            DisplayTitle = Text("Tab_Favorites", FavoritesTitle)
+            DisplayTitle = Text("Tab_Favorites", FavoritesTitle),
+            IsLoaded = true
         };
         Tabs.Add(_favoritesTab);
         ApplyDrive(ReadVolume(), selectOnArrival: false);
@@ -129,6 +137,41 @@ public partial class LibraryViewModel : ObservableObject
         _ = new LanguageWatch(_translations, RefreshLabels);
     }
 
+    /// <summary>
+    /// Starts a scan for <paramref name="tab"/> if it has not loaded yet. The phone library list calls this so a tab the operator has not opened still publishes its files.
+    /// </summary>
+    /// <param name="tab">The tab to scan.</param>
+    public void EnsureLoaded(LibraryTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        StartLoad(tab);
+    }
+
+    /// <summary>
+    /// Completes when the focused tab has finished scanning.
+    /// </summary>
+    public Task WhenSelectedTabLoadedAsync()
+    {
+        if (SelectedTab is null || SelectedTab.IsLoaded)
+            return Task.CompletedTask;
+
+        StartLoad(SelectedTab);
+        return LoadState(SelectedTab).Task;
+    }
+
+    /// <summary>
+    /// Waits until the focused tab has finished scanning. Tests call this after construction and after a tab change.
+    /// </summary>
+    public void WaitForSelectedTab()
+    {
+        var end = Environment.TickCount64 + 10_000;
+        while (SelectedTab is { IsLoaded: false } or { IsLoading: true } && Environment.TickCount64 < end)
+            Thread.Sleep(5);
+
+        if (SelectedTab is { IsLoaded: false } or { IsLoading: true })
+            throw new TimeoutException("The focused library tab did not finish loading.");
+    }
+
     /// <summary>Gets the search box placeholder.</summary>
     public string SearchPlaceholder => Text("Placeholder_SearchLibrary", "Search library...");
 
@@ -138,8 +181,20 @@ public partial class LibraryViewModel : ObservableObject
     /// <summary>Gets the empty text for the favorites tab.</summary>
     public string EmptyFavoritesText => Text("Label_FavoritesEmpty", "Your favorites list is empty.");
 
+    /// <summary>Gets whether the focused tab is scanning.</summary>
+    public bool IsLoading => SelectedTab?.IsLoading == true;
+
+    /// <summary>Gets the loading label shown while the focused tab scans.</summary>
+    public string LoadingText => Text("Opening_Message", "Loading...");
+
     /// <summary>Gets whether the visible list has no rows.</summary>
-    public bool IsEmpty => Visible.Count == 0;
+    public bool IsEmpty => !IsLoading && Visible.Count == 0;
+
+    /// <summary>Gets whether the empty-state panel is on screen.</summary>
+    public bool ShowEmpty => IsEmpty;
+
+    /// <summary>Gets whether the hymn rows are on screen.</summary>
+    public bool ShowRows => !IsLoading && Visible.Count > 0;
 
     /// <summary>Gets the empty text for the selected tab.</summary>
     public string VisibleEmptyText =>
@@ -245,7 +300,7 @@ public partial class LibraryViewModel : ObservableObject
         var tab = OpenFolderTab(folder, refreshFavorites: false);
         if (IsNestedUnderHymns(folder))
             RescanHymns();
-        else
+        else if (tab is { IsLoaded: true })
             RebuildFavorites();
 
         if (tab is not null)
@@ -282,6 +337,7 @@ public partial class LibraryViewModel : ObservableObject
             SelectedTab = Tabs[0];
 
         Tabs.Remove(tab);
+        ForgetLoad(tab);
         if (nested)
             RescanHymns();
         else
@@ -431,6 +487,9 @@ public partial class LibraryViewModel : ObservableObject
         RefreshVisible();
         OnPropertyChanged(nameof(VisibleEmptyText));
         OnPropertyChanged(nameof(IsFavoritesSelected));
+        NotifyLoadState();
+        if (value is not null)
+            StartLoad(value);
     }
 
     private List<MediaFile> MarkFavorites(IReadOnlyList<MediaFile> files)
@@ -502,16 +561,21 @@ public partial class LibraryViewModel : ObservableObject
             return;
         }
 
-        foreach (var file in SelectedTab.Files)
+        if (!SelectedTab.IsLoading)
         {
-            if (string.IsNullOrWhiteSpace(Search)
-                || (file.Name ?? string.Empty).Contains(Search, StringComparison.OrdinalIgnoreCase))
+            foreach (var file in SelectedTab.Files)
             {
-                Visible.Add(file);
+                if (string.IsNullOrWhiteSpace(Search)
+                    || (file.Name ?? string.Empty).Contains(Search, StringComparison.OrdinalIgnoreCase))
+                {
+                    Visible.Add(file);
+                }
             }
         }
 
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowEmpty));
+        OnPropertyChanged(nameof(ShowRows));
     }
 
     private bool IsOpen(string folder) =>
@@ -523,11 +587,10 @@ public partial class LibraryViewModel : ObservableObject
         if (existing is not null)
             return existing.CanClose ? existing : null;
 
-        var files = MarkFavorites(_scanner.Scan(new[] { folder }));
-        var tab = new LibraryTab(FolderTitle(folder), folder, files, canClose: true);
+        var tab = new LibraryTab(FolderTitle(folder), folder, Array.Empty<MediaFile>(), canClose: true);
         Tabs.Add(tab);
-        if (refreshFavorites)
-            RebuildFavorites();
+        if (refreshFavorites && ReferenceEquals(SelectedTab, tab))
+            StartLoad(tab);
 
         return tab;
     }
@@ -623,19 +686,14 @@ public partial class LibraryViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(hymns.Folder))
             return;
 
-        var custom = new List<string>();
-        foreach (var tab in Tabs)
-        {
-            if (tab.CanClose && tab.Folder is not null)
-                custom.Add(tab.Folder);
-        }
+        if (!hymns.IsLoaded && !hymns.IsLoading)
+            return;
 
-        var files = MarkFavorites(ListHymns(hymns.Folder, custom));
+        hymns.IsLoaded = false;
+        hymns.IsLoading = false;
         hymns.Files.Clear();
-        hymns.Files.AddRange(files);
-        RebuildFavorites();
-        if (ReferenceEquals(SelectedTab, hymns))
-            RefreshVisible();
+        _loads.Remove(hymns);
+        StartLoad(hymns);
     }
 
     private static string FolderTitle(string folder)
@@ -731,11 +789,14 @@ public partial class LibraryViewModel : ObservableObject
             if (!string.IsNullOrEmpty(_usbTab.Folder) && !_paths.Equals(_usbTab.Folder, volume.Root))
                 _scanner.Invalidate(_usbTab.Folder);
 
+            ForgetLoad(_usbTab);
             Tabs.Remove(_usbTab);
         }
 
-        var files = MarkFavorites(_scanner.Scan(new[] { volume.Root }));
-        _usbTab = new LibraryTab(UsbTitle, volume.Root, files, canClose: false)
+        if (!string.IsNullOrEmpty(volume.Root))
+            _scanner.Invalidate(volume.Root);
+
+        _usbTab = new LibraryTab(UsbTitle, volume.Root, Array.Empty<MediaFile>(), canClose: false)
         {
             DisplayTitle = Text("Tab_USB", UsbTitle),
             DriveChoices = _drives?.Drives ?? [],
@@ -745,8 +806,8 @@ public partial class LibraryViewModel : ObservableObject
         Tabs.Insert(favoritesIndex + 1, _usbTab);
         if (wasSelected)
             SelectedTab = _usbTab;
-
-        RebuildFavorites();
+        else
+            RebuildFavorites();
     }
 
     private void RemoveUsbTab()
@@ -760,6 +821,7 @@ public partial class LibraryViewModel : ObservableObject
         if (ReferenceEquals(SelectedTab, _usbTab))
             SelectedTab = Tabs[0];
 
+        ForgetLoad(_usbTab);
         Tabs.Remove(_usbTab);
         _usbTab = null;
         RebuildFavorites();
@@ -783,7 +845,110 @@ public partial class LibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(VisibleEmptyText));
         OnPropertyChanged(nameof(OpenInExplorerLabel));
         OnPropertyChanged(nameof(AddToPlaylistTip));
+        OnPropertyChanged(nameof(LoadingText));
     }
 
     private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+
+    private TaskCompletionSource LoadState(LibraryTab tab)
+    {
+        if (_loads.TryGetValue(tab, out var existing))
+            return existing;
+
+        var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _loads[tab] = created;
+        if (tab.IsLoaded)
+            created.TrySetResult();
+
+        return created;
+    }
+
+    private void StartLoad(LibraryTab tab)
+    {
+        if (tab.IsLoaded || tab.IsLoading)
+            return;
+
+        if (ReferenceEquals(tab, _favoritesTab) || string.IsNullOrWhiteSpace(tab.Folder))
+        {
+            tab.IsLoaded = true;
+            LoadState(tab).TrySetResult();
+            return;
+        }
+
+        tab.IsLoading = true;
+        NotifyLoadState();
+        if (ReferenceEquals(SelectedTab, tab))
+            RefreshVisible();
+
+        var generation = NextGeneration(tab);
+        var folder = tab.Folder;
+        var hymnsPath = Tabs.First(candidate => candidate.IsHymns).Folder;
+        var custom = CustomFolders();
+        var hymns = tab.IsHymns;
+        _ = Task.Run(() => ScanTab(folder!, hymns, hymnsPath, custom))
+            .ContinueWith(scan => _scheduler.Post(() => FinishLoad(tab, generation, scan)), TaskScheduler.Default);
+    }
+
+    private List<MediaFile> ScanTab(string folder, bool hymns, string? hymnsPath, IReadOnlyList<string> custom)
+    {
+        if (hymns && !string.IsNullOrWhiteSpace(hymnsPath))
+            return ListHymns(hymnsPath, custom);
+
+        return _scanner.Scan(new[] { folder }).ToList();
+    }
+
+    private void FinishLoad(LibraryTab tab, int generation, Task<List<MediaFile>> scan)
+    {
+        if (!Tabs.Contains(tab) || !_loadGenerations.TryGetValue(tab, out var current) || current != generation)
+            return;
+
+        tab.IsLoading = false;
+        tab.Files.Clear();
+        if (!scan.IsFaulted && !scan.IsCanceled)
+            tab.Files.AddRange(MarkFavorites(scan.Result));
+
+        RebuildFavorites();
+        if (ReferenceEquals(SelectedTab, tab))
+        {
+            RefreshVisible();
+            NotifyLoadState();
+        }
+
+        tab.IsLoaded = true;
+        LoadState(tab).TrySetResult();
+    }
+
+    private int NextGeneration(LibraryTab tab)
+    {
+        var generation = _loadGenerations.TryGetValue(tab, out var current) ? current + 1 : 1;
+        _loadGenerations[tab] = generation;
+        return generation;
+    }
+
+    private void ForgetLoad(LibraryTab tab)
+    {
+        _loads.Remove(tab);
+        _loadGenerations.Remove(tab);
+    }
+
+    private List<string> CustomFolders()
+    {
+        var custom = new List<string>();
+        foreach (var tab in Tabs)
+        {
+            if (tab.CanClose && tab.Folder is not null)
+                custom.Add(tab.Folder);
+        }
+
+        return custom;
+    }
+
+    private void NotifyLoadState()
+    {
+        OnPropertyChanged(nameof(IsLoading));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ShowEmpty));
+        OnPropertyChanged(nameof(ShowRows));
+        OnPropertyChanged(nameof(LoadingText));
+    }
 }

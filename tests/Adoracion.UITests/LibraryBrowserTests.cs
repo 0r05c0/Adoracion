@@ -71,7 +71,9 @@ public class LibraryBrowserTests
                 new HymnLibraryScanner(MediaPathComparer.ForCurrentSystem()),
                 music,
                 Path.Combine(root, "Hymns"),
-                Array.Empty<string>());
+                Array.Empty<string>(),
+                scheduler: new AvaloniaUiScheduler());
+            LibraryWait.UntilLoaded(viewModel);
             Assert.Contains(viewModel.Visible, row => row.Name == "sunday.mp3");
 
             var window = new MainWindow { DataContext = new object(), Width = 900, Height = 600 };
@@ -135,6 +137,7 @@ public class LibraryBrowserTests
         Assert.False(star.IsVisible);
 
         empty.ViewModel.SelectedTab = empty.ViewModel.Tabs[1];
+        LibraryWait.UntilLoaded(empty.ViewModel);
         Assert.False(folder.IsVisible);
         Assert.True(star.IsVisible);
         window.Close();
@@ -181,6 +184,8 @@ public class LibraryBrowserTests
         Assert.Single(tabs.GetVisualDescendants().OfType<PathIcon>(), icon => icon.IsVisible);
 
         shown.ViewModel.SelectedTab = shown.ViewModel.Tabs.Single(tab => tab.IsUsb);
+        LibraryWait.UntilLoaded(shown.ViewModel);
+        window.UpdateLayout();
         var rows = library.FindControl<ListBox>("LibraryRows")!;
         Assert.True(rows.IsVisible);
         Assert.Equal(1, rows.ItemCount);
@@ -213,7 +218,9 @@ public class LibraryBrowserTests
                 music,
                 Path.Combine(_root, "Hymns"),
                 Array.Empty<string>(),
-                drives: drives);
+                drives: drives,
+                scheduler: new AvaloniaUiScheduler());
+            LibraryWait.UntilLoaded(ViewModel);
         }
 
         public LibraryViewModel ViewModel { get; }

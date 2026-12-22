@@ -12,6 +12,7 @@
 
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Drives;
@@ -29,6 +30,50 @@ namespace Adoracion.Core.Tests;
 /// </summary>
 public class LibraryViewModelTests
 {
+    /// <summary>
+    /// The constructor returns before a slow folder scan finishes. Focusing that tab shows the spinner, then the rows.
+    /// </summary>
+    [Fact]
+    public void A_focused_tab_loads_after_the_library_opens()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "adoracion-lazy-" + Guid.NewGuid().ToString("N"));
+        var hymns = Path.Combine(root, HymnLibraryLocation.MusicFolderName);
+        Directory.CreateDirectory(hymns);
+        File.WriteAllBytes(Path.Combine(hymns, "hymn-a.mp3"), []);
+        var held = new HeldScanner();
+        try
+        {
+            var viewModel = new LibraryViewModel(
+                new FakePlaybackService(),
+                new FakeFavoriteStore(new MediaPathComparer(ignoreCase: true)),
+                new RecordingReveal(),
+                new QuietDialogs(),
+                held,
+                root,
+                legacyFolder: null,
+                configuredFolders: Array.Empty<string>());
+
+            Assert.True(viewModel.IsLoading);
+            Assert.False(viewModel.ShowRows);
+            Assert.False(viewModel.ShowEmpty);
+            Assert.Empty(viewModel.Visible);
+            Assert.False(viewModel.Tabs[0].IsLoaded);
+
+            held.Release.Set();
+            viewModel.WaitForSelectedTab();
+
+            Assert.False(viewModel.IsLoading);
+            Assert.True(viewModel.Tabs[0].IsLoaded);
+            Assert.Contains(viewModel.Visible, row => row.Name == "hymn-a.mp3");
+        }
+        finally
+        {
+            held.Release.Set();
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
     /// <summary>
     /// Search narrows the current tab, and an empty search restores it.
     /// </summary>
@@ -58,7 +103,11 @@ public class LibraryViewModelTests
         var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
         Assert.Equal("Choir", tab.Title);
         Assert.True(tab.CanClose);
+        Assert.False(tab.IsLoaded);
+        library.ViewModel.SelectedTab = tab;
+        library.ViewModel.WaitForSelectedTab();
         Assert.Contains(tab.Files, row => row.Name == "choir.mp3");
+        library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
         Assert.Equal(LibraryViewModel.HymnsTitle, library.ViewModel.SelectedTab!.Title);
     }
 
@@ -74,10 +123,13 @@ public class LibraryViewModelTests
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
         var tab = library.ViewModel.Tabs.Single(candidate => candidate.CanClose);
         Assert.Equal("Season", tab.Title);
+        library.ViewModel.SelectedTab = tab;
+        library.ViewModel.WaitForSelectedTab();
         Assert.Contains(tab.Files, row => row.Name == "choir.mp3");
 
         library.ViewModel.HideMediaFolder(library.ExtraFolder);
         library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        library.ViewModel.WaitForSelectedTab();
 
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
@@ -93,14 +145,17 @@ public class LibraryViewModelTests
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
 
         library.ViewModel.ShowMediaFolder(library.ExtraFolder);
+        library.ViewModel.WaitForSelectedTab();
 
         var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
         Assert.Contains(tab.Files, row => row.Name == "choir.mp3");
         library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        library.ViewModel.WaitForSelectedTab();
         Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
 
         library.ViewModel.HideMediaFolder(library.ExtraFolder);
+        library.ViewModel.WaitForSelectedTab();
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
     }
 
@@ -114,6 +169,7 @@ public class LibraryViewModelTests
         Assert.DoesNotContain(library.ViewModel.Tabs, tab => tab.Folder == library.ExtraFolder);
 
         library.ViewModel.ShowMediaFolder(library.ExtraFolder);
+        library.ViewModel.WaitForSelectedTab();
 
         var tab = library.ViewModel.Tabs.Single(candidate => candidate.Folder == library.ExtraFolder);
         Assert.Equal("Choir", tab.Title);
@@ -122,6 +178,7 @@ public class LibraryViewModelTests
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "choir.mp3");
 
         library.ViewModel.SelectedTab = library.ViewModel.Tabs[0];
+        library.ViewModel.WaitForSelectedTab();
         Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "hymn-a.mp3");
 
@@ -133,6 +190,7 @@ public class LibraryViewModelTests
         Assert.Single(library.ViewModel.Tabs, candidate => candidate.CanClose);
 
         library.ViewModel.HideMediaFolder(library.ExtraFolder);
+        library.ViewModel.WaitForSelectedTab();
 
         Assert.DoesNotContain(library.ViewModel.Tabs, candidate => candidate.Folder == library.ExtraFolder);
         Assert.DoesNotContain(library.ViewModel.Visible, row => row.Name == "choir.mp3");
@@ -335,6 +393,7 @@ public class LibraryViewModelTests
         File.WriteAllBytes(Path.Combine(library.Stick, "live.mp3"), Array.Empty<byte>());
         library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
         library.ViewModel.RefreshDrives();
+        library.ViewModel.WaitForSelectedTab();
 
         var usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
         Assert.Equal(2, library.ViewModel.Tabs.IndexOf(usb));
@@ -365,6 +424,7 @@ public class LibraryViewModelTests
         File.WriteAllBytes(Path.Combine(library.Stick, "second.mp3"), Array.Empty<byte>());
         library.Drives.Volumes.Add(new DriveVolume("E", "HYMNS", library.Stick, isSystem: false));
         library.ViewModel.RefreshDrives();
+        library.ViewModel.WaitForSelectedTab();
         Assert.Same(library.ViewModel.Tabs.Single(tab => tab.IsUsb), library.ViewModel.SelectedTab);
         Assert.Contains(library.ViewModel.Visible, row => row.Name == "second.mp3");
     }
@@ -435,6 +495,7 @@ public class LibraryViewModelTests
         Assert.Equal(library.Stick, usb.Folder);
 
         library.ViewModel.SelectDriveCommand.Execute("F");
+        library.ViewModel.WaitForSelectedTab();
 
         usb = Assert.Single(library.ViewModel.Tabs, tab => tab.IsUsb);
         Assert.Equal("F", usb.SelectedDriveId);
@@ -565,6 +626,7 @@ public class LibraryViewModelTests
                 translations: translations,
                 mediaFolders: includeSavedFolder ? new[] { extra } : null,
                 drives: drives);
+            viewModel.WaitForSelectedTab();
 
             return new TempLibrary(root, viewModel, playback, reveal, favorites, extra, drives, stick);
         }
@@ -573,6 +635,22 @@ public class LibraryViewModelTests
         {
             if (Directory.Exists(Root))
                 Directory.Delete(Root, recursive: true);
+        }
+    }
+
+    private sealed class HeldScanner : HymnLibraryScanner
+    {
+        public ManualResetEventSlim Release { get; } = new(false);
+
+        public HeldScanner()
+            : base(new MediaPathComparer(ignoreCase: true))
+        {
+        }
+
+        public override IReadOnlyList<Adoracion.Core.Media.MediaFile> Scan(IEnumerable<string> folders)
+        {
+            Release.Wait(TimeSpan.FromSeconds(8));
+            return base.Scan(folders);
         }
     }
 

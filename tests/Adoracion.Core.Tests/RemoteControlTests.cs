@@ -467,6 +467,7 @@ public class RemoteControlTests
                 root,
                 legacyFolder: null,
                 configuredFolders: Array.Empty<string>());
+            library.WaitForSelectedTab();
             library.PlayInPlaylist = pair.Playlist.PlayFromLibraryAsync;
             library.Enqueue = pair.Playlist.Add;
             var sync = new RemoteControlSync(

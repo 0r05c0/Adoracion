@@ -14,10 +14,11 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:LibraryTab">
-                        <Panel>
-                            <TextBlock Text="{Binding DisplayTitle}" IsVisible="{Binding !IsUsb}"/>
-                            <PathIcon Data="{DynamicResource USBIcon}" IsVisible="{Binding IsUsb}"/>
-                        </Panel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding DisplayTitle}" IsVisible="{Binding !IsUsb}" VerticalAlignment="Center"/>
+                            <PathIcon Data="{DynamicResource USBIcon}" IsVisible="{Binding IsUsb}" VerticalAlignment="Center"/>
+                            <Path Classes="library-spin" Data="{DynamicResource LoadingIcon}" IsVisible="{Binding IsLoading}" Width="14" Height="14" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -39,12 +40,16 @@
             <PathIcon Data="{DynamicResource FolderOpenIcon}"/>
         </Button>
         <Panel>
-            <StackPanel x:Name="LibraryEmpty" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+            <StackPanel x:Name="LibraryLoading" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <Path Classes="library-spin" Data="{DynamicResource LoadingIcon}" Width="32" Height="32"/>
+                <TextBlock Classes="muted" Text="{Binding LoadingText}" TextAlignment="Center"/>
+            </StackPanel>
+            <StackPanel x:Name="LibraryEmpty" IsVisible="{Binding ShowEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
                 <PathIcon x:Name="LibraryEmptyFolder" Data="{DynamicResource FolderIcon}" Width="48" Height="48" Foreground="{DynamicResource BorderColor}" IsVisible="{Binding !IsFavoritesSelected}"/>
                 <PathIcon x:Name="LibraryEmptyStar" Data="{DynamicResource StarOutlineIcon}" Width="48" Height="48" Foreground="{DynamicResource BorderColor}" IsVisible="{Binding IsFavoritesSelected}"/>
                 <TextBlock Classes="muted" Text="{Binding VisibleEmptyText}" TextAlignment="Center" TextWrapping="Wrap"/>
             </StackPanel>
-            <ListBox x:Name="LibraryRows" ItemsSource="{Binding Visible}" IsVisible="{Binding !IsEmpty}">
+            <ListBox x:Name="LibraryRows" ItemsSource="{Binding Visible}" IsVisible="{Binding ShowRows}">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="media:MediaFile">
                         <Grid ColumnDefinitions="Auto,Auto,*,Auto">

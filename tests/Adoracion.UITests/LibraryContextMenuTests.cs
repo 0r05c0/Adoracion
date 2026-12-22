@@ -74,7 +74,9 @@ public class LibraryContextMenuTests
             legacy,
             new[] { choir },
             translations,
-            drives: new SnapshotDrives(new DriveVolume("E", "HYMNS", stick, isSystem: false)));
+            drives: new SnapshotDrives(new DriveVolume("E", "HYMNS", stick, isSystem: false)),
+            scheduler: new AvaloniaUiScheduler());
+        LibraryWait.UntilLoaded(viewModel);
 
         try
         {
@@ -123,6 +125,7 @@ public class LibraryContextMenuTests
     private static void AssertRow(Window window, LibraryView library, LibraryViewModel viewModel, RecordingReveal reveal, LibraryTab tab, string path)
     {
         viewModel.SelectedTab = tab;
+        LibraryWait.UntilLoaded(viewModel);
         window.UpdateLayout();
         var row = library.FindControl<ListBox>("LibraryRows")!.ContainerFromIndex(0) as ListBoxItem;
         Assert.NotNull(row);

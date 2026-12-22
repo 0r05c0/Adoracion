@@ -59,6 +59,7 @@ public class FoldersSettingsViewModelTests
         var page = library.Page;
         await page.AddCommand.ExecuteAsync(library.Extra);
 
+        Assert.Equal("Choir", page.Folders.Single(row => row.CanDelete).Name);
         var scanner = new HymnLibraryScanner(new MediaPathComparer(ignoreCase: true));
         Assert.Contains(scanner.Scan(page.ScanRoots), file => file.Name == "choir.mp3");
 

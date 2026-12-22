@@ -61,6 +61,18 @@ public sealed class MediaFolderRow : INotifyPropertyChanged
 
             _path = next;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Path)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+        }
+    }
+
+    /// <summary>Gets the folder name shown on the library tab for this extra folder.</summary>
+    public string Name
+    {
+        get
+        {
+            var trimmed = _path.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+            var name = System.IO.Path.GetFileName(trimmed);
+            return string.IsNullOrEmpty(name) ? _path : name;
         }
     }
 

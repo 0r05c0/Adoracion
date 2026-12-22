@@ -13,6 +13,7 @@
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
@@ -55,21 +56,23 @@ public class LibraryBrowserTests
 
     /// <summary>
     /// The add-tab button opens Settings on the folders page. A window that is already open moves back to that page.
-    /// The hymns path is editable, and the hymns row has no delete button.
+    /// The hymns path is editable, the hymns row has no delete button, and an extra folder card shows the tab folder name.
     /// </summary>
     [AvaloniaFact]
-    public void Add_tab_button_opens_settings_folder_options()
+    public async Task Add_tab_button_opens_settings_folder_options()
     {
         var root = Path.Combine(Path.GetTempPath(), "adoracion-add-tab-" + Guid.NewGuid().ToString("N"));
         var music = Path.Combine(root, "Music");
         var hymns = Path.Combine(music, HymnLibraryLocation.MusicFolderName);
+        var choir = Path.Combine(root, "Choir");
         Directory.CreateDirectory(hymns);
+        Directory.CreateDirectory(choir);
         try
         {
             var store = new MemorySettings();
+            var foldersPage = new FoldersSettingsViewModel(store, new IdleDialog(), hymns);
             var window = new MainWindow { Width = 1100, Height = 720 };
-            window.UseSettings(() => new SettingsViewModel(
-                folders: new FoldersSettingsViewModel(store, new IdleDialog(), hymns)));
+            window.UseSettings(() => new SettingsViewModel(folders: foldersPage));
             var viewModel = new LibraryViewModel(
                 new IdlePlayback(),
                 new EmptyFavorites(),
@@ -104,6 +107,15 @@ public class LibraryBrowserTests
             var pathBox = folders.GetVisualDescendants().OfType<TextBox>().First(box => box.IsVisible && box.Text == hymns);
             Assert.Equal(hymns, pathBox.Text);
             Assert.DoesNotContain(
+                folders.GetVisualDescendants().OfType<Button>(),
+                button => button.Classes.Contains("row-remove") && button.IsVisible);
+
+            await foldersPage.AddCommand.ExecuteAsync(choir);
+            opened.UpdateLayout();
+            Assert.Contains(
+                folders.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.IsVisible && block.Text == "Choir");
+            Assert.Contains(
                 folders.GetVisualDescendants().OfType<Button>(),
                 button => button.Classes.Contains("row-remove") && button.IsVisible);
 

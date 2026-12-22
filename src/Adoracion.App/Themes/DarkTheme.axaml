@@ -107,6 +107,7 @@
         <x:Double x:Key="FontSize_Heading">15</x:Double>
         <x:Double x:Key="FontSize_Caption">11</x:Double>
         <x:Double x:Key="FontSize_TimeRemaining">14</x:Double>
+        <x:Double x:Key="FontSize_TrackTitle">16</x:Double>
         <x:Double x:Key="Size_VisualizerCardWidth">120</x:Double>
         <x:Double x:Key="Size_VisualizerCardHeight">65</x:Double>
         <x:Double x:Key="Size_VisualizerBarWidth">3</x:Double>
@@ -990,9 +991,10 @@
     <ControlTheme x:Key="TransportBarTheme" TargetType="controls:TransportBar">
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid RowDefinitions="Auto,Auto" Margin="16,8" x:DataType="vm:PlayerViewModel">
+                <Grid RowDefinitions="Auto,Auto,Auto" Margin="16,8" x:DataType="vm:PlayerViewModel">
                     <Slider Name="PART_Seek" Classes="flat" Grid.Row="0" Minimum="0" Maximum="{Binding SeekMaximumMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}"/>
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" Margin="0,8,0,0">
+                    <TextBlock Name="PART_NowPlaying" Grid.Row="1" Text="{Binding NowPlayingTitle}" FontWeight="Bold" FontSize="{DynamicResource FontSize_TrackTitle}" Foreground="{DynamicResource TextPrimary}" Height="25" Margin="16,6,16,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,*" Margin="0,4,0,0">
                         <Border Name="PART_Levels" Classes="card" Width="{DynamicResource Size_VisualizerCardWidth}" Height="{DynamicResource Size_VisualizerCardHeight}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding RemainingText}" HorizontalAlignment="Center" Foreground="{DynamicResource Primary}" FontWeight="Bold" FontSize="{DynamicResource FontSize_TimeRemaining}" Margin="0,4,0,0"/>

@@ -21,6 +21,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Adoracion.App.Controls;
@@ -82,7 +83,7 @@ public class PlayerLayoutTests
                  {
                      "PART_TitleBarSlot", "PART_LibrarySlot", "PART_PlaylistSlot", "PART_TransportSlot",
                      "PART_DragArea", "PART_Logo", "PART_DisplayPicker", "PART_Settings", "PART_Minimize",
-                     "PART_Maximize", "PART_Close", "PART_Seek", "PART_Levels", "PART_Preview", "PART_Previous",
+                     "PART_Maximize", "PART_Close", "PART_Seek", "PART_NowPlaying", "PART_Levels", "PART_Preview", "PART_Previous",
                      "PART_PlayPause", "PART_Stop", "PART_Next", "PART_Volume", "PART_Mute",
                      "PART_Title", "PART_Open", "PART_Save", "PART_Crossfade", "PART_Shuffle", "PART_Clear"
                  })
@@ -116,6 +117,39 @@ public class PlayerLayoutTests
 
         Assert.InRange(bars[0].Child!.Bounds.Height, 26, 28);
         Assert.InRange(bars[1].Child!.Bounds.Height, 3, 6);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The playing file name sits between the seek bar and the visualizer, in the v1 weight, size, and color.
+    /// </summary>
+    [AvaloniaFact]
+    public void Playing_name_sits_between_the_seek_bar_and_the_visualizer()
+    {
+        var session = new PlaylistSession();
+        session.Insert(new MediaFile { Name = "184. Nunca te rindas.mp4", FilePath = "184. Nunca te rindas.mp4", Type = MediaType.Video });
+        using var player = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), session);
+        var window = new MainWindow { DataContext = player, Width = 1100, Height = 720 };
+        window.Show();
+        window.UpdateLayout();
+
+        var title = window.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "PART_NowPlaying");
+        var seek = window.GetVisualDescendants().OfType<Slider>().First(slider => slider.Name == "PART_Seek");
+        var levels = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Levels");
+        Assert.Equal(string.Empty, title.Text);
+        Assert.True(seek.TranslatePoint(new Point(0, seek.Bounds.Height), window)!.Value.Y <= title.TranslatePoint(default, window)!.Value.Y);
+        Assert.True(title.TranslatePoint(new Point(0, title.Bounds.Height), window)!.Value.Y <= levels.TranslatePoint(default, window)!.Value.Y);
+        Assert.Equal(16, title.FontSize);
+        Assert.Equal(FontWeight.Bold, title.FontWeight);
+        Assert.Equal(Avalonia.Media.Color.Parse("#FFFFFF"), Assert.IsAssignableFrom<ISolidColorBrush>(title.Foreground).Color);
+
+        session.BeginPlayback(0);
+        window.UpdateLayout();
+        Assert.Equal("184. Nunca te rindas.mp4", title.Text);
+
+        session.StopPlayback();
+        window.UpdateLayout();
+        Assert.Equal(string.Empty, title.Text);
         window.Close();
     }
 

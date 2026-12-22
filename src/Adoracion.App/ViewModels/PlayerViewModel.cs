@@ -83,8 +83,14 @@ namespace Adoracion.App.ViewModels
             _playbackService.PlaybackStateChanged += _playbackStateChangedHandler;
             _playbackService.MediaEnded += OnMediaEnded;
             _playbackService.VisualizerChanged += OnVisualizerChanged;
+            _playlist.NowPlayingChanged += OnNowPlayingChanged;
             PullBars();
         }
+
+        /// <summary>
+        /// Gets the playing file name, including its extension. Empty while playback is stopped.
+        /// </summary>
+        public string NowPlayingTitle => _playlist.NowPlaying?.File.Name ?? string.Empty;
 
         /// <summary>
         /// Gets the card bars. Each <see cref="LevelMark.Scale"/> is a fraction of the theme height. Silence and stop stay at the short rest height.
@@ -462,6 +468,7 @@ namespace Adoracion.App.ViewModels
             _playbackService.PlaybackStateChanged -= _playbackStateChangedHandler;
             _playbackService.MediaEnded -= OnMediaEnded;
             _playbackService.VisualizerChanged -= OnVisualizerChanged;
+            _playlist.NowPlayingChanged -= OnNowPlayingChanged;
             _clock.Stop();
         }
 
@@ -472,6 +479,9 @@ namespace Adoracion.App.ViewModels
         }
 
         private string Text(string key, string fallback) => _translations?.GetString(key, fallback) ?? fallback;
+
+        private void OnNowPlayingChanged(object? sender, EventArgs e) =>
+            _scheduler.Post(() => OnPropertyChanged(nameof(NowPlayingTitle)));
 
         private void OnVisualizerChanged(object? sender, EventArgs e) => _scheduler.Post(PullBars);
 

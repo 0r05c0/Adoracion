@@ -76,6 +76,26 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// The transport title is the playing file name, and stop clears it.
+    /// </summary>
+    [Fact]
+    public void Now_playing_title_follows_the_playing_row()
+    {
+        using var playback = new FakePlaybackService();
+        var session = new PlaylistSession();
+        session.Insert(new Adoracion.Core.Media.MediaFile { Name = "Holy.mp3", FilePath = "holy.mp3", Type = Adoracion.Core.Media.MediaType.Audio });
+        using var player = new PlayerViewModel(playback, new UnusedFilePicker(), new ImmediateScheduler(), new ManualPlaybackClock(), session);
+
+        Assert.Equal(string.Empty, player.NowPlayingTitle);
+
+        session.BeginPlayback(0);
+        Assert.Equal("Holy.mp3", player.NowPlayingTitle);
+
+        session.StopPlayback();
+        Assert.Equal(string.Empty, player.NowPlayingTitle);
+    }
+
+    /// <summary>
     /// The card bars follow published levels. Silence, pause, and stop leave them short.
     /// </summary>
     [Fact]

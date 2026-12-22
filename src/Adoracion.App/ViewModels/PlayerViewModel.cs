@@ -120,6 +120,18 @@ namespace Adoracion.App.ViewModels
         }
 
         /// <summary>
+        /// Gets whether the operator preview is shown large in the library column.
+        /// </summary>
+        [ObservableProperty]
+        private bool _isPreviewExpanded;
+
+        /// <summary>
+        /// Moves the preview between the transport miniature and the library column.
+        /// </summary>
+        [RelayCommand]
+        private void TogglePreview() => IsPreviewExpanded = !IsPreviewExpanded;
+
+        /// <summary>
         /// Gets whether the mini player is the window in front. The window code shows and hides the card.
         /// </summary>
         [ObservableProperty]

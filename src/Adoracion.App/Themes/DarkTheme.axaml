@@ -942,9 +942,16 @@
     <ControlTheme x:Key="OperatorLayoutTheme" TargetType="controls:OperatorLayout">
         <Setter Property="Template">
             <ControlTemplate>
-                <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="2*,3*">
+                <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="2*,3*" x:DataType="vm:PlayerViewModel">
                     <ContentPresenter Name="PART_TitleBarSlot" Grid.ColumnSpan="2" Content="{TemplateBinding TitleBarContent}"/>
-                    <ContentPresenter Name="PART_LibrarySlot" Grid.Row="1" Content="{TemplateBinding LibraryContent}"/>
+                    <Grid Grid.Row="1" RowDefinitions="*,Auto">
+                        <ContentPresenter Name="PART_LibrarySlot" Content="{TemplateBinding LibraryContent}" MinHeight="160"/>
+                        <controls:AspectRatioPanel Grid.Row="1" Ratio="1.777777" Margin="12,0,12,12" IsVisible="{Binding IsPreviewExpanded, FallbackValue=False}">
+                            <Border Name="PART_LibraryPreview" Classes="card preview" Cursor="Hand">
+                                <controls:VideoSurface Name="LibraryPreviewSurface"/>
+                            </Border>
+                        </controls:AspectRatioPanel>
+                    </Grid>
                     <Border Grid.Row="1" Grid.Column="1" Classes="panel" BorderBrush="{DynamicResource Primary}" BorderThickness="1" Margin="8">
                         <ContentPresenter Name="PART_PlaylistSlot" Content="{TemplateBinding PlaylistContent}"/>
                     </Border>
@@ -1030,7 +1037,7 @@
                             <Button Name="PART_Next" Classes="player-control" Command="{TemplateBinding NextCommand}">
                                 <PathIcon Data="{DynamicResource SkipNextIcon}" Foreground="{DynamicResource TextPrimary}"/>
                             </Button>
-                            <Border Name="PART_Preview" Classes="card preview" Width="100" Height="56" Margin="16,0,0,0">
+                            <Border Name="PART_Preview" Classes="card preview" Width="100" Height="56" Margin="16,0,0,0" Cursor="Hand" IsVisible="{Binding !IsPreviewExpanded, FallbackValue=True}">
                                 <controls:VideoSurface Name="PreviewSurface"/>
                             </Border>
                         </StackPanel>

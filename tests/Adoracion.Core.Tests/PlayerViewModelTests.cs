@@ -358,6 +358,25 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// The preview toggle only changes where the miniature is drawn.
+    /// </summary>
+    [Fact]
+    public void Preview_toggle_does_not_call_playback()
+    {
+        using var playback = new FakePlaybackService();
+        using var player = Create(playback, new ManualPlaybackClock());
+        var calls = playback.Calls.Count;
+
+        Assert.False(player.IsPreviewExpanded);
+        player.TogglePreviewCommand.Execute(null);
+        Assert.True(player.IsPreviewExpanded);
+        player.TogglePreviewCommand.Execute(null);
+        Assert.False(player.IsPreviewExpanded);
+
+        Assert.Equal(calls, playback.Calls.Count);
+    }
+
+    /// <summary>
     /// The transport view model source does not reference Avalonia.
     /// </summary>
     [Fact]

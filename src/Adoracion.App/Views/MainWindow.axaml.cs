@@ -14,6 +14,7 @@ using System.Linq;
 using System.Windows.Input;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Displays;
+using Adoracion.Core.Media;
 using Adoracion.Core.Settings;
 
 namespace Adoracion.App.Views
@@ -35,12 +36,16 @@ namespace Adoracion.App.Views
         private Func<SettingsViewModel>? _createSettings;
         private ISettingsStore? _screenSettings;
         private Border? _frame;
+        private PlayerViewModel? _player;
+        private AudienceViewModel? _audience;
+        private VideoFrame? _lastPreviewFrame;
         private const double RestoredWidth = 1100;
         private const double RestoredHeight = 720;
 
         public MainWindow()
         {
             InitializeComponent();
+            DataContextChanged += (_, _) => WatchPlayer();
             AddHandler(KeyDownEvent, OnOperatorKey, RoutingStrategies.Tunnel);
             PositionChanged += (_, _) => UpdateFrame();
             var title = this.FindControl<TitleBar>("TitleBar");
@@ -71,7 +76,18 @@ namespace Adoracion.App.Views
         /// <summary>
         /// Gets the operator preview that paints frames from the active engine.
         /// </summary>
-        public VideoSurface? Preview => this.GetVisualDescendants().OfType<VideoSurface>().FirstOrDefault();
+        public VideoSurface? Preview => VisiblePreview();
+
+        /// <summary>
+        /// Paints a video frame on the preview that is on screen, and keeps it for the next size change.
+        /// </summary>
+        /// <param name="frame">The BGRA frame from the engine.</param>
+        public void ShowPreviewFrame(VideoFrame frame)
+        {
+            ArgumentNullException.ThrowIfNull(frame);
+            _lastPreviewFrame = frame;
+            Preview?.PresentPreview(frame);
+        }
 
         /// <summary>
         /// Makes the operator miniature show the same picture as the audience window.
@@ -79,24 +95,71 @@ namespace Adoracion.App.Views
         /// <param name="audience">The audience state.</param>
         public void MatchAudience(AudienceViewModel audience)
         {
+            _audience = audience ?? throw new ArgumentNullException(nameof(audience));
+            if (!string.IsNullOrWhiteSpace(audience.MiniaturePath) || !audience.IsVideoVisible)
+                _lastPreviewFrame = null;
+
+            PaintPreview();
+        }
+
+        private void WatchPlayer()
+        {
+            if (_player is not null)
+                _player.PropertyChanged -= OnPlayerChanged;
+
+            _player = DataContext as PlayerViewModel;
+            if (_player is not null)
+                _player.PropertyChanged += OnPlayerChanged;
+        }
+
+        private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(PlayerViewModel.IsPreviewExpanded))
+                return;
+
+            // The large preview is measured after the expanded flag reaches the theme.
+            Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
+        }
+
+        private void RepaintPreview()
+        {
+            UpdateLayout();
+            PaintPreview();
+        }
+
+        private void PaintPreview()
+        {
             var preview = Preview;
             if (preview is null)
                 return;
 
-            var still = audience.MiniaturePath;
+            var still = _audience?.MiniaturePath;
             if (!string.IsNullOrWhiteSpace(still))
             {
                 preview.ShowStill(still);
                 return;
             }
 
-            if (audience.IsVideoVisible)
+            if (_lastPreviewFrame is not null && (_audience is null || _audience.IsVideoVisible))
+            {
+                preview.ClearStill();
+                preview.PresentPreview(_lastPreviewFrame);
+                return;
+            }
+
+            if (_audience?.IsVideoVisible == true)
             {
                 preview.ClearStill();
                 return;
             }
 
             preview.Clear();
+        }
+
+        private VideoSurface? VisiblePreview()
+        {
+            var surfaces = this.GetVisualDescendants().OfType<VideoSurface>().ToList();
+            return surfaces.FirstOrDefault(surface => surface.IsEffectivelyVisible) ?? surfaces.FirstOrDefault();
         }
 
         /// <summary>

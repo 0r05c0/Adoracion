@@ -11,7 +11,10 @@
  */
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Controls;
 
@@ -20,6 +23,8 @@ namespace Adoracion.App.Controls;
 /// </summary>
 public class OperatorLayout : TemplatedControl
 {
+    private Control? _libraryPreview;
+
     /// <summary>Gets or sets the title bar.</summary>
     public static readonly StyledProperty<object?> TitleBarContentProperty =
         AvaloniaProperty.Register<OperatorLayout, object?>(nameof(TitleBarContent));
@@ -62,5 +67,29 @@ public class OperatorLayout : TemplatedControl
     {
         get => GetValue(TransportContentProperty);
         set => SetValue(TransportContentProperty, value);
+    }
+
+    /// <inheritdoc />
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        if (_libraryPreview is not null)
+            _libraryPreview.PointerPressed -= OnLibraryPreviewPressed;
+
+        _libraryPreview = e.NameScope.Find<Control>("PART_LibraryPreview");
+        if (_libraryPreview is not null)
+            _libraryPreview.PointerPressed += OnLibraryPreviewPressed;
+    }
+
+    private void OnLibraryPreviewPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_libraryPreview is null || !e.GetCurrentPoint(_libraryPreview).Properties.IsLeftButtonPressed)
+            return;
+
+        if (DataContext is not PlayerViewModel player)
+            return;
+
+        player.TogglePreviewCommand.Execute(null);
+        e.Handled = true;
     }
 }

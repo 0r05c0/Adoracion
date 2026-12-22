@@ -25,6 +25,7 @@ namespace Adoracion.App.Controls;
 public class TransportBar : TemplatedControl
 {
     private Control? _levels;
+    private Control? _preview;
 
     /// <summary>Plays the previous playlist row.</summary>
     public static readonly StyledProperty<ICommand?> PreviousCommandProperty =
@@ -54,10 +55,16 @@ public class TransportBar : TemplatedControl
         base.OnApplyTemplate(e);
         if (_levels is not null)
             _levels.PointerPressed -= OnLevelsPressed;
+        if (_preview is not null)
+            _preview.PointerPressed -= OnPreviewPressed;
 
         _levels = e.NameScope.Find<Control>("PART_Levels");
         if (_levels is not null)
             _levels.PointerPressed += OnLevelsPressed;
+
+        _preview = e.NameScope.Find<Control>("PART_Preview");
+        if (_preview is not null)
+            _preview.PointerPressed += OnPreviewPressed;
     }
 
     private void OnLevelsPressed(object? sender, PointerPressedEventArgs e)
@@ -69,6 +76,18 @@ public class TransportBar : TemplatedControl
             return;
 
         player.ToggleCardTimeCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void OnPreviewPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_preview is null || !e.GetCurrentPoint(_preview).Properties.IsLeftButtonPressed)
+            return;
+
+        if (DataContext is not PlayerViewModel player)
+            return;
+
+        player.TogglePreviewCommand.Execute(null);
         e.Handled = true;
     }
 }

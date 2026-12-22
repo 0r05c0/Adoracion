@@ -375,7 +375,7 @@ namespace Adoracion.App
                                         return;
 
                                     mediaWindow.VideoSurface?.Present(latest);
-                                    mainWindow.Preview?.PresentPreview(latest);
+                                    mainWindow.ShowPreviewFrame(latest);
                                 });
                     }
 

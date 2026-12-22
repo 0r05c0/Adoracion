@@ -138,13 +138,41 @@ public class PlayerViewModelTests
 
         player.TogglePlayPauseCommand.Execute(null);
         clock.Tick();
-        Assert.Equal(TimeText.Format(120_000), player.RemainingText);
+        Assert.Equal("-" + TimeText.Format(120_000), player.RemainingText);
+        Assert.Equal(player.RemainingText, player.CardTimeText);
 
         playback.Duration = 3_700_000;
         playback.Time = 100_000;
         clock.Tick();
-        Assert.Equal(TimeText.Format(3_600_000), player.RemainingText);
-        Assert.Equal("01:00:00", player.RemainingText);
+        Assert.Equal("-" + TimeText.Format(3_600_000), player.RemainingText);
+        Assert.Equal("-01:00:00", player.RemainingText);
+        Assert.Equal(player.RemainingText, player.CardTimeText);
+    }
+
+    /// <summary>
+    /// The card starts on the time still to play. Each toggle switches to the time already played, then back.
+    /// </summary>
+    [Fact]
+    public void Card_time_toggles_between_elapsed_and_remaining()
+    {
+        using var playback = new FakePlaybackService { Duration = 120_000, Time = 70_000 };
+        var clock = new ManualPlaybackClock();
+        using var player = Create(playback, clock);
+
+        player.TogglePlayPauseCommand.Execute(null);
+        clock.Tick();
+        Assert.Equal("-00:50", player.CardTimeText);
+
+        player.ToggleCardTimeCommand.Execute(null);
+        Assert.Equal("01:10", player.CardTimeText);
+
+        playback.Time = 71_000;
+        clock.Tick();
+        Assert.Equal("01:11", player.CardTimeText);
+        Assert.Equal("-00:49", player.RemainingText);
+
+        player.ToggleCardTimeCommand.Execute(null);
+        Assert.Equal("-00:49", player.CardTimeText);
     }
 
     /// <summary>

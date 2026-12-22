@@ -21,6 +21,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -109,6 +110,7 @@ public class PlayerLayoutTests
         var bars = window.GetVisualDescendants().OfType<LevelBar>().ToList();
         Assert.Equal(VisualizerBars.CardCount, bars.Count);
         Assert.All(bars, bar => Assert.InRange(bar.Child!.Bounds.Height, 3, 6));
+        Assert.All(bars, bar => AssertCentered(bar));
 
         var loud = new double[VisualizerBars.CardCount];
         loud[0] = 1;
@@ -117,6 +119,43 @@ public class PlayerLayoutTests
 
         Assert.InRange(bars[0].Child!.Bounds.Height, 26, 28);
         Assert.InRange(bars[1].Child!.Bounds.Height, 3, 6);
+        AssertCentered(bars[0]);
+        AssertCentered(bars[1]);
+        Assert.True(bars[1].Child!.Bounds.Y > 1);
+        window.Close();
+    }
+
+    /// <summary>
+    /// The transport card uses the theme gradient, and a press anywhere on it switches the time.
+    /// </summary>
+    [AvaloniaFact]
+    public void Level_card_uses_the_theme_gradient_and_toggles_the_time()
+    {
+        var playback = new LevelPlayback { Duration = 120_000, Time = 70_000, IsPlaying = true };
+        var clock = new TickClock();
+        using var player = new PlayerViewModel(playback, new IdlePicker(), new ImmediateScheduler(), clock, new PlaylistSession());
+        var window = new MainWindow { DataContext = player, Width = 1100, Height = 720 };
+        window.Show();
+        playback.RaiseState();
+        clock.Tick();
+        window.UpdateLayout();
+
+        var levels = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Levels");
+        var gradient = Assert.IsAssignableFrom<ILinearGradientBrush>(levels.Background);
+        Assert.Equal(Color.Parse("#02003A"), gradient.GradientStops[0].Color);
+        Assert.Equal(Color.Parse("#00000e"), gradient.GradientStops[1].Color);
+
+        var time = levels.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.Equal(player.RemainingText, time.Text);
+        Assert.NotEqual(player.CurrentTimeText, player.RemainingText);
+
+        Press(levels, window);
+        window.UpdateLayout();
+        Assert.Equal(player.CurrentTimeText, time.Text);
+
+        Press(levels, window);
+        window.UpdateLayout();
+        Assert.Equal(player.RemainingText, time.Text);
         window.Close();
     }
 
@@ -238,6 +277,26 @@ public class PlayerLayoutTests
     private static Avalonia.Media.Color BrushColor(Avalonia.Media.IBrush? brush) =>
         brush is Avalonia.Media.ISolidColorBrush solid ? solid.Color : default;
 
+    private static void AssertCentered(LevelBar bar)
+    {
+        var child = bar.Child!;
+        var expected = (bar.Bounds.Height - child.Bounds.Height) / 2;
+        Assert.InRange(child.Bounds.Y, expected - 1, expected + 1);
+    }
+
+    private static void Press(Control origin, Window window)
+    {
+        var at = origin.TranslatePoint(new Point(origin.Bounds.Width / 2, origin.Bounds.Height / 2), window)!.Value;
+        origin.RaiseEvent(new PointerPressedEventArgs(
+            origin,
+            new Pointer(1, PointerType.Mouse, true),
+            window,
+            at,
+            1,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None));
+    }
+
     /// <summary>
     /// Replacing TransportBarTheme moves the stop button in front of play.
     /// </summary>
@@ -282,15 +341,17 @@ public class PlayerLayoutTests
     {
         private double[] _levels = [];
 
-        public bool IsPlaying => false;
+        public bool IsPlaying { get; set; }
+
+        public long Time { get; set; }
+
+        public long Duration { get; set; }
 
         public IReadOnlyList<double> VisualizerLevels => _levels;
 
-        public event EventHandler? PlaybackStateChanged
-        {
-            add { }
-            remove { }
-        }
+        public event EventHandler? PlaybackStateChanged;
+
+        public void RaiseState() => PlaybackStateChanged?.Invoke(this, EventArgs.Empty);
 
         public event EventHandler? VisualizerChanged;
 
@@ -314,13 +375,11 @@ public class PlayerLayoutTests
         {
         }
 
-        public long GetTime() => 0;
+        public long GetTime() => Time;
 
-        public void SetTime(long time)
-        {
-        }
+        public void SetTime(long time) => Time = time;
 
-        public long GetDuration() => 0;
+        public long GetDuration() => Duration;
 
         public void Dispose()
         {
@@ -341,6 +400,17 @@ public class PlayerLayoutTests
         public void Stop()
         {
         }
+    }
+
+    private sealed class TickClock : IPlaybackClock
+    {
+        private Action? _tick;
+
+        public void Start(Action tick) => _tick = tick;
+
+        public void Stop() => _tick = null;
+
+        public void Tick() => _tick?.Invoke();
     }
 
     private sealed class IdlePlayback : IPlaybackService

@@ -12,7 +12,10 @@
 
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Adoracion.App.ViewModels;
 
 namespace Adoracion.App.Controls;
 
@@ -21,6 +24,8 @@ namespace Adoracion.App.Controls;
 /// </summary>
 public class TransportBar : TemplatedControl
 {
+    private Control? _levels;
+
     /// <summary>Plays the previous playlist row.</summary>
     public static readonly StyledProperty<ICommand?> PreviousCommandProperty =
         AvaloniaProperty.Register<TransportBar, ICommand?>(nameof(PreviousCommand));
@@ -41,5 +46,29 @@ public class TransportBar : TemplatedControl
     {
         get => GetValue(NextCommandProperty);
         set => SetValue(NextCommandProperty, value);
+    }
+
+    /// <inheritdoc />
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        if (_levels is not null)
+            _levels.PointerPressed -= OnLevelsPressed;
+
+        _levels = e.NameScope.Find<Control>("PART_Levels");
+        if (_levels is not null)
+            _levels.PointerPressed += OnLevelsPressed;
+    }
+
+    private void OnLevelsPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_levels is null || !e.GetCurrentPoint(_levels).Properties.IsLeftButtonPressed)
+            return;
+
+        if (DataContext is not PlayerViewModel player)
+            return;
+
+        player.ToggleCardTimeCommand.Execute(null);
+        e.Handled = true;
     }
 }

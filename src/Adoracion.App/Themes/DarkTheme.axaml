@@ -293,7 +293,7 @@
     <Style Selector="controls|LevelBar.level-bar">
         <Setter Property="Width" Value="{DynamicResource Size_VisualizerBarWidth}"/>
         <Setter Property="Height" Value="{DynamicResource Size_VisualizerBarHeight}"/>
-        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Border.mini-level-bar">
         <Setter Property="Width" Value="{DynamicResource Size_MiniVisualizerBarWidth}"/>
@@ -995,9 +995,9 @@
                     <Slider Name="PART_Seek" Classes="flat" Grid.Row="0" Minimum="0" Maximum="{Binding SeekMaximumMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}"/>
                     <TextBlock Name="PART_NowPlaying" Grid.Row="1" Text="{Binding NowPlayingTitle}" FontWeight="Bold" FontSize="{DynamicResource FontSize_TrackTitle}" Foreground="{DynamicResource TextPrimary}" Height="25" Margin="16,6,16,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,*" Margin="0,4,0,0">
-                        <Border Name="PART_Levels" Classes="card" Width="{DynamicResource Size_VisualizerCardWidth}" Height="{DynamicResource Size_VisualizerCardHeight}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Border Name="PART_Levels" Width="{DynamicResource Size_VisualizerCardWidth}" Height="{DynamicResource Size_VisualizerCardHeight}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0,0,0" Background="{DynamicResource DisplayInfoBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Card}" Cursor="Hand">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="{Binding RemainingText}" HorizontalAlignment="Center" Foreground="{DynamicResource Primary}" FontWeight="Bold" FontSize="{DynamicResource FontSize_TimeRemaining}" Margin="0,4,0,0"/>
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding CardTimeText}" HorizontalAlignment="Center" Foreground="{DynamicResource Primary}" FontWeight="Bold" FontSize="{DynamicResource FontSize_TimeRemaining}" Margin="0,4,0,0"/>
                                 <ItemsControl ItemsSource="{Binding CardBars}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="6,0,6,6" Height="{DynamicResource Size_VisualizerBarHeight}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>

@@ -201,6 +201,9 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
     /// <summary>Gets the browse-button text for the hymns folder.</summary>
     public string BrowseText => Text("Button_ChangeHymnsFolder", "Change hymns folder");
 
+    /// <summary>Gets the hymns card label. It uses the same text as the Hymns tab.</summary>
+    public string HymnsLabel => Text("Tab_Hymns", "Hymns");
+
     /// <summary>Gets the notice shown when the extra-folder cap is reached.</summary>
     public string MaxFoldersTip => CanAdd ? string.Empty : MaxMessage;
 
@@ -384,6 +387,7 @@ public partial class FoldersSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(AddText));
         OnPropertyChanged(nameof(RemoveText));
         OnPropertyChanged(nameof(BrowseText));
+        OnPropertyChanged(nameof(HymnsLabel));
         OnPropertyChanged(nameof(MaxFoldersTip));
     }
 

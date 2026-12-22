@@ -98,6 +98,9 @@ public class LibraryBrowserTests
             opened.UpdateLayout();
 
             var folders = opened.GetVisualDescendants().OfType<FoldersSettingsView>().Single();
+            Assert.Contains(
+                folders.GetVisualDescendants().OfType<TextBlock>(),
+                block => block.IsVisible && block.Text == "Hymns");
             var pathBox = folders.GetVisualDescendants().OfType<TextBox>().First(box => box.IsVisible && box.Text == hymns);
             Assert.Equal(hymns, pathBox.Text);
             Assert.DoesNotContain(

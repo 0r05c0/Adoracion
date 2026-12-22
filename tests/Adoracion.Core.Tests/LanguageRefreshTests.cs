@@ -80,6 +80,7 @@ public class LanguageRefreshTests
         Assert.Equal("Lista", desk.Playlist.TitleText);
         Assert.Equal("Nombre", desk.Playlist.ColumnName);
         Assert.Equal("Carpetas", desk.Folders.Title);
+        Assert.Equal("Himnos", desk.Folders.HymnsLabel);
         Assert.Equal("Carpeta rastreada - 1 archivos", desk.Folders.Folders[0].Detail);
         Assert.Equal("Esa ruta no es una carpeta.", desk.Folders.PathError);
         Assert.Equal("Texto", desk.Text.Title);
@@ -103,6 +104,7 @@ public class LanguageRefreshTests
         Assert.Contains("tab:" + nameof(LibraryTab.DisplayTitle), raised);
         Assert.Contains("playlist:" + nameof(PlaylistViewModel.ColumnName), raised);
         Assert.Contains("folders:" + nameof(FoldersSettingsViewModel.Title), raised);
+        Assert.Contains("folders:" + nameof(FoldersSettingsViewModel.HymnsLabel), raised);
         Assert.Contains("row:" + nameof(MediaFolderRow.Detail), raised);
         Assert.Contains("text:" + nameof(TextWallpaperViewModel.WallpaperTitle), raised);
         Assert.Contains("screen:" + nameof(ScreenSettingsViewModel.Title), raised);

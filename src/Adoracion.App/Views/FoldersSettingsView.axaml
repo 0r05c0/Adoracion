@@ -12,6 +12,10 @@
                     <Border Classes="card" Padding="16" Margin="0,0,0,12">
                         <Grid ColumnDefinitions="*,Auto,Auto">
                             <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="{Binding $parent[UserControl].((vm:FoldersSettingsViewModel)DataContext).HymnsLabel}"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,8"
+                                           IsVisible="{Binding CanEdit}"/>
                                 <TextBox Classes="field"
                                          Classes.invalid="{Binding HasPathError}"
                                          Text="{Binding Path, Mode=TwoWay}"

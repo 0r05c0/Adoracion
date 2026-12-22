@@ -43,6 +43,7 @@ public class FoldersSettingsViewModelTests
         Assert.False(page.Folders[0].CanDelete);
         Assert.True(page.Folders[0].CanEdit);
         Assert.Equal(library.Hymns, page.Folders[0].Path);
+        Assert.Equal("Hymns", page.HymnsLabel);
         Assert.Equal("Tracked folder - 1 files", page.Folders[0].Detail);
         Assert.Empty(MediaFolderList.Read(library.Store));
         Assert.Empty(library.Dialogs.Alerts);

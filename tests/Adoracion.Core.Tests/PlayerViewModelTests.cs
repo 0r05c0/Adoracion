@@ -377,6 +377,37 @@ public class PlayerViewModelTests
     }
 
     /// <summary>
+    /// Hiding the miniature follows the saved switch and closes the large preview.
+    /// </summary>
+    [Fact]
+    public void Hiding_the_miniature_follows_the_saved_switch()
+    {
+        var store = new FakeSettingsStore();
+        using var player = new PlayerViewModel(
+            new FakePlaybackService(),
+            new UnusedFilePicker(),
+            new ImmediateScheduler(),
+            new ManualPlaybackClock(),
+            new PlaylistSession(),
+            settings: store);
+
+        Assert.True(player.ShowMiniature);
+        Assert.True(player.ShowSmallPreview);
+        player.TogglePreviewCommand.Execute(null);
+        Assert.True(player.ShowLargePreview);
+
+        store.SetSetting(SettingKeys.ShowMiniature, "false");
+        Assert.False(player.ShowMiniature);
+        Assert.False(player.IsPreviewExpanded);
+        Assert.False(player.ShowSmallPreview);
+        Assert.False(player.ShowLargePreview);
+
+        store.SetSetting(SettingKeys.ShowMiniature, "true");
+        Assert.True(player.ShowMiniature);
+        Assert.True(player.ShowSmallPreview);
+    }
+
+    /// <summary>
     /// The transport view model source does not reference Avalonia.
     /// </summary>
     [Fact]

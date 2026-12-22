@@ -339,19 +339,23 @@ namespace Adoracion.App
                         miniPlayer.Attach(mainWindow, transport, playlist, hotkeys);
                     }
 
-                    mediaWindow.AttachOverlay(new AudienceOverlayViewModel(
+                    var overlay = new AudienceOverlayViewModel(
                         playback,
                         AudienceAppearance.Read(appearanceStore),
                         new TimeoutScheduler(provider.GetRequiredService<IUiScheduler>(), TimeSpan.FromSeconds(3)),
                         playPause: transport is null ? null : () => transport.TogglePlayPauseCommand.Execute(null),
-                        settings: appearanceStore));
+                        settings: appearanceStore);
+                    mediaWindow.AttachOverlay(overlay);
+                    mainWindow.UseOverlay(overlay);
+                    mainWindow.MatchAudience(audience);
                     var frames = playback is EnginePlayback ? new LatestVideoFrame() : null;
                     audience.PropertyChanged += (_, change) =>
                     {
                         if (change.PropertyName is nameof(AudienceViewModel.IsVideoVisible)
                             or nameof(AudienceViewModel.IsImageVisible)
                             or nameof(AudienceViewModel.ImagePath)
-                            or nameof(AudienceViewModel.Phase))
+                            or nameof(AudienceViewModel.Phase)
+                            or nameof(AudienceViewModel.CoversIdle))
                             Dispatcher.UIThread.Post(() =>
                             {
                                 if (!audience.IsVideoVisible)

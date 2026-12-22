@@ -136,6 +136,64 @@ public class OperatorShellTests
     }
 
     /// <summary>
+    /// While the audience is idle, the miniature shows the welcome verse.
+    /// </summary>
+    [AvaloniaFact]
+    public void Idle_verse_shows_inside_the_miniature()
+    {
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
+        var window = new MainWindow { DataContext = viewModel, Width = 1100, Height = 720 };
+        var overlay = new AudienceOverlayViewModel(
+            new IdlePlayback(),
+            AudienceAppearance.Read(new MemorySettings()),
+            new ImmediateScheduler());
+        window.UseOverlay(overlay);
+        window.MatchAudience(new AudienceViewModel());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var preview = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Preview");
+        var caption = preview.GetVisualDescendants().OfType<Adoracion.App.Controls.AudienceCaption>().Single();
+        Assert.True(caption.IsVisible);
+        Assert.Equal(AudienceAppearance.FallbackText, caption.Text);
+        Assert.True(caption.Bounds.Width <= preview.Bounds.Width + 1, $"caption width {caption.Bounds.Width} exceeds preview {preview.Bounds.Width}");
+        Assert.True(caption.Bounds.Height > caption.FontSize, $"caption height {caption.Bounds.Height} stayed on one line");
+        window.Close();
+    }
+
+    /// <summary>
+    /// Turning the miniature off hides both previews and gives the library list its full height.
+    /// </summary>
+    [AvaloniaFact]
+    public void Hiding_the_miniature_removes_the_preview()
+    {
+        var viewModel = new PlayerViewModel(new IdlePlayback(), new IdlePicker(), new ImmediateScheduler(), new IdleClock(), new PlaylistSession());
+        var window = new MainWindow { DataContext = viewModel, Width = 1100, Height = 720 };
+        window.Show();
+        window.UpdateLayout();
+
+        var library = window.FindControl<LibraryView>("Library")!;
+        var preview = window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_Preview");
+        Assert.True(preview.IsEffectivelyVisible);
+        var libraryHeight = library.Bounds.Height;
+
+        viewModel.TogglePreviewCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(library.Bounds.Height < libraryHeight, $"library height {library.Bounds.Height} was {libraryHeight}");
+
+        viewModel.ShowMiniature = false;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.False(preview.IsEffectivelyVisible);
+        Assert.False(window.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LibraryPreview").IsEffectivelyVisible);
+        Assert.Equal(libraryHeight, library.Bounds.Height);
+        window.Close();
+    }
+
+    /// <summary>
     /// A click on the miniature moves it under the library and shortens the list. A second click puts it back.
     /// </summary>
     [AvaloniaFact]

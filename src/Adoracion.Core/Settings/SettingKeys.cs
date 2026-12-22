@@ -151,4 +151,9 @@ public static class SettingKeys
     /// Gets whether engine video output is capped at 720p. A machine under 5 GB ignores this and keeps the cap on.
     /// </summary>
     public const string CapVideo720 = "CapVideo720";
+
+    /// <summary>
+    /// Gets whether the operator miniature is shown. A missing value is on.
+    /// </summary>
+    public const string ShowMiniature = "ShowMiniature";
 }

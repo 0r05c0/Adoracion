@@ -67,16 +67,21 @@ public class AudienceCaption : Control
     public static readonly StyledProperty<double> ShadowOpacityProperty =
         AvaloniaProperty.Register<AudienceCaption, double>(nameof(ShadowOpacity), 80);
 
+    /// <summary>Gets the wrap width. Zero leaves the sentence on one line.</summary>
+    public static readonly StyledProperty<double> MaxLineWidthProperty =
+        AvaloniaProperty.Register<AudienceCaption, double>(nameof(MaxLineWidth));
+
     static AudienceCaption()
     {
-        AffectsMeasure<AudienceCaption>(TextProperty, FontSizeProperty, ShowBorderProperty);
+        AffectsMeasure<AudienceCaption>(TextProperty, FontSizeProperty, ShowBorderProperty, MaxLineWidthProperty);
         AffectsRender<AudienceCaption>(
             TextProperty,
             FontSizeProperty,
             CaptionColorProperty,
             TextAlphaProperty,
             ShowBorderProperty,
-            LineAlignmentProperty);
+            LineAlignmentProperty,
+            MaxLineWidthProperty);
     }
 
     /// <inheritdoc />
@@ -178,6 +183,13 @@ public class AudienceCaption : Control
         set => SetValue(ShadowOpacityProperty, value);
     }
 
+    /// <summary>Gets or sets the width the sentence wraps to. Zero leaves it on one line.</summary>
+    public double MaxLineWidth
+    {
+        get => GetValue(MaxLineWidthProperty);
+        set => SetValue(MaxLineWidthProperty, value);
+    }
+
     /// <summary>Gets the color that will be painted, including the alpha percent.</summary>
     public Color FillColor => Paint(CaptionColor, TextAlpha);
 
@@ -252,6 +264,9 @@ public class AudienceCaption : Control
             Math.Max(1, Finite(FontSize)),
             Brushes.Black);
         formatted.TextAlignment = LineAlignment;
+        var wrap = Finite(MaxLineWidth);
+        if (wrap > 0)
+            formatted.MaxTextWidth = wrap;
         return formatted;
     }
 

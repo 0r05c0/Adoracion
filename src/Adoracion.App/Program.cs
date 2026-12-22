@@ -23,8 +23,10 @@ class Program
             UserSettingsFile.ForAppData().ReadLogging(),
             forced: args.Contains("--log", StringComparer.OrdinalIgnoreCase));
         var logger = new LoggingService(Path.Combine(AppDataLocation.GetDirectory(), "logs"), loggingSwitch);
+        var errors = new UnhandledErrorReporter(logger);
+        UnhandledErrorReporter.Shared = errors;
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            logger.Log("Unhandled exception: " + e.ExceptionObject);
+            errors.ReportDomain(e.ExceptionObject);
         TaskScheduler.UnobservedTaskException += (_, e) =>
             logger.Log("Unobserved task exception: " + e.Exception);
         logger.Log("Startup: Adoracion " + typeof(Program).Assembly.GetName().Version + " on " + Environment.OSVersion + ".");
@@ -44,7 +46,7 @@ class Program
         }
         catch (Exception ex)
         {
-            logger.Log("Startup failed: " + ex);
+            errors.ReportStartup(ex);
             throw;
         }
     }

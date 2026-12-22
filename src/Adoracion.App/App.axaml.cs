@@ -144,8 +144,15 @@ namespace Adoracion.App
 
             var provider = services.BuildServiceProvider();
             var log = provider.GetRequiredService<ILoggingService>();
+            var errors = UnhandledErrorReporter.Shared ?? new UnhandledErrorReporter(log);
+            UnhandledErrorReporter.Shared = errors;
+            errors.UseTranslations(() => provider.GetService<Translations>());
             Dispatcher.UIThread.UnhandledException += (_, e) =>
-                log.Log("Unhandled UI exception: " + e.Exception);
+            {
+                // Keep the operator window open after OK. A terminating AppDomain exception still exits.
+                e.Handled = true;
+                errors.ReportUi(e.Exception);
+            };
             void ReportStage(int step)
             {
                 log.Log("Startup: " + SplashStartup.Text(step, "en"));

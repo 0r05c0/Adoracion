@@ -14,16 +14,21 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Adoracion.App.Controls;
 using Adoracion.App.Input;
 using Adoracion.App.Services;
 using Adoracion.App.ViewModels;
 using Adoracion.Core.Displays;
+using Adoracion.Core.Media;
 
 namespace Adoracion.App.Views;
 
@@ -40,6 +45,9 @@ public partial class MiniPlayerWindow : Window
     private PlaylistViewModel? _playlist;
     private OperatorHotkeys? _hotkeys;
     private MiniPlayer? _card;
+    private AudienceViewModel? _audience;
+    private AudienceOverlayViewModel? _overlay;
+    private VideoFrame? _lastPreviewFrame;
     private PixelPoint? _stored;
     private bool _open;
     private bool _allowClose;
@@ -54,6 +62,82 @@ public partial class MiniPlayerWindow : Window
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         _card = this.FindControl<MiniPlayer>("Card");
+        UseAvailableMemory(ImageMemoryBudget.AvailableBytes());
+        Opened += (_, _) => UseAvailableMemory(ImageMemoryBudget.AvailableBytes());
+    }
+
+    /// <summary>
+    /// Chooses the blurred glass background when <paramref name="availableBytes"/> is above the low-RAM line.
+    /// A 4 GB machine stays on the solid card.
+    /// </summary>
+    /// <param name="availableBytes">The bytes the runtime can use.</param>
+    public void UseAvailableMemory(long availableBytes)
+    {
+        var glass = !ImageMemoryBudget.IsLowRam(availableBytes);
+        if (_card is not null)
+            _card.UsesGlass = glass;
+
+        TransparencyLevelHint = glass
+            ? new WindowTransparencyLevelCollection(
+            [
+                WindowTransparencyLevel.AcrylicBlur,
+                WindowTransparencyLevel.Blur,
+                WindowTransparencyLevel.Transparent
+            ])
+            : new WindowTransparencyLevelCollection([WindowTransparencyLevel.Transparent]);
+
+        if (this.TryFindResource("PanelBackground", out var fallback) && fallback is IBrush brush)
+            TransparencyBackgroundFallback = brush;
+    }
+
+    /// <summary>
+    /// Gets the preview surface on the card, when the theme includes one.
+    /// </summary>
+    public VideoSurface? Preview =>
+        this.GetVisualDescendants().OfType<Border>().FirstOrDefault(border => border.Name == "PART_Preview")
+            ?.GetVisualDescendants().OfType<VideoSurface>().FirstOrDefault();
+
+    /// <summary>
+    /// Paints a video frame on the card preview, and keeps it for the next show.
+    /// </summary>
+    /// <param name="frame">The BGRA frame from the engine.</param>
+    public void ShowPreviewFrame(VideoFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        _lastPreviewFrame = frame;
+        if (!IsVisible || _player is { ShowMiniature: false })
+            return;
+
+        Preview?.PresentPreview(frame);
+    }
+
+    /// <summary>
+    /// Makes the card preview show the same picture as the audience window.
+    /// </summary>
+    /// <param name="audience">The audience state.</param>
+    public void MatchAudience(AudienceViewModel audience)
+    {
+        _audience = audience ?? throw new ArgumentNullException(nameof(audience));
+        if (!string.IsNullOrWhiteSpace(audience.MiniaturePath) || !audience.IsVideoVisible)
+            _lastPreviewFrame = null;
+
+        PaintPreview();
+        Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Follows the audience idle wallpaper and verse, so the card preview shows them while nothing is playing.
+    /// </summary>
+    /// <param name="overlay">The audience overlay.</param>
+    public void UseOverlay(AudienceOverlayViewModel overlay)
+    {
+        if (_overlay is not null)
+            _overlay.PropertyChanged -= OnOverlayChanged;
+
+        _overlay = overlay ?? throw new ArgumentNullException(nameof(overlay));
+        _overlay.PropertyChanged += OnOverlayChanged;
+        PaintPreview();
+        Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -116,6 +200,8 @@ public partial class MiniPlayerWindow : Window
             _player.PropertyChanged -= OnPlayerChanged;
         if (_playlist is not null)
             _playlist.PropertyChanged -= OnPlaylistChanged;
+        if (_overlay is not null)
+            _overlay.PropertyChanged -= OnOverlayChanged;
 
         base.OnClosed(e);
     }
@@ -128,6 +214,36 @@ public partial class MiniPlayerWindow : Window
     {
         if (e.PropertyName == nameof(PlayerViewModel.IsMiniPlayerOpen) && _player is not null)
             ApplyOpen(_player.IsMiniPlayerOpen);
+        else if (e.PropertyName == nameof(PlayerViewModel.ShowMiniature) && _open)
+        {
+            UpdateLayout();
+            Position = BringInside(Position);
+            Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
+        }
+    }
+
+    private void OnOverlayChanged(object? sender, PropertyChangedEventArgs e) => PaintPreview();
+
+    private void RepaintPreview()
+    {
+        if (!IsVisible)
+            return;
+
+        UpdateLayout();
+        PaintPreview();
+    }
+
+    private void PaintPreview()
+    {
+        if (!IsVisible || _player is { ShowMiniature: false })
+            return;
+
+        var preview = Preview;
+        if (preview is null)
+            return;
+
+        var host = preview.FindAncestorOfType<Border>();
+        AudiencePreviewPainter.Paint(preview, host, RenderScaling, _audience, _overlay, _lastPreviewFrame, 380, 214);
     }
 
     private void OnPlaylistChanged(object? sender, PropertyChangedEventArgs e)
@@ -203,6 +319,8 @@ public partial class MiniPlayerWindow : Window
 
         UpdateLayout();
         Position = _stored is { } stored ? BringInside(stored) : BottomRight();
+        PaintPreview();
+        Dispatcher.UIThread.Post(RepaintPreview, DispatcherPriority.Loaded);
     }
 
     private void RestoreOperator()

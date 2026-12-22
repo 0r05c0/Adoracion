@@ -65,6 +65,10 @@ public class MiniPlayer : TemplatedControl
     public static readonly DirectProperty<MiniPlayer, bool> IsEmptyProperty =
         AvaloniaProperty.RegisterDirect<MiniPlayer, bool>(nameof(IsEmpty), player => player.IsEmpty);
 
+    /// <summary>True when the card uses the blurred glass background.</summary>
+    public static readonly StyledProperty<bool> UsesGlassProperty =
+        AvaloniaProperty.Register<MiniPlayer, bool>(nameof(UsesGlass));
+
     private readonly System.Collections.Generic.List<INotifyPropertyChanged> _watched = new();
     private Control? _drag;
     private ListBox? _rows;
@@ -138,6 +142,13 @@ public class MiniPlayer : TemplatedControl
         private set => SetAndRaise(IsEmptyProperty, ref _isEmpty, value);
     }
 
+    /// <summary>Gets or sets whether the card uses the blurred glass background.</summary>
+    public bool UsesGlass
+    {
+        get => GetValue(UsesGlassProperty);
+        set => SetValue(UsesGlassProperty, value);
+    }
+
     /// <inheritdoc />
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -175,6 +186,8 @@ public class MiniPlayer : TemplatedControl
             WatchItems();
         else if (change.Property == SelectedItemProperty)
             ShowSelection();
+        else if (change.Property == UsesGlassProperty)
+            Classes.Set("glass", UsesGlass);
     }
 
     private void WatchItems()

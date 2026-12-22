@@ -35,7 +35,7 @@ namespace Adoracion.UITests;
 public class MiniPlayerTests
 {
     /// <summary>
-    /// The transport button uses the picture-in-picture icon. The return button uses the return arrow. The card is borderless and topmost.
+    /// The transport button and the return button both use the picture-in-picture icon. The card is borderless and topmost.
     /// </summary>
     [AvaloniaFact]
     public void Card_is_borderless_and_the_arrows_match()
@@ -61,7 +61,7 @@ public class MiniPlayerTests
         Assert.False(card.CanResize);
         Assert.True(card.ShowInTaskbar);
         Assert.Equal(380, card.Width);
-        Assert.True(SameIcon(Named<Button>(card, "PART_Return").GetVisualDescendants().OfType<PathIcon>().Single(), "ReturnArrowIcon"));
+        Assert.True(SameIcon(Named<Button>(card, "PART_Return").GetVisualDescendants().OfType<PathIcon>().Single(), "PictureInPictureIcon"));
 
         player.ShowOperatorCommand.Execute(null);
         Assert.False(card.ShowInTaskbar);
@@ -212,6 +212,91 @@ public class MiniPlayerTests
         var block = theme[start..end];
         Assert.DoesNotContain("Artist", block, StringComparison.Ordinal);
         Assert.DoesNotContain("Album", block, StringComparison.Ordinal);
+        main.Close();
+    }
+
+    /// <summary>
+    /// A machine above the low-RAM line uses the glass fill and asks for a blurred window. A 4 GB machine keeps the solid card.
+    /// </summary>
+    [AvaloniaFact]
+    public void Glass_background_follows_the_memory_line()
+    {
+        var (player, playlist, _) = Pair();
+        var main = new MainWindow { DataContext = player, Width = 900, Height = 600 };
+        var card = new MiniPlayerWindow();
+        card.Attach(main, player, playlist, hotkeys: null);
+        main.Show();
+        player.ShowMiniPlayerCommand.Execute(null);
+        card.UpdateLayout();
+
+        var chrome = Named<Border>(card, "PART_Chrome");
+        var solid = Assert.IsAssignableFrom<ISolidColorBrush>(Application.Current!.FindResource("PanelBackground"));
+        var glass = Assert.IsAssignableFrom<ISolidColorBrush>(card.FindResource("MiniPlayerGlassBackground"));
+
+        card.UseAvailableMemory(4L * 1024 * 1024 * 1024);
+        card.UpdateLayout();
+        Assert.False(Named<MiniPlayer>(card, "Card").UsesGlass);
+        var solidFill = Assert.IsAssignableFrom<ISolidColorBrush>(chrome.Background);
+        Assert.Equal(solid.Color, solidFill.Color);
+        Assert.Equal(1, solidFill.Opacity);
+        Assert.DoesNotContain(WindowTransparencyLevel.AcrylicBlur, card.TransparencyLevelHint);
+
+        card.UseAvailableMemory(8L * 1024 * 1024 * 1024);
+        card.UpdateLayout();
+        Assert.True(Named<MiniPlayer>(card, "Card").UsesGlass);
+        var glassFill = Assert.IsAssignableFrom<ISolidColorBrush>(chrome.Background);
+        Assert.Equal(glass.Color, glassFill.Color);
+        Assert.Equal(glass.Opacity, glassFill.Opacity);
+        Assert.True(glass.Opacity < 1);
+        Assert.Contains(WindowTransparencyLevel.AcrylicBlur, card.TransparencyLevelHint);
+        main.Close();
+    }
+
+    /// <summary>
+    /// The miniature setting shows the preview on the card. Turning it off hides that preview.
+    /// </summary>
+    [AvaloniaFact]
+    public void Preview_follows_the_miniature_setting()
+    {
+        var (player, playlist, _) = Pair();
+        var main = new MainWindow { DataContext = player, Width = 900, Height = 600 };
+        var card = new MiniPlayerWindow();
+        card.Attach(main, player, playlist, hotkeys: null);
+        main.Show();
+        player.ShowMiniPlayerCommand.Execute(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        card.UpdateLayout();
+
+        var preview = Named<Border>(card, "PART_Preview");
+        Assert.True(player.ShowMiniature);
+        Assert.True(preview.IsEffectivelyVisible);
+        Assert.True(preview.Bounds.Width > 200, $"preview width {preview.Bounds.Width}");
+        Assert.True(preview.Bounds.Height > 100, $"preview height {preview.Bounds.Height}");
+
+        var pixels = new byte[64 * 36 * 4];
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            pixels[index] = 40;
+            pixels[index + 1] = 80;
+            pixels[index + 2] = 160;
+            pixels[index + 3] = 255;
+        }
+
+        card.ShowPreviewFrame(new VideoFrame(64, 36, 64 * 4, pixels));
+        var surface = preview.GetVisualDescendants().OfType<VideoSurface>().Single();
+        Assert.True(surface.HasFrame);
+
+        var tall = card.Bounds.Height;
+        player.ShowMiniature = false;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        card.UpdateLayout();
+        Assert.False(preview.IsEffectivelyVisible);
+        Assert.True(card.Bounds.Height < tall, $"card height {card.Bounds.Height} stayed {tall}");
+
+        player.ShowMiniature = true;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        card.UpdateLayout();
+        Assert.True(preview.IsEffectivelyVisible);
         main.Close();
     }
 

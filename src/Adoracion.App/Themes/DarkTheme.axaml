@@ -51,6 +51,8 @@
         <SolidColorBrush x:Key="AudienceBackground" Color="#000000"/>
         <SolidColorBrush x:Key="SettingsPageBackground" Color="#111521"/>
         <SolidColorBrush x:Key="PanelBackground" Color="{DynamicResource Palette_Surface}"/>
+        <!-- The mini player uses this fill when the machine has enough memory for the desktop blur. -->
+        <SolidColorBrush x:Key="MiniPlayerGlassBackground" Color="{DynamicResource Palette_Surface}" Opacity="0.72"/>
         <SolidColorBrush x:Key="ItemBackground" Color="{DynamicResource Palette_Surface}"/>
         <SolidColorBrush x:Key="HoverBackground" Color="{DynamicResource Palette_Hover}"/>
         <SolidColorBrush x:Key="Primary" Color="{DynamicResource Palette_Primary}"/>
@@ -893,6 +895,9 @@
         <Setter Property="Background" Value="{DynamicResource Primary}"/>
         <Setter Property="TextElement.Foreground" Value="{DynamicResource OnPrimary}"/>
     </Style>
+    <Style Selector="controls|MiniPlayer.glass /template/ Border#PART_Chrome">
+        <Setter Property="Background" Value="{DynamicResource MiniPlayerGlassBackground}"/>
+    </Style>
     <Style Selector="Border.playlist-row.missing">
         <Setter Property="Background" Value="{DynamicResource MissingBackground}"/>
     </Style>
@@ -1179,15 +1184,27 @@
     <ControlTheme x:Key="MiniPlayerTheme" TargetType="controls:MiniPlayer">
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Window}" Padding="16" x:DataType="vm:PlayerViewModel">
-                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                <Border Name="PART_Chrome" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="{DynamicResource Radius_Window}" ClipToBounds="True" x:DataType="vm:PlayerViewModel">
+                    <Grid RowDefinitions="Auto,Auto">
                         <Border Name="PART_DragArea" Background="Transparent">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Text="Adoracion" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}" VerticalAlignment="Center"/>
-                                <TextBlock Name="PART_Count" Grid.Column="1" Text="{TemplateBinding CountText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}" VerticalAlignment="Center"/>
-                            </Grid>
+                            <StackPanel>
+                                <controls:AspectRatioPanel Ratio="1.777777" IsVisible="{Binding ShowMiniature, FallbackValue=True}">
+                                    <Border Name="PART_Preview" Classes="card preview" ClipToBounds="True">
+                                        <Grid ClipToBounds="True">
+                                            <views:ImageViewer Name="MiniPreviewIdle" IsVisible="False"/>
+                                            <controls:AudienceCaption Name="MiniPreviewCaption" IsVisible="False" IsHitTestVisible="False"/>
+                                            <controls:VideoSurface Name="MiniPreviewSurface"/>
+                                        </Grid>
+                                    </Border>
+                                </controls:AspectRatioPanel>
+                                <Grid ColumnDefinitions="*,Auto" Margin="16,16,16,0">
+                                    <TextBlock Text="Adoracion" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}" VerticalAlignment="Center"/>
+                                    <TextBlock Name="PART_Count" Grid.Column="1" Text="{TemplateBinding CountText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
                         </Border>
-                        <Panel Grid.Row="1" Margin="0,12,0,0">
+                        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="16,12,16,16">
+                        <Panel>
                             <TextBlock Text="{TemplateBinding EmptyText}" Classes="muted" IsVisible="{TemplateBinding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <ListBox Name="PART_Rows" x:CompileBindings="False" ItemsSource="{TemplateBinding Items}" SelectedItem="{TemplateBinding SelectedItem, Mode=TwoWay}" MaxHeight="{DynamicResource Size_MiniPlayerListHeight}" Background="Transparent" BorderThickness="0" IsVisible="{Binding !IsEmpty, RelativeSource={RelativeSource TemplatedParent}}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemTemplate>
@@ -1210,18 +1227,18 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
                         </Panel>
-                        <Border Grid.Row="2" Height="1" Background="{DynamicResource BorderColor}" Margin="0,12,0,0"/>
-                        <TextBlock Name="PART_NowPlaying" Grid.Row="3" Text="{TemplateBinding NowPlayingTitle}" FontSize="{DynamicResource FontSize_Title}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,0" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
-                        <StackPanel Grid.Row="4" Margin="0,8,0,0">
+                        <Border Grid.Row="1" Height="1" Background="{DynamicResource BorderColor}" Margin="0,12,0,0"/>
+                        <TextBlock Name="PART_NowPlaying" Grid.Row="2" Text="{TemplateBinding NowPlayingTitle}" FontSize="{DynamicResource FontSize_Title}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,0" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Row="3" Margin="0,8,0,0">
                             <Slider Name="PART_Seek" Classes="flat" Minimum="0" Maximum="{Binding SeekMaximumMs}" Value="{Binding CurrentTimeMs, Mode=TwoWay}"/>
                             <Grid ColumnDefinitions="*,*" Margin="0,4,0,0">
                                 <TextBlock Name="PART_Elapsed" Text="{Binding CurrentTimeText}" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}"/>
                                 <TextBlock Name="PART_Duration" Grid.Column="1" Text="{Binding DurationText}" HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="{DynamicResource FontSize_Caption}"/>
                             </Grid>
                         </StackPanel>
-                        <Grid Grid.Row="5" ColumnDefinitions="Auto,*,Auto,Auto,Auto,*,Auto" Margin="0,12,0,0">
+                        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto,Auto,Auto,*,Auto" Margin="0,12,0,0">
                             <Button Name="PART_Return" Classes="icon" Command="{Binding ShowOperatorCommand}" ToolTip.Tip="{Binding RestoreTip}" VerticalAlignment="Center">
-                                <PathIcon Data="{DynamicResource ReturnArrowIcon}"/>
+                                <PathIcon Data="{DynamicResource PictureInPictureIcon}"/>
                             </Button>
                             <Button Name="PART_Previous" Grid.Column="2" Classes="player-control" Command="{TemplateBinding PreviousCommand}" VerticalAlignment="Center">
                                 <PathIcon Data="{DynamicResource SkipPreviousIcon}" Foreground="{DynamicResource TextPrimary}"/>
@@ -1238,6 +1255,7 @@
                             <ToggleButton Name="PART_Shuffle" Grid.Column="6" Classes="icon" IsChecked="{TemplateBinding IsShuffleOn, Mode=TwoWay}" VerticalAlignment="Center">
                                 <PathIcon Data="{DynamicResource ShuffleIcon}"/>
                             </ToggleButton>
+                        </Grid>
                         </Grid>
                     </Grid>
                 </Border>
